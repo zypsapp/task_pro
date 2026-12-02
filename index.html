@@ -265,7 +265,7 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
     transition: all 0.2s;
   }
   .pin-dot.filled { background: var(--accent); border-color: var(--accent); }
-  .pin-keypad { display: grid; grid-template-columns: repeat(3, 72px); gap: 12px; }
+  .pin-keypad { display: grid; grid-template-columns: repeat(3, 96px); gap: 12px; justify-content: center; }
   .pin-key {
     width: 96px; height: 96px; border-radius: 50%;
     border: 1px solid var(--border);
@@ -435,7 +435,7 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
   body.large-text .setting-label span  { font-size: 13px; }
   body.large-text .section-title       { font-size: 19px; }
   /* PIN pad — bigger keys for senior users */
-  body.large-text .pin-keypad          { grid-template-columns: repeat(3, 88px); gap: 16px; }
+  body.large-text .pin-keypad          { grid-template-columns: repeat(3, 88px); gap: 16px; justify-content: center; }
   body.large-text .pin-key             { font-size: 26px; width: 88px; height: 88px; }
   body.large-text .pin-dot             { width: 16px; height: 16px; margin: 0 6px; border-radius: 50%; }
 
@@ -1368,11 +1368,12 @@ document.addEventListener('DOMContentLoaded', function() {
     </div></div>
     <!-- Step 3: Import -->
     <div id="ob-step3" class="ob-step"><div class="ob-card">
-      <div class="ob-title">📂 Import Existing Data</div>
-      <div class="ob-sub">Already have an Excel, CSV, or a JSON backup? Import it now — or skip.</div>
+      <div class="ob-title">📂 Bring Your Old Data?</div>
+      <div class="ob-sub" style="margin-bottom:4px">Starting fresh? <strong>Just tap Skip</strong> — you're all set! 🎉</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:16px">Only use this if you have an existing contact or task list saved as Excel, CSV, or a backup JSON file from this app.</div>
       <div class="ob-import-box" id="ob-excel-drop" onclick="document.getElementById('ob-excel-input').click()" ondragover="event.preventDefault();this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="obHandleDrop(event)">
         <div style="font-size:36px;margin-bottom:8px">📊</div>
-        <p style="font-weight:600;font-size:14px">Drop Excel or CSV file here</p>
+        <p style="font-weight:600;font-size:14px">Drop your file here</p>
         <p style="font-size:12px;color:var(--muted);margin-top:4px">or click to browse · .xlsx .xls .csv .json</p>
       </div>
       <input type="file" id="ob-excel-input" accept=".xlsx,.xls,.csv,.json" style="display:none" onchange="obHandleFile(event)">
@@ -1380,8 +1381,8 @@ document.addEventListener('DOMContentLoaded', function() {
         <p id="ob-import-msg" style="font-size:13px;color:var(--success)"></p>
       </div>
       <div class="ob-err" id="ob3-err"></div>
-      <button class="btn btn-primary" style="margin-top:16px" onclick="goObStep(4)">Continue →</button>
-      <button class="btn btn-secondary" style="margin-top:8px" onclick="goObStep(4)">Skip import →</button>
+      <button class="btn btn-secondary" style="margin-top:16px" onclick="goObStep(4)">⏭️ Skip — I'm starting fresh</button>
+      <button class="btn btn-primary" style="margin-top:8px" onclick="goObStep(4)">Continue after import →</button>
     </div></div>
 
     <!-- Step 4: Referral in + Cloud sync + Own referral code -->
@@ -1839,7 +1840,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <div class="header-right">
       <div class="date-badge" id="header-date"></div>
       <!-- ★ NEW: Wake Word Indicator -->
-      <div class="wake-indicator" id="wake-indicator" onclick="toggleWakeWord()" title="Click to toggle always-on voice assistant">
+      <div class="wake-indicator" id="wake-indicator" onclick="toggleWakeWord()" title="Click to turn voice ON/OFF. Set your wake word in ⚙️ Settings → Voice Assistant">
         <div class="wake-dot" id="wake-dot"></div>
         <div class="wake-bars" id="wake-bars">
           <div class="wake-bar" style="height:4px"></div>
@@ -4370,10 +4371,24 @@ function _scheduleWakeRestart(delayMs) {
 
 function toggleWakeWord() {
   if (!_VOICE_SUPPORTED) {
-    toast('Voice assistant requires Chrome or Edge browser.', 'error'); return;
+    const isChrome = /Chrome/.test(navigator.userAgent) && !/Edg/.test(navigator.userAgent);
+    const isEdge   = /Edg/.test(navigator.userAgent);
+    if (!isChrome && !isEdge) {
+      toast('🎤 Voice needs Chrome or Edge. Open this app in Chrome for voice features.', 'error');
+    } else {
+      toast('🎤 Voice not available. Make sure you\'re on HTTPS (the live site, not a local file).', 'error');
+    }
+    return;
   }
   if (wakeWordActive) stopWakeWordListener();
-  else startWakeWordListener();
+  else {
+    // First-use hint about wake word setting
+    if (!settings.wakeWordEnabled) {
+      const word = settings.wakeWord || 'Hey Pro';
+      toast('🎤 Starting voice… say "' + word + '" to activate. Change this phrase in ⚙️ Settings → Voice Assistant.', 'info');
+    }
+    startWakeWordListener();
+  }
 }
 
 async function startWakeWordListener() {
@@ -7412,7 +7427,9 @@ function obNext(step) {
     const cc     = document.getElementById('ob-cc')?.value || '+91';
     const errEl  = document.getElementById('ob1-err');
     if (!name)  { errEl.textContent = 'Please enter your full name.'; return; }
-    if (!email || !email.includes('@')) { errEl.textContent = 'Please enter a valid email.'; return; }
+    // Email required only if Google sign-in hasn't already filled it
+    const googleFilled = document.getElementById('ob-email').dataset.fromGoogle === '1';
+    if (!googleFilled && (!email || !email.includes('@'))) { errEl.textContent = 'Please enter a valid email.'; return; }
     if (!mobile || mobile.length < 9) { errEl.textContent = 'Please enter a valid mobile number.'; return; }
     errEl.textContent = '';
     const s = JSON.parse(localStorage.getItem('dcp_settings') || '{}');
@@ -7853,6 +7870,9 @@ async function obSignInGoogle() {
       if (status1) status1.textContent = '✅ Signed in! Profile & tasks loaded from Google Drive.';
       if (btn1) { btn1.textContent = '✅ Signed in'; btn1.style.background = 'var(--success)'; }
       toast('✅ Signed in with Google! Profile and data loaded.', 'success');
+      // Mark email as Google-filled so it won't be required in obNext(1)
+      const obEmailEl = document.getElementById('ob-email');
+      if (obEmailEl && obEmailEl.value) obEmailEl.dataset.fromGoogle = '1';
     }
   });
   client.requestAccessToken(); // triggers the Google popup
@@ -8512,6 +8532,20 @@ document.addEventListener('keydown', function(e) {
   var psDisplay = ps ? (ps.style.display || window.getComputedStyle(ps).display) : 'none';
   var foDisplay = fo ? (fo.style.display || window.getComputedStyle(fo).display) : 'none';
   var pinVisible = ps && psDisplay !== 'none' && foDisplay === 'none';
+
+  // Check if onboarding PIN step (step 2) is active
+  var obScreen = document.getElementById('onboarding-screen');
+  var obStep2  = document.getElementById('ob-step2');
+  var obPinActive = obScreen && obScreen.style.display !== 'none' &&
+                    obStep2  && (obStep2.style.display === 'block' || obStep2.classList.contains('active'));
+
+  if (obPinActive) {
+    if (e.key >= '0' && e.key <= '9') { obPinPress(e.key); }
+    else if (e.key === 'Backspace') { e.preventDefault(); obPinBack(); }
+    else if (e.key === 'Delete' || e.key === 'Escape') { obPinClear(); }
+    return;
+  }
+
   if (!pinVisible) return;
   if (e.key >= '0' && e.key <= '9') { pinPress(e.key); }
   else if (e.key === 'Backspace') { e.preventDefault(); pinBack(); }
