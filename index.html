@@ -3625,7 +3625,15 @@ let wakeSensitivity = settings.wakeSensitivity || 'medium';
 
 // ── PIN LOGIC ───────────────────────────────────────────────────────────────
 async function pinPress(d) {
-  if (_pinLocked()) return;
+  if (_pinLocked()) {
+    var errEl = document.getElementById('pin-error');
+    if (errEl && !errEl.textContent) {
+      var lockUntil = parseInt(localStorage.getItem('dcp_locked_until')||'0');
+      var mins = Math.max(1, Math.ceil((lockUntil - Date.now()) / 60000));
+      errEl.textContent = 'Too many attempts. Locked for ' + mins + ' more minute' + (mins===1?'':'s') + '.';
+    }
+    return;
+  }
   if (pinBuffer.length >= 6) return;
   pinBuffer += d;
   document.getElementById('d'+(pinBuffer.length-1)).classList.add('filled');
