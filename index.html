@@ -4801,6 +4801,68 @@ function processVoiceCommand(cmd) {
   const _wwEsc = _ww.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const raw = cmd.replace(new RegExp('^(?:hey\\s+)?' + _wwEsc + '\\s*', 'i'), '').trim();
 
+  // ── Hindi / Hinglish navigation ──────────────────────────────────────
+  if (/आज|aaj/.test(raw)) { document.querySelectorAll('.nav-tab')[0].click(); return; }
+  if (/सभी|sabhi|all tasks/.test(raw)) { document.querySelectorAll('.nav-tab')[1].click(); return; }
+  if (/डील|deal/.test(raw)) { document.querySelectorAll('.nav-tab')[2].click(); return; }
+  if (/विश्लेषण|analytics/.test(raw)) { document.querySelectorAll('.nav-tab')[3].click(); return; }
+  if (/अनुस्मारक|reminder/.test(raw)) { document.querySelectorAll('.nav-tab')[4].click(); return; }
+  if (/ड्राफ्ट|draft/.test(raw)) { document.querySelectorAll('.nav-tab')[5].click(); return; }
+  if (/सेटिंग|setting/.test(raw)) { document.querySelectorAll('.nav-tab')[6].click(); return; }
+  if (/टीम|team/.test(raw) && _teamState.teamId) { document.getElementById('team-nav-tab')?.click(); return; }
+
+  // ── Hindi / Hinglish team assignment ─────────────────────────────────
+  if (_teamState.teamId && _teamState.members && _teamState.members.length) {
+    const others = _teamState.members.filter(m => m.email !== _teamState.memberEmail);
+    function _fuzzyMatchMember(text) {
+      const t = text.toLowerCase();
+      let best = null, bestScore = 0;
+      others.forEach(m => {
+        const nameParts = (m.name || '').toLowerCase().split(/\s+/);
+        nameParts.forEach(part => {
+          if (part.length < 2) return;
+          if (t.includes(part)) { const score = part.length; if (score > bestScore) { bestScore = score; best = m; } }
+        });
+      });
+      return bestScore >= 3 ? best : null;
+    }
+    function _extractTaskTitle(text, memberName) {
+      let title = text
+        .replace(/\b(?:task for|assign|give task to|ke liye task|ko task do|ko assign karo|task do|kaam do)\b/gi, '')
+        .replace(new RegExp(memberName.split(' ')[0], 'gi'), '')
+        .replace(/^\s*[,:\-]\s*/, '').trim();
+      return title ? title.charAt(0).toUpperCase() + title.slice(1) : '';
+    }
+    const isAssignCmd = /\b(?:task for|assign|give task to|ke liye|ko task|ko assign|task do|kaam do|naya kaam)\b/i.test(raw);
+    if (isAssignCmd) {
+      const isBroadcast = /\b(?:all|everyone|sabhi|sab ko|poori team|whole team|entire team)\b/i.test(raw);
+      if (isBroadcast) {
+        const allEmails = others.map(m => m.email);
+        const title = raw.replace(/\b(?:task for all|task for everyone|assign everyone|sab ko task do|poori team ko|whole team|entire team|task for|assign)\b/gi, '').replace(/^\s*[,:\-]\s*/, '').trim();
+        const cleanTitle = title ? title.charAt(0).toUpperCase() + title.slice(1) : '';
+        document.getElementById('team-nav-tab')?.click();
+        setTimeout(() => { openAssignTaskModal(allEmails, cleanTitle); toast('👥 Broadcasting to all ' + allEmails.length + ' members', 'info'); }, 400);
+        return;
+      }
+      const segments = raw.split(/\b(?:and|aur|&)\b/i);
+      const matchedMembers = [];
+      segments.forEach(seg => { const m = _fuzzyMatchMember(seg); if (m && !matchedMembers.find(x => x.email === m.email)) matchedMembers.push(m); });
+      if (matchedMembers.length > 0) {
+        let title = raw;
+        matchedMembers.forEach(m => { title = title.replace(new RegExp((m.name||'').split(' ')[0], 'gi'), ''); });
+        title = title.replace(/\b(?:task for|assign|give task to|ke liye task|ko task do|ko assign karo|task do|kaam do|and|aur)\b/gi, '').replace(/^\s*[,:\-]\s*/, '').trim();
+        const cleanTitle = title ? title.charAt(0).toUpperCase() + title.slice(1) : '';
+        const emails = matchedMembers.map(m => m.email);
+        const names = matchedMembers.map(m => m.name ? m.name.split(' ')[0] : m.email.split('@')[0]).join(' & ');
+        document.getElementById('team-nav-tab')?.click();
+        setTimeout(() => { openAssignTaskModal(emails, cleanTitle); toast('👤 Assigning to ' + names + (cleanTitle ? ' — "' + cleanTitle + '"' : ''), 'info'); }, 400);
+        return;
+      } else { openAssignTaskModal([], ''); return; }
+    }
+  }
+  if (/\b(?:assign karo|task add karo|naya kaam)\b/i.test(raw)) { if (_teamState.teamId) { openAssignTaskModal(); return; } }
+  if (/\b(?:ho gaya|done kar|kaam ho gaya|complete kar)\b/i.test(raw)) { toast('💬 Say task title to mark done, or tap ✅ in the task list.', 'info'); return; }
+
   // ── NAVIGATION COMMANDS ──────────────────────────────────
   if (/\b(?:show|open|go to|take me to)\s+today\b/i.test(raw) || /\btoday(?:'s)?\s+tasks?\b/i.test(raw)) {
     document.querySelectorAll('.nav-tab')[0].click(); return;
@@ -8929,123 +8991,7 @@ function setVoiceLang(lang) {
   toast('🎤 Voice: ' + ({ 'en-IN':'English', 'hi-IN':'Hindi', 'hinglish':'Hinglish' }[lang] || lang), 'info');
 }
 
-// Extend processVoiceCommand to handle Hindi + Hinglish team commands
-var _origProcessVoiceCommand = processVoiceCommand;
-function processVoiceCommand(cmd) {
-  const raw = cmd.toLowerCase().trim();
-
-  // ── Hindi navigation ─────────────────────────────────────────────
-  if (/आज|aaj/.test(raw)) { document.querySelectorAll('.nav-tab')[0].click(); return; }
-  if (/सभी|sabhi|all tasks/.test(raw)) { document.querySelectorAll('.nav-tab')[1].click(); return; }
-  if (/डील|deal/.test(raw)) { document.querySelectorAll('.nav-tab')[2].click(); return; }
-  if (/विश्लेषण|analytics/.test(raw)) { document.querySelectorAll('.nav-tab')[3].click(); return; }
-  if (/अनुस्मारक|reminder/.test(raw)) { document.querySelectorAll('.nav-tab')[4].click(); return; }
-  if (/ड्राफ्ट|draft/.test(raw)) { document.querySelectorAll('.nav-tab')[5].click(); return; }
-  if (/सेटिंग|setting/.test(raw)) { document.querySelectorAll('.nav-tab')[6].click(); return; }
-  if (/टीम|team/.test(raw) && _teamState.teamId) { document.getElementById('team-nav-tab')?.click(); return; }
-
-  // ── Smart team member matching ────────────────────────────────────
-  // Patterns: "task for Sunil ...", "assign Sunil ...", "Sunil ko task do ...",
-  //           "ABC ke liye task", "give task to Priya"
-  if (_teamState.teamId && _teamState.members && _teamState.members.length) {
-    const others = _teamState.members.filter(m => m.email !== _teamState.memberEmail);
-
-    // Build a fuzzy matcher: returns best matching member or null
-    function _fuzzyMatchMember(text) {
-      const t = text.toLowerCase();
-      // Exact first name or full name match
-      let best = null, bestScore = 0;
-      others.forEach(m => {
-        const nameParts = (m.name || '').toLowerCase().split(/\s+/);
-        nameParts.forEach(part => {
-          if (part.length < 2) return;
-          if (t.includes(part)) {
-            const score = part.length; // longer match = better
-            if (score > bestScore) { bestScore = score; best = m; }
-          }
-        });
-      });
-      return bestScore >= 3 ? best : null; // only match if 3+ chars
-    }
-
-    // Extract task title: everything after the name + trigger word
-    function _extractTaskTitle(text, memberName) {
-      // Remove trigger words and member name, clean up remainder
-      let title = text
-        .replace(/\b(?:task for|assign|give task to|ke liye task|ko task do|ko assign karo|task do|kaam do)\b/gi, '')
-        .replace(new RegExp(memberName.split(' ')[0], 'gi'), '')
-        .replace(/^\s*[,:\-]\s*/, '')
-        .trim();
-      // Capitalise first letter
-      return title ? title.charAt(0).toUpperCase() + title.slice(1) : '';
-    }
-
-    // Trigger phrases that indicate a team assignment command
-    const isAssignCmd = /\b(?:task for|assign|give task to|ke liye|ko task|ko assign|task do|kaam do|naya kaam)\b/i.test(raw);
-    if (isAssignCmd) {
-      // ── Broadcast: "task for all / everyone / sab ko" ──
-      const isBroadcast = /\b(?:all|everyone|sabhi|sab ko|poori team|whole team|entire team)\b/i.test(raw);
-      if (isBroadcast) {
-        const allEmails = others.map(m => m.email);
-        const title = raw
-          .replace(/\b(?:task for all|task for everyone|assign everyone|sab ko task do|poori team ko|whole team|entire team|task for|assign)\b/gi, '')
-          .replace(/^\s*[,:\-]\s*/, '').trim();
-        const cleanTitle = title ? title.charAt(0).toUpperCase() + title.slice(1) : '';
-        document.getElementById('team-nav-tab')?.click();
-        setTimeout(() => {
-          openAssignTaskModal(allEmails, cleanTitle);
-          toast('👥 Broadcasting to all ' + allEmails.length + ' members', 'info');
-        }, 400);
-        return;
-      }
-
-      // ── Multi-name: "task for Sunil and Priya" ──
-      // Split on "and / aur / &" and try to match each segment
-      const segments = raw.split(/\b(?:and|aur|&)\b/i);
-      const matchedMembers = [];
-      segments.forEach(seg => {
-        const m = _fuzzyMatchMember(seg);
-        if (m && !matchedMembers.find(x => x.email === m.email)) matchedMembers.push(m);
-      });
-
-      if (matchedMembers.length > 0) {
-        // Extract title by stripping all matched names and trigger words
-        let title = raw;
-        matchedMembers.forEach(m => {
-          title = title.replace(new RegExp((m.name||'').split(' ')[0], 'gi'), '');
-        });
-        title = title
-          .replace(/\b(?:task for|assign|give task to|ke liye task|ko task do|ko assign karo|task do|kaam do|and|aur)\b/gi, '')
-          .replace(/^\s*[,:\-]\s*/, '').trim();
-        const cleanTitle = title ? title.charAt(0).toUpperCase() + title.slice(1) : '';
-        const emails = matchedMembers.map(m => m.email);
-        const names  = matchedMembers.map(m => m.name ? m.name.split(' ')[0] : m.email.split('@')[0]).join(' & ');
-        document.getElementById('team-nav-tab')?.click();
-        setTimeout(() => {
-          openAssignTaskModal(emails, cleanTitle);
-          toast('👤 Assigning to ' + names + (cleanTitle ? ' — "' + cleanTitle + '"' : ''), 'info');
-        }, 400);
-        return;
-      } else {
-        // No member matched — open blank modal so they can pick
-        openAssignTaskModal([], '');
-        return;
-      }
-    }
-  }
-
-  // ── Hinglish generic task creation (no member match needed) ──────
-  if (/\b(?:assign karo|task add karo|naya kaam)\b/i.test(raw)) {
-    if (_teamState.teamId) { openAssignTaskModal(); return; }
-  }
-  // "ho gaya" / "done kar do" / "kaam ho gaya" → mark done
-  if (/\b(?:ho gaya|done kar|kaam ho gaya|complete kar)\b/i.test(raw)) {
-    toast('💬 Say task title to mark done, or tap ✅ in the task list.', 'info'); return;
-  }
-
-  // ── Fall through to original English handler ──────────────────────
-  _origProcessVoiceCommand(cmd);
-}
+// Hindi/Hinglish voice commands merged into processVoiceCommand above (line ~4796)
 
 // ── Plan mode toggle (Solo / Team) ────────────────────────────────────
 var _planMode   = 'solo';    // 'solo' | 'team'
