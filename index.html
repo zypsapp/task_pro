@@ -4424,6 +4424,10 @@ async function startWakeWordListener() {
   if (!_VOICE_SUPPORTED) {
     toast('Voice assistant requires Chrome or Edge browser.','error'); return;
   }
+  // Stop any test/command recognition that may still be running (causes 'aborted' conflict)
+  if (recognition && recognition._active) { try { recognition.stop(); } catch(e){} recognition._active = false; }
+  if (wakeRecognition) { try { wakeRecognition.stop(); } catch(e){} wakeRecognition = null; }
+  if (commandRecognition) { try { commandRecognition.stop(); } catch(e){} commandRecognition = null; }
   // Ensure mic permission before starting
   if (!_micGranted) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -4524,6 +4528,11 @@ function listenForWakeWord() {
     if (e.error === 'not-allowed') {
       toast('Microphone access denied. Enable mic in browser settings.','error');
       stopWakeWordListener(); return;
+    }
+    // 'aborted' means another recognition instance conflicted — restart cleanly after a short delay
+    if (e.error === 'aborted' || e.error === 'no-speech') {
+      if (wakeWordActive) setTimeout(() => listenForWakeWord(), 500);
+      return;
     }
     _wakeRetries = (_wakeRetries||0) + 1;
     if (_wakeRetries > 5) {
