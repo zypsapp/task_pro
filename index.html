@@ -4499,6 +4499,14 @@ function updateWakeUI(active) {
 function listenForWakeWord() {
   if (!wakeWordActive) return;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  // Stop any existing instance before creating a new one.
+  // Chrome only allows one active SpeechRecognition at a time — creating a new
+  // one without stopping the old one causes the old to fire onend immediately,
+  // which triggers another listenForWakeWord call, creating an infinite loop.
+  if (wakeRecognition) {
+    try { wakeRecognition.onend = null; wakeRecognition.onerror = null; wakeRecognition.stop(); } catch(e){}
+    wakeRecognition = null;
+  }
   wakeRecognition = new SR();
   wakeRecognition.lang = VOICE_LANG;
   wakeRecognition.continuous = false;
