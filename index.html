@@ -409,6 +409,30 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
   .stat-tooltip-empty { color: var(--muted); font-style: italic; padding: 4px 0; }
 
   .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
+
+  /* ♿ Large Text Mode — activated by body.large-text class */
+  body.large-text .stat-label          { font-size: 13px; }
+  body.large-text td                   { font-size: 15px; }
+  body.large-text th                   { font-size: 13px; }
+  body.large-text td .cell-sub         { font-size: 13px; }
+  body.large-text .field label         { font-size: 14px; }
+  body.large-text .field input,
+  body.large-text .field select,
+  body.large-text .field textarea      { font-size: 15px; padding: 12px 14px; }
+  body.large-text .btn                 { font-size: 15px; padding: 12px 20px; }
+  body.large-text .btn-sm              { font-size: 14px; padding: 10px 16px; }
+  body.large-text .nav-tab             { font-size: 13px; padding: 9px 14px; }
+  body.large-text .setting-label strong { font-size: 15px; }
+  body.large-text .setting-label span  { font-size: 13px; }
+  body.large-text .section-title       { font-size: 19px; }
+  /* PIN pad — bigger keys for senior users */
+  body.large-text .pin-keypad          { grid-template-columns: repeat(3, 88px); gap: 16px; }
+  body.large-text .pin-key             { font-size: 26px; width: 88px; height: 88px; }
+  body.large-text .pin-dot             { width: 16px; height: 16px; margin: 0 6px; border-radius: 50%; }
+
+  /* 🇮🇳 Hindi Mode — key translated labels */
+  body.hindi-mode [data-hi]:not([data-hi='']) { font-size: 0; }
+  body.hindi-mode [data-hi]:not([data-hi=''])::after { content: attr(data-hi); font-size: 12px; }
   .stat-value { font-size: 28px; font-weight: 700; margin-top: 6px; font-family: 'JetBrains Mono', monospace; }
   .stat-value.blue { color: var(--accent); }
   .stat-value.cyan { color: var(--accent2); }
@@ -1455,6 +1479,29 @@ document.addEventListener('DOMContentLoaded', function() {
       </div>
 
       <p style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5px">Or choose a paid plan</p>
+
+      <!-- Solo / Team toggle -->
+      <div style="display:flex;background:var(--card);border-radius:10px;padding:3px;gap:3px;margin-bottom:14px">
+        <button id="plan-mode-solo" onclick="setPlanMode('solo')" style="flex:1;padding:7px;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;background:var(--accent);color:#fff">👤 Solo</button>
+        <button id="plan-mode-team" onclick="setPlanMode('team')" style="flex:1;padding:7px;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;background:transparent;color:var(--muted)">👥 Team</button>
+      </div>
+      <!-- Team seat selector (hidden in solo mode) -->
+      <div id="team-seat-selector" style="display:none;margin-bottom:12px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div class="plan-card sel" id="seat-15" onclick="setSeatTier('team15')" style="padding:10px">
+            <div style="font-size:11px;font-weight:700">👥 Up to 15</div>
+            <div style="font-size:14px;font-weight:700;color:var(--accent)">₹300/mo</div>
+            <div style="font-size:9px;color:var(--muted)">₹20/member/mo</div>
+          </div>
+          <div class="plan-card" id="seat-50" onclick="setSeatTier('team50')" style="padding:10px">
+            <div style="font-size:11px;font-weight:700">👥 Up to 50</div>
+            <div style="font-size:14px;font-weight:700;color:var(--accent)">₹600/mo</div>
+            <div style="font-size:9px;color:var(--muted)">₹12/member/mo</div>
+          </div>
+        </div>
+        <p style="font-size:11px;color:var(--muted);margin:8px 0 0;text-align:center">Team owner pays once · all members included</p>
+      </div>
+
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:20px">
         <div class="plan-card sel" id="lpc-monthly" onclick="setLicPlan('monthly')" style="position:relative">
           <div style="font-size:11px;font-weight:700;margin-bottom:4px;color:var(--text)">Monthly</div>
@@ -1777,7 +1824,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <span id="sync-label" style="font-size:11px;color:var(--muted)">Drive: Off</span>
       </div>
       <button class="btn-icon" title="Add reminder" onclick="showModal('alarm-modal')">⏰</button>
-      <button class="btn-icon" title="Export Excel" onclick="exportExcel()">📊</button>
+      <button class="btn-icon" title="Export to Excel" onclick="exportExcel()" id="export-btn" style="position:relative">📊<span style="position:absolute;top:-8px;right:-4px;background:var(--accent);color:#fff;font-size:8px;padding:1px 3px;border-radius:3px;font-weight:700;line-height:1.2">XLS</span></button>
       <button class="btn-icon" id="auth-btn" title="Sign in with Google / Backup & Sync" onclick="showModal('auth-modal')">👤</button>
       <button class="btn-icon" title="Help &amp; Guides" onclick="showModal('help-modal')" style="font-size:16px">❓</button>
       <button class="btn-icon" title="Lock app (returns to PIN)" onclick="lockApp()">🔒</button>
@@ -1797,13 +1844,14 @@ document.addEventListener('DOMContentLoaded', function() {
 
   <!-- Nav -->
   <nav class="nav-tabs">
-    <button class="nav-tab active" onclick="showPage('today',this)">📅 Today</button>
-    <button class="nav-tab" onclick="showPage('all',this)">📋 All Tasks</button>
-    <button class="nav-tab" onclick="showPage('kanban',this)">🗂️ Pipeline</button>
-    <button class="nav-tab" onclick="showPage('analytics',this)">📈 Analytics</button>
-    <button class="nav-tab" onclick="showPage('reminders',this)">⏰ Reminders</button>
-    <button class="nav-tab" onclick="showPage('ai-draft',this)">🤖 AI Draft</button>
-    <button class="nav-tab" onclick="showPage('settings',this)">⚙️ Settings</button>
+    <button class="nav-tab active" onclick="showPage('today',this)"><span data-hi="📅 आज">📅 Today</span></button>
+    <button class="nav-tab" onclick="showPage('all',this)"><span data-hi="📋 सभी संपर्क">📋 All Tasks</span></button>
+    <button class="nav-tab" onclick="showPage('kanban',this)"><span data-hi="🗂️ डील्स">🗂️ Deals</span></button>
+    <button class="nav-tab" onclick="showPage('analytics',this)"><span data-hi="📈 विश्लेषण">📈 Analytics</span></button>
+    <button class="nav-tab" onclick="showPage('reminders',this)"><span data-hi="⏰ अनुस्मारक">⏰ Reminders</span></button>
+    <button class="nav-tab" onclick="showPage('ai-draft',this)"><span data-hi="✍️ AI ड्राफ्ट">✍️ AI Draft</span></button>
+    <button class="nav-tab" onclick="showPage('settings',this)"><span data-hi="⚙️ सेटिंग">⚙️ Settings</span></button>
+    <button class="nav-tab" id="team-nav-tab" onclick="showPage('team',this)" style="display:none"><span data-hi="👥 टीम">👥 Team</span></button>
   </nav>
 
   <!-- Main -->
@@ -1867,7 +1915,7 @@ document.addEventListener('DOMContentLoaded', function() {
               <th>Contact</th>
               <th>Organisation</th>
               <th>Mobile</th>
-              <th>Agenda</th>
+              <th>Purpose</th>
               <th>Meeting</th>
               <th>Next Action</th>
               <th>Follow-up</th>
@@ -1921,7 +1969,7 @@ document.addEventListener('DOMContentLoaded', function() {
               <th>Organisation</th>
               <th>Mobile / Email</th>
               <th>LinkedIn</th>
-              <th>Agenda</th>
+              <th>Purpose</th>
               <th>Meeting @</th>
               <th>Next Action</th>
               <th>Follow-up</th>
@@ -2020,8 +2068,8 @@ document.addEventListener('DOMContentLoaded', function() {
           </div>
           <div class="ai-output" id="ai-output" contenteditable="true"></div>
           <div class="ai-actions">
-            <button class="btn btn-primary btn-sm" onclick="sendViaEmail()">📧 Open in Mail</button>
-            <button class="btn btn-success btn-sm" onclick="sendViaWhatsApp()">💬 Open WhatsApp</button>
+            <button class="btn btn-success" onclick="sendViaWhatsApp()" style="flex:1;font-size:14px;padding:12px 16px">💬 Send via WhatsApp</button>
+            <button class="btn btn-primary btn-sm" onclick="sendViaEmail()">📧 Email</button>
             <button class="btn btn-secondary btn-sm" onclick="copyDraft()">📋 Copy</button>
           </div>
         </div>
@@ -2168,12 +2216,20 @@ document.addEventListener('DOMContentLoaded', function() {
             </div>
             <div style="font-size:11px;color:var(--muted)" id="mp-days">—</div>
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
             <button class="btn btn-primary btn-sm" id="mp-upgrade-btn" onclick="prefillBuyForm();updateUPIQR();showScreen('license');_setLicStep(1)" style="padding:10px">
               ⭐ Upgrade / Renew
             </button>
             <button class="btn btn-secondary btn-sm" onclick="prefillBuyForm();updateUPIQR();showScreen('license');_setLicStep(1)" style="padding:10px">
               🔑 Enter Key
+            </button>
+          </div>
+          <!-- Team upgrade prompt -->
+          <div id="team-upgrade-prompt" style="background:linear-gradient(135deg,rgba(59,130,246,.12),rgba(16,185,129,.08));border:1px solid rgba(59,130,246,.25);border-radius:10px;padding:12px 14px">
+            <div style="font-size:13px;font-weight:700;margin-bottom:4px">👥 Upgrade to Team Plan</div>
+            <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Assign tasks to colleagues, get completion alerts by email, shared task board — ₹300/month for up to 15 members.</div>
+            <button class="btn btn-sm" onclick="setPlanMode('team');prefillBuyForm();updateUPIQR();showScreen('license');_setLicStep(1)" style="background:#3b82f6;color:#fff;width:100%;font-size:12px">
+              👥 See Team Plans →
             </button>
           </div>
         </div>
@@ -2186,6 +2242,37 @@ document.addEventListener('DOMContentLoaded', function() {
               <span>Set a new 6-digit access PIN</span>
             </div>
             <button class="btn btn-secondary btn-sm" onclick="changePIN()">Change PIN</button>
+          </div>
+        </div>
+
+        <!-- ACCESSIBILITY + LANGUAGE SETTINGS -->
+        <div class="settings-section" id="accessibility-section">
+          <h3>♿ Accessibility &amp; Language</h3>
+
+          <!-- Large Text Toggle -->
+          <div class="setting-row" style="margin-bottom:14px">
+            <div class="setting-label">
+              <strong>🔡 Large Text Mode</strong>
+              <span>Bigger labels &amp; buttons — good for 55+ users or small screens</span>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+              <input type="checkbox" id="large-text-toggle" onchange="applyLargeText(this.checked)"
+                style="width:18px;height:18px;cursor:pointer;accent-color:var(--accent)">
+              <span style="font-size:12px;color:var(--muted)" id="large-text-label">Off</span>
+            </label>
+          </div>
+
+          <!-- Hindi Label Toggle -->
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>🇮🇳 हिंदी Labels / Hindi Mode</strong>
+              <span>Key labels switch to Hindi — data stays in English</span>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+              <input type="checkbox" id="hindi-toggle" onchange="applyHindiMode(this.checked)"
+                style="width:18px;height:18px;cursor:pointer;accent-color:#FF9933">
+              <span style="font-size:12px;color:var(--muted)" id="hindi-label">Off / बंद</span>
+            </label>
           </div>
         </div>
 
@@ -2498,6 +2585,62 @@ document.addEventListener('DOMContentLoaded', function() {
           <button onclick="shareReferralCode()" class="btn btn-primary btn-sm" style="width:100%">💬 Share via WhatsApp</button>
         </div>
 
+        <!-- FEEDBACK SECTION -->
+        <div class="settings-section">
+          <h3>💬 Share Your Feedback</h3>
+          <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.7">
+            Help us build what you need. Your ideas shape Zyps Task Pro.
+          </p>
+          <div style="background:var(--surface);border-radius:12px;padding:14px">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+              <button onclick="openFeedbackModal('idea')" class="btn btn-secondary btn-sm" style="padding:12px 8px">
+                💡 Share an Idea
+              </button>
+              <button onclick="openFeedbackModal('issue')" class="btn btn-secondary btn-sm" style="padding:12px 8px">
+                🐛 Report an Issue
+              </button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <button onclick="openFeedbackModal('love')" class="btn btn-secondary btn-sm" style="padding:12px 8px">
+                ❤️ What I Love
+              </button>
+              <button onclick="openFeedbackModal('improve')" class="btn btn-secondary btn-sm" style="padding:12px 8px">
+                🔧 What to Improve
+              </button>
+            </div>
+          </div>
+          <!-- Quick star rating always visible -->
+          <div id="quick-rating-row" style="margin-top:12px;background:var(--surface);border-radius:12px;padding:12px;text-align:center">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px">How happy are you with Zyps Task Pro?</div>
+            <div style="display:flex;justify-content:center;gap:8px">
+              <span onclick="submitQuickRating(1)" style="font-size:28px;cursor:pointer;transition:transform .15s" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform='scale(1)'">😤</span>
+              <span onclick="submitQuickRating(2)" style="font-size:28px;cursor:pointer;transition:transform .15s" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform='scale(1)'">😕</span>
+              <span onclick="submitQuickRating(3)" style="font-size:28px;cursor:pointer;transition:transform .15s" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform='scale(1)'">😐</span>
+              <span onclick="submitQuickRating(4)" style="font-size:28px;cursor:pointer;transition:transform .15s" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform='scale(1)'">😊</span>
+              <span onclick="submitQuickRating(5)" style="font-size:28px;cursor:pointer;transition:transform .15s" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform='scale(1)'">🤩</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- PRIVACY & LEGAL SECTION -->
+        <div class="settings-section">
+          <h3>🔐 Privacy &amp; Legal</h3>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <button onclick="showPrivacyModal()" class="btn btn-secondary btn-sm" style="text-align:left;justify-content:flex-start">
+              📄 Privacy Notice &amp; Data Rights
+            </button>
+            <button onclick="showDPDPConsent()" class="btn btn-secondary btn-sm" style="text-align:left;justify-content:flex-start">
+              🛡️ Data Protection (DPDP Act 2023)
+            </button>
+            <div style="font-size:11px;color:var(--muted);padding:6px 2px;line-height:1.6">
+              Zyps Task Pro stores your data in Google Sheets linked to your account. We do not sell or share your data with any third party. You may request data deletion at any time via email.
+            </div>
+            <div style="font-size:11px;color:var(--muted);padding:0 2px">
+              Grievance Officer: <a onclick="var m='zypsapp';var d='gmail.com';window.open('ma'+('ilto:'+m+'@'+d))" href="javascript:void(0)" style="color:var(--accent)">zypsapp@gmail.com</a>
+            </div>
+          </div>
+        </div>
+
         <div class="settings-section">
           <h3>ℹ️ About</h3>
           <p style="font-size:13px;color:var(--muted);line-height:1.7">
@@ -2506,6 +2649,125 @@ document.addEventListener('DOMContentLoaded', function() {
           </p>
         </div>
 
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════
+         TEAM PAGE
+    ══════════════════════════════════════════════════════════════ -->
+    <div class="page" id="page-team">
+      <div class="section-title" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <span>👥 Team Tasks</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-sm" onclick="openAssignTaskModal()" style="background:var(--accent);color:#fff">
+            + Assign Task
+          </button>
+          <button class="btn btn-sm" onclick="refreshTeamTasks()" id="team-refresh-btn">
+            🔄 Refresh
+          </button>
+        </div>
+      </div>
+
+      <!-- Team not set up yet -->
+      <div id="team-setup-prompt" style="display:none;text-align:center;padding:40px 20px">
+        <div style="font-size:48px;margin-bottom:16px">👥</div>
+        <h3 style="margin:0 0 8px">No Team Yet</h3>
+        <p style="color:var(--muted);margin:0 0 20px">Upgrade to a Team plan to assign tasks, get notified on completions, and manage your team.</p>
+        <button class="btn" onclick="showPage('settings',document.querySelectorAll('.nav-tab')[6])" style="background:var(--accent);color:#fff">
+          ⬆️ Upgrade to Team Plan
+        </button>
+      </div>
+
+      <!-- Voice language toggle -->
+      <div id="team-content" style="display:none">
+        <div style="display:flex;gap:6px;margin-bottom:16px;align-items:center;flex-wrap:wrap">
+          <span style="font-size:12px;color:var(--muted);font-weight:600">🎤 Voice:</span>
+          <button class="btn btn-sm" id="vlang-en" onclick="setVoiceLang('en-IN')" style="font-size:11px;padding:4px 10px">EN</button>
+          <button class="btn btn-sm" id="vlang-hi" onclick="setVoiceLang('hi-IN')" style="font-size:11px;padding:4px 10px">HI</button>
+          <button class="btn btn-sm" id="vlang-hing" onclick="setVoiceLang('hinglish')" style="font-size:11px;padding:4px 10px">HI-EN</button>
+          <span style="font-size:11px;color:var(--muted)" id="vlang-label">English</span>
+        </div>
+
+        <!-- Tabs: My Tasks / Given / Members -->
+        <div style="display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:16px">
+          <button class="team-subtab active" onclick="showTeamTab('mine',this)" style="padding:8px 16px;border:none;background:transparent;cursor:pointer;font-size:13px;font-weight:600;color:var(--accent);border-bottom:2px solid var(--accent);margin-bottom:-2px">📋 My Tasks</button>
+          <button class="team-subtab" onclick="showTeamTab('given',this)" style="padding:8px 16px;border:none;background:transparent;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px">📤 Given</button>
+          <button class="team-subtab" onclick="showTeamTab('members',this)" style="padding:8px 16px;border:none;background:transparent;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px">👤 Members</button>
+        </div>
+
+        <!-- My Tasks Panel -->
+        <div id="team-tab-mine">
+          <div id="team-mine-empty" style="display:none;text-align:center;padding:32px;color:var(--muted)">
+            ✅ No pending tasks assigned to you!
+          </div>
+          <div id="team-mine-list"></div>
+        </div>
+
+        <!-- Given Tasks Panel -->
+        <div id="team-tab-given" style="display:none">
+          <div id="team-given-empty" style="display:none;text-align:center;padding:32px;color:var(--muted)">
+            No tasks given yet. Tap "+ Assign Task" to get started.
+          </div>
+          <div id="team-given-list"></div>
+        </div>
+
+        <!-- Members Panel -->
+        <div id="team-tab-members" style="display:none">
+          <div id="team-members-list" style="display:grid;gap:10px"></div>
+          <!-- Invite section — admin only -->
+          <div id="team-invite-section" style="display:none;margin-top:20px;padding:16px;border:1px dashed var(--border);border-radius:10px">
+            <h4 style="margin:0 0 10px;font-size:14px">➕ Invite Members</h4>
+            <p style="font-size:12px;color:var(--muted);margin:0 0 10px">Add Gmail addresses (one per line). They'll receive an email invite.</p>
+            <textarea id="invite-emails-input" rows="3" placeholder="rahul@gmail.com&#10;priya@gmail.com" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:13px;resize:vertical;box-sizing:border-box"></textarea>
+            <button class="btn" onclick="sendTeamInvites()" style="margin-top:10px;background:var(--accent);color:#fff;width:100%">
+              📧 Send Invites
+            </button>
+            <div id="invite-status" style="font-size:12px;margin-top:8px;color:var(--muted)"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════ ASSIGN TASK MODAL ══════ -->
+    <div class="modal-overlay" id="assign-task-modal" style="display:none" onclick="if(event.target===this)closeModal('assign-task-modal')">
+      <div class="modal" style="max-width:400px">
+        <div class="modal-header">
+          <h3 class="modal-title">📋 Assign Task</h3>
+          <button class="modal-close" onclick="closeModal('assign-task-modal')">✕</button>
+        </div>
+        <div class="field">
+          <label>Task Title *</label>
+          <input type="text" id="at-title" placeholder="e.g. Call client ABC, Submit invoice…" maxlength="150">
+        </div>
+        <div class="field">
+          <label>Assign To *</label>
+          <select id="at-assignee">
+            <option value="">— select team member —</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Due Date</label>
+          <input type="date" id="at-due">
+        </div>
+        <div class="field">
+          <label>Priority</label>
+          <select id="at-priority">
+            <option value="medium">Medium</option>
+            <option value="high">High 🔴</option>
+            <option value="low">Low 🟢</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Notes (optional)</label>
+          <textarea id="at-notes" rows="2" placeholder="Any extra details…" style="resize:vertical"></textarea>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:16px">
+          <button class="btn" onclick="submitAssignTask()" style="flex:1;background:var(--accent);color:#fff;font-size:15px">
+            ✅ Assign
+          </button>
+          <button class="btn btn-sm" onclick="closeModal('assign-task-modal')" style="color:var(--muted)">Cancel</button>
+        </div>
+        <div id="at-status" style="font-size:12px;margin-top:8px;color:var(--muted)"></div>
       </div>
     </div>
 
@@ -2968,6 +3230,11 @@ document.addEventListener('DOMContentLoaded', function() {
         <button class="btn btn-secondary" onclick="document.getElementById('import-json-input').click();closeModal('auth-modal')" style="font-size:12px;padding:10px">📤 Restore</button>
       </div>
       <div id="auth-modal-status" style="font-size:11px;color:var(--success);text-align:center;min-height:14px"></div>
+      <div style="text-align:center;margin-top:8px">
+        <button onclick="closeModal('auth-modal')" style="background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;font-family:Sora,sans-serif;text-decoration:underline;padding:4px">
+          No Gmail / Skip for now →
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -3162,6 +3429,11 @@ function safeSrc(s) {
 
 // FIX-10 Respect the user's browser language for speech recognition
 var USER_LANG = navigator.language || navigator.userLanguage || 'en-IN';
+// VOICE_LANG is always en-IN for wake word + command recognition.
+// Indian Android phones return 'hi' or 'hi-IN' for navigator.language,
+// which makes Chrome Web Speech API reject English wake words entirely.
+// Using a fixed en-IN locale keeps recognition working regardless of phone language.
+var VOICE_LANG = 'en-IN';
 
 // FIX-9  Stored interval handle so we can clearInterval on lock/unload
 var _alarmInterval = null;
@@ -3242,6 +3514,20 @@ let tasks = (function loadTasksSafe() {
 })();
 let alarms=(function(){try{const r=localStorage.getItem('dcp_alarms');return r?JSON.parse(r):[];}catch(e){console.error('[DTP] alarms parse:',e);return [];}})();
 let settings=(function(){try{const r=localStorage.getItem('dcp_settings');return r?JSON.parse(r):{};}catch(e){console.error('[DTP] settings parse:',e);return {};}})();
+// SEC-6: Boot-time plaintext PIN migration — hash then nuke any dcp_pin in localStorage
+(function() {
+  var _pPlain = localStorage.getItem('dcp_pin');
+  if (_pPlain) {
+    if (window.crypto && window.crypto.subtle) {
+      crypto.subtle.digest('SHA-256', new TextEncoder().encode(_pPlain)).then(function(buf) {
+        var hash = Array.from(new Uint8Array(buf)).map(function(b){ return b.toString(16).padStart(2,'0'); }).join('');
+        if (!localStorage.getItem('dcp_pin_hash')) localStorage.setItem('dcp_pin_hash', hash);
+        localStorage.removeItem('dcp_pin');
+      }).catch(function() { localStorage.removeItem('dcp_pin'); });
+    } else { localStorage.removeItem('dcp_pin'); }
+  }
+})();
+
 let pin      = ''; // Never store plaintext PIN in memory — zeroed immediately after migration
 let editIdx  = -1;
 let pinBuffer = '';
@@ -3260,6 +3546,9 @@ let currentPhotoTarget = null; // 'person' | 'card'
 let cameraStream = null;
 let facingMode = 'environment'; // back camera by default
 let capturedPhotoDataURL = null;
+
+// FIX2 — Safari/Firefox voice guard: check support before any recognition attempt
+var _VOICE_SUPPORTED = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 
 // ★ Wake word state
 let wakeWordActive = false;
@@ -3801,6 +4090,38 @@ function loadTheme() {
     const sw = document.getElementById('sw-' + k);
     if (sw) sw.classList.toggle('active', k === saved);
   });
+  // Restore accessibility prefs on every load
+  if (localStorage.getItem('dcp_large_text') === '1') {
+    document.body.classList.add('large-text');
+    const cb = document.getElementById('large-text-toggle');
+    const lb = document.getElementById('large-text-label');
+    if (cb) cb.checked = true;
+    if (lb) lb.textContent = 'On';
+  }
+  if (localStorage.getItem('dcp_hindi_mode') === '1') {
+    document.body.classList.add('hindi-mode');
+    const cb = document.getElementById('hindi-toggle');
+    const lb = document.getElementById('hindi-label');
+    if (cb) cb.checked = true;
+    if (lb) lb.textContent = 'On / चालू';
+  }
+}
+
+// ♿ ACCESSIBILITY FUNCTIONS
+function applyLargeText(on) {
+  document.body.classList.toggle('large-text', on);
+  localStorage.setItem('dcp_large_text', on ? '1' : '0');
+  const lb = document.getElementById('large-text-label');
+  if (lb) lb.textContent = on ? 'On' : 'Off';
+  toast(on ? '🔡 Large text mode on' : 'Large text mode off', 'info');
+}
+
+function applyHindiMode(on) {
+  document.body.classList.toggle('hindi-mode', on);
+  localStorage.setItem('dcp_hindi_mode', on ? '1' : '0');
+  const lb = document.getElementById('hindi-label');
+  if (lb) lb.textContent = on ? 'On / चालू' : 'Off / बंद';
+  toast(on ? '🇮🇳 हिंदी mode चालू' : 'Hindi mode off', 'info');
 }
 // ─────────────────────────────────────────────────────────────────────────────
 function setTaskType(type) {
@@ -3986,13 +4307,25 @@ function deleteTask(idx) {
 // ══════════════════════════════════════
 // ★ NEW FEATURE 1: WAKE WORD VOICE ASSISTANT
 // ══════════════════════════════════════
+// _scheduleWakeRestart: debounced restarter prevents rapid-fire recognition loops
+// that drain battery and cause "speech recognition already started" errors
+var _wakeRestarting = false;
+function _scheduleWakeRestart(delayMs) {
+  if (_wakeRestarting) return;
+  _wakeRestarting = true;
+  setTimeout(function() { _wakeRestarting = false; listenForWakeWord(); }, delayMs || 150);
+}
+
 function toggleWakeWord() {
+  if (!_VOICE_SUPPORTED) {
+    toast('Voice assistant requires Chrome or Edge browser.', 'error'); return;
+  }
   if (wakeWordActive) stopWakeWordListener();
   else startWakeWordListener();
 }
 
 async function startWakeWordListener() {
-  if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+  if (!_VOICE_SUPPORTED) {
     toast('Voice assistant requires Chrome or Edge browser.','error'); return;
   }
   // Ensure mic permission before starting
@@ -4057,7 +4390,7 @@ function listenForWakeWord() {
   if (!wakeWordActive) return;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   wakeRecognition = new SR();
-  wakeRecognition.lang = USER_LANG;
+  wakeRecognition.lang = VOICE_LANG;
   wakeRecognition.continuous = false;
   wakeRecognition.interimResults = false;
   wakeRecognition.maxAlternatives = 5;
@@ -4108,7 +4441,7 @@ function listenForWakeWord() {
 
   wakeRecognition.onend = () => {
     _wakeRetries = 0; // reset on clean end
-    if (wakeWordActive) setTimeout(() => listenForWakeWord(), 200);
+    if (wakeWordActive) _scheduleWakeRestart(200);
   };
 
   try { wakeRecognition.start(); _wakeRetries = 0; } catch(e) {
@@ -4149,7 +4482,7 @@ function onWakeWordHeard() {
 function listenForCommand(toastEl) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   commandRecognition = new SR();
-  commandRecognition.lang = USER_LANG;
+  commandRecognition.lang = VOICE_LANG;
   commandRecognition.continuous = false;
   commandRecognition.interimResults = false;
 
@@ -6770,21 +7103,19 @@ async function activateLicenseKey(autoKey) {
     }
   }
 
-  // Path B: Offline / not signed in — local format check only
-  let plan = 'monthly';
-  if (key.startsWith('DCP-Q')) plan = 'quarterly';
-  else if (key.startsWith('DCP-A')) plan = 'annual';
-  else if (key.startsWith('DCP-T')) plan = 'trial';
-  const exp = new Date();
-  if (plan === 'annual')         exp.setDate(exp.getDate() + 365);
-  else if (plan === 'quarterly') exp.setDate(exp.getDate() + 90);
-  else if (plan === 'monthly')   exp.setDate(exp.getDate() + 30);
-  else                           exp.setDate(exp.getDate() + 7);
-  safeSave('dcp_license_key',     key);
-  safeSave('dcp_license_expires', exp.toISOString());
-  safeSave('dcp_license_plan',    plan);
-  _activationSuccess(plan,
-    plan === 'annual' ? '365 days' : plan === 'quarterly' ? '90 days' : '30 days');
+  // SEC-1: Offline / webhook unreachable — FAIL CLOSED.
+  // Only allow activation if the same key was previously verified by the server
+  // and has a non-expired cached expiry. Format-only checks removed.
+  const cachedKey = localStorage.getItem('dcp_license_key');
+  const cachedExp = localStorage.getItem('dcp_license_expires');
+  if (cachedKey && cachedKey === key && cachedExp && new Date(cachedExp) > new Date()) {
+    const cachedPlan = localStorage.getItem('dcp_license_plan') || 'monthly';
+    const daysLeft = Math.ceil((new Date(cachedExp) - new Date()) / 86400000);
+    _activationSuccess(cachedPlan, daysLeft + ' days remaining (offline mode)');
+  } else {
+    if (errEl) errEl.textContent = 'Cannot verify license — connect to the internet and retry.';
+    toast('Internet required to verify your license key.', 'error');
+  }
 }
 
 function _activationSuccess(plan, daysLabel) {
@@ -8224,15 +8555,706 @@ window.addEventListener('pagehide', function() {
     }, 1000);
   });
 })();
+
+// ══════════════════════════════════════════════════════════════════════
+// TEAM FEATURES — state, UI, GAS calls
+// ══════════════════════════════════════════════════════════════════════
+
+// ── Team state ──────────────────────────────────────────────────────
+var _teamState = {
+  teamId:      localStorage.getItem('zyps_team_id')      || null,
+  teamName:    localStorage.getItem('zyps_team_name')    || null,
+  memberEmail: localStorage.getItem('zyps_team_email')   || null,
+  role:        localStorage.getItem('zyps_team_role')    || null,  // 'admin' | 'member'
+  members:     [],
+  myTasks:     [],
+  givenTasks:  [],
+};
+
+function _saveTeamState() {
+  if (_teamState.teamId)      localStorage.setItem('zyps_team_id',    _teamState.teamId);
+  if (_teamState.teamName)    localStorage.setItem('zyps_team_name',  _teamState.teamName);
+  if (_teamState.memberEmail) localStorage.setItem('zyps_team_email', _teamState.memberEmail);
+  if (_teamState.role)        localStorage.setItem('zyps_team_role',  _teamState.role);
+}
+
+// ── Voice language toggle ────────────────────────────────────────────
+var _voiceLang = localStorage.getItem('zyps_voice_lang') || 'en-IN';
+
+function setVoiceLang(lang) {
+  _voiceLang = lang;
+  localStorage.setItem('zyps_voice_lang', lang);
+  // Update VOICE_LANG used by wake word + command recognition
+  if (lang === 'hi-IN') {
+    VOICE_LANG = 'hi-IN';
+  } else {
+    // 'en-IN' and 'hinglish' both use en-IN locale; Hinglish = natural Hindi words in en-IN
+    VOICE_LANG = 'en-IN';
+  }
+  // If recognition is active, restart it with new lang
+  if (wakeWordActive) {
+    if (wakeRecognition) { try { wakeRecognition.stop(); } catch(e){} wakeRecognition = null; }
+    setTimeout(() => listenForWakeWord(), 300);
+  }
+  if (commandRecognition) { try { commandRecognition.stop(); } catch(e){} commandRecognition = null; }
+  // Update UI
+  document.querySelectorAll('#vlang-en,#vlang-hi,#vlang-hing').forEach(b => {
+    b.style.background = 'transparent'; b.style.color = 'var(--muted)'; b.style.border = '1px solid var(--border)';
+  });
+  const sel = { 'en-IN':'#vlang-en', 'hi-IN':'#vlang-hi', 'hinglish':'#vlang-hing' }[lang] || '#vlang-en';
+  const selBtn = document.querySelector(sel);
+  if (selBtn) { selBtn.style.background = 'var(--accent)'; selBtn.style.color = '#fff'; selBtn.style.border = '1px solid var(--accent)'; }
+  const lbl = document.getElementById('vlang-label');
+  if (lbl) lbl.textContent = { 'en-IN':'English', 'hi-IN':'हिंदी', 'hinglish':'Hinglish' }[lang] || 'English';
+  toast('🎤 Voice: ' + ({ 'en-IN':'English', 'hi-IN':'Hindi', 'hinglish':'Hinglish' }[lang] || lang), 'info');
+}
+
+// Extend processVoiceCommand to handle Hindi + Hinglish team commands
+var _origProcessVoiceCommand = processVoiceCommand;
+function processVoiceCommand(cmd) {
+  const raw = cmd.toLowerCase().trim();
+
+  // ── Hindi navigation ─────────────────────────────────────────────
+  if (/आज|aaj/.test(raw)) { document.querySelectorAll('.nav-tab')[0].click(); return; }
+  if (/सभी|sabhi|all tasks/.test(raw)) { document.querySelectorAll('.nav-tab')[1].click(); return; }
+  if (/डील|deal/.test(raw)) { document.querySelectorAll('.nav-tab')[2].click(); return; }
+  if (/विश्लेषण|analytics/.test(raw)) { document.querySelectorAll('.nav-tab')[3].click(); return; }
+  if (/अनुस्मारक|reminder/.test(raw)) { document.querySelectorAll('.nav-tab')[4].click(); return; }
+  if (/ड्राफ्ट|draft/.test(raw)) { document.querySelectorAll('.nav-tab')[5].click(); return; }
+  if (/सेटिंग|setting/.test(raw)) { document.querySelectorAll('.nav-tab')[6].click(); return; }
+  if (/टीम|team/.test(raw) && _teamState.teamId) { document.getElementById('team-nav-tab')?.click(); return; }
+
+  // ── Hinglish task creation ────────────────────────────────────────
+  // "X ko assign karo: title" / "task add karo" / "kaam do"
+  if (/\b(?:assign karo|task do|kaam do|task add karo|naya kaam)\b/i.test(raw)) {
+    if (_teamState.teamId) { openAssignTaskModal(); return; }
+  }
+  // "ho gaya" / "done kar do" / "kaam ho gaya" → mark done
+  if (/\b(?:ho gaya|done kar|kaam ho gaya|complete kar)\b/i.test(raw)) {
+    toast('💬 Say task title to mark done, or tap ✅ in the task list.', 'info'); return;
+  }
+
+  // ── Fall through to original English handler ──────────────────────
+  _origProcessVoiceCommand(cmd);
+}
+
+// ── Plan mode toggle (Solo / Team) ────────────────────────────────────
+var _planMode   = 'solo';    // 'solo' | 'team'
+var _seatTier   = 'team15'; // 'team15' | 'team50'
+
+const PLAN_PRICES_ALL = {
+  solo:   { monthly: 299,  quarterly: 799,  annual: 1999 },
+  team15: { monthly: 300,  quarterly: 849,  annual: 2499 },
+  team50: { monthly: 600,  quarterly: 1699, annual: 4999 },
+};
+
+function setPlanMode(mode) {
+  _planMode = mode;
+  const soloBtn = document.getElementById('plan-mode-solo');
+  const teamBtn = document.getElementById('plan-mode-team');
+  const teamSel = document.getElementById('team-seat-selector');
+  if (soloBtn) { soloBtn.style.background = mode === 'solo' ? 'var(--accent)' : 'transparent'; soloBtn.style.color = mode === 'solo' ? '#fff' : 'var(--muted)'; }
+  if (teamBtn) { teamBtn.style.background = mode === 'team' ? 'var(--accent)' : 'transparent'; teamBtn.style.color = mode === 'team' ? '#fff' : 'var(--muted)'; }
+  if (teamSel) teamSel.style.display = mode === 'team' ? 'block' : 'none';
+  _updatePlanPrices();
+}
+
+function setSeatTier(tier) {
+  _seatTier = tier;
+  document.getElementById('seat-15').classList.toggle('sel', tier === 'team15');
+  document.getElementById('seat-50').classList.toggle('sel', tier === 'team50');
+  _updatePlanPrices();
+}
+
+function _updatePlanPrices() {
+  const tier   = _planMode === 'team' ? _seatTier : 'solo';
+  const prices = PLAN_PRICES_ALL[tier] || PLAN_PRICES_ALL.solo;
+  const pm = document.getElementById('price-monthly');   if (pm) pm.textContent   = '₹' + prices.monthly;
+  const pq = document.getElementById('price-quarterly'); if (pq) pq.textContent   = '₹' + prices.quarterly;
+  const pa = document.getElementById('price-annual');    if (pa) pa.textContent   = '₹' + prices.annual;
+  const sm = document.getElementById('sub-monthly');     if (sm) sm.textContent   = tier === 'solo' ? '₹10/day · 30 days' : '30 days · ' + (tier === 'team15' ? 'up to 15 members' : 'up to 50 members');
+  const sq = document.getElementById('sub-quarterly');   if (sq) sq.textContent   = '90 days · ₹' + Math.round(prices.quarterly/3) + '/mo';
+  const sa = document.getElementById('sub-annual');      if (sa) sa.textContent   = '365 days · ₹' + Math.round(prices.annual/12) + '/mo';
+}
+
+// Override setLicPlan to include team pricing
+var _origSetLicPlan = typeof setLicPlan === 'function' ? setLicPlan : null;
+function setLicPlan(plan) {
+  if (_origSetLicPlan) _origSetLicPlan(plan);
+  // Store team plan prefix if in team mode
+  if (_planMode === 'team') {
+    var fullPlan = _seatTier + '_' + plan;
+    localStorage.setItem('zyps_pending_plan', fullPlan);
+  } else {
+    localStorage.setItem('zyps_pending_plan', plan);
+  }
+}
+
+// ── Team page rendering ───────────────────────────────────────────────
+function initTeamPage() {
+  const tab = document.getElementById('team-nav-tab');
+  if (_teamState.teamId) {
+    if (tab) tab.style.display = '';
+    document.getElementById('team-setup-prompt').style.display = 'none';
+    document.getElementById('team-content').style.display = '';
+    // Restore voice lang buttons
+    setVoiceLang(_voiceLang);
+    // Admin invite section
+    if (_teamState.role === 'admin') {
+      const inv = document.getElementById('team-invite-section');
+      if (inv) inv.style.display = '';
+    }
+  } else {
+    document.getElementById('team-setup-prompt').style.display = '';
+    document.getElementById('team-content').style.display = 'none';
+  }
+}
+
+function showTeamTab(tab, el) {
+  document.querySelectorAll('.team-subtab').forEach(b => {
+    b.style.color = 'var(--muted)'; b.style.borderBottomColor = 'transparent';
+  });
+  if (el) { el.style.color = 'var(--accent)'; el.style.borderBottomColor = 'var(--accent)'; }
+  document.getElementById('team-tab-mine').style.display   = tab === 'mine'    ? '' : 'none';
+  document.getElementById('team-tab-given').style.display  = tab === 'given'   ? '' : 'none';
+  document.getElementById('team-tab-members').style.display = tab === 'members' ? '' : 'none';
+  if (tab === 'mine')    renderMineTasks();
+  if (tab === 'given')   renderGivenTasks();
+  if (tab === 'members') renderTeamMembers();
+}
+
+function _taskCard(t, showDoneBtn) {
+  const priorityColor = { high:'#ef4444', medium:'#f59e0b', low:'#22c55e' }[t.priority] || '#64748b';
+  const isOverdue = t.dueDate && t.status !== 'done' && new Date(t.dueDate) < new Date();
+  const dueFmt = t.dueDate ? new Date(t.dueDate).toLocaleDateString('en-IN', { day:'numeric', month:'short' }) : '';
+  return '<div style="background:var(--surface);border:1px solid ' + (isOverdue ? '#ef4444' : 'var(--border)') + ';border-radius:10px;padding:14px;margin-bottom:10px">' +
+    '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">' +
+    '<div style="flex:1">' +
+    '<div style="font-weight:700;font-size:14px;color:var(--text);margin-bottom:4px">' + String(t.title).replace(/[<>"&]/g,'') + '</div>' +
+    '<div style="font-size:11px;color:var(--muted)">' +
+    (showDoneBtn ? '👤 From: ' + String(t.assignedBy||'').split('@')[0] : '→ ' + String(t.assignedTo||'').split('@')[0]) +
+    (dueFmt ? ' · 📅 ' + (isOverdue ? '<span style="color:#ef4444;font-weight:700">⚠️ Overdue ' + dueFmt + '</span>' : dueFmt) : '') +
+    '</div>' +
+    '</div>' +
+    '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">' +
+    '<span style="background:' + priorityColor + ';color:#fff;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700">' + String(t.priority||'').toUpperCase() + '</span>' +
+    (t.status === 'done'
+      ? '<span style="font-size:11px;color:var(--success);font-weight:700">✅ Done</span>'
+      : (showDoneBtn ? '<button class="btn btn-sm" onclick="markTeamTaskDone(\'' + t.taskId + '\')" style="font-size:11px;padding:4px 10px;background:var(--success);color:#fff">✅ Done</button>' : '')) +
+    '</div></div>' +
+    (t.notes ? '<div style="font-size:11px;color:var(--muted);margin-top:6px;padding-top:6px;border-top:1px solid var(--border)">' + String(t.notes).replace(/[<>"&]/g,'') + '</div>' : '') +
+    '</div>';
+}
+
+function renderMineTasks() {
+  const list = document.getElementById('team-mine-list');
+  const empty = document.getElementById('team-mine-empty');
+  const tasks = _teamState.myTasks.filter(t => t.status !== 'done');
+  if (!list) return;
+  if (tasks.length === 0) { list.innerHTML = ''; if (empty) empty.style.display = ''; return; }
+  if (empty) empty.style.display = 'none';
+  list.innerHTML = tasks.map(t => _taskCard(t, true)).join('');
+}
+
+function renderGivenTasks() {
+  const list  = document.getElementById('team-given-list');
+  const empty = document.getElementById('team-given-empty');
+  const tasks = _teamState.givenTasks;
+  if (!list) return;
+  if (tasks.length === 0) { list.innerHTML = ''; if (empty) empty.style.display = ''; return; }
+  if (empty) empty.style.display = 'none';
+  list.innerHTML = tasks.map(t => _taskCard(t, false)).join('');
+}
+
+function renderTeamMembers() {
+  const container = document.getElementById('team-members-list');
+  if (!container) return;
+  if (_teamState.members.length === 0) {
+    container.innerHTML = '<div style="text-align:center;padding:24px;color:var(--muted)">No members yet. Invite via email below.</div>';
+    return;
+  }
+  container.innerHTML = _teamState.members.map(m =>
+    '<div style="display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px">' +
+    '<div style="width:36px;height:36px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex-shrink:0">' + (m.name||m.email||'?')[0].toUpperCase() + '</div>' +
+    '<div style="flex:1"><div style="font-weight:600;font-size:13px">' + String(m.name||'').replace(/[<>"&]/g,'') + '</div>' +
+    '<div style="font-size:11px;color:var(--muted)">' + String(m.email).replace(/[<>"&]/g,'') + '</div></div>' +
+    '<span style="font-size:10px;padding:2px 8px;border-radius:10px;background:' + (m.role==='admin'?'#3b82f6':'var(--border)') + ';color:' + (m.role==='admin'?'#fff':'var(--muted)') + ';font-weight:700">' + String(m.role||'member').toUpperCase() + '</span>' +
+    '</div>'
+  ).join('');
+}
+
+async function refreshTeamTasks() {
+  if (!_teamState.teamId || !_teamState.memberEmail) return;
+  const btn = document.getElementById('team-refresh-btn');
+  if (btn) { btn.textContent = '⏳'; btn.disabled = true; }
+  try {
+    const res = await fetch(APP_CONFIG.ORDERS_WEBHOOK, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'getMyTasks', teamId: _teamState.teamId, memberEmail: _teamState.memberEmail }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      _teamState.myTasks    = data.assignedToMe  || [];
+      _teamState.givenTasks = data.assignedByMe  || [];
+      renderMineTasks();
+      renderGivenTasks();
+    }
+    // Also refresh members
+    const res2 = await fetch(APP_CONFIG.ORDERS_WEBHOOK, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'getTeamMembers', teamId: _teamState.teamId, memberEmail: _teamState.memberEmail }),
+    });
+    const data2 = await res2.json();
+    if (data2.ok) { _teamState.members = data2.members || []; renderTeamMembers(); }
+  } catch(e) {
+    toast('Could not refresh — check connection', 'error');
+  }
+  if (btn) { btn.textContent = '🔄 Refresh'; btn.disabled = false; }
+}
+
+async function markTeamTaskDone(taskId) {
+  if (!_teamState.memberEmail) return;
+  try {
+    const res = await fetch(APP_CONFIG.ORDERS_WEBHOOK, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'completeTeamTask', taskId, memberEmail: _teamState.memberEmail }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      toast('✅ Task marked done! Notifying assigner…', 'success');
+      // Update local state
+      const t = _teamState.myTasks.find(t => t.taskId === taskId);
+      if (t) { t.status = 'done'; t.completedAt = new Date().toISOString(); }
+      renderMineTasks();
+    } else {
+      toast(data.error || 'Could not mark done', 'error');
+    }
+  } catch(e) { toast('Network error', 'error'); }
+}
+
+// ── Assign Task Modal ─────────────────────────────────────────────────
+function openAssignTaskModal() {
+  if (!_teamState.teamId) { toast('Join or create a team first', 'error'); return; }
+  // Populate assignee dropdown
+  const sel = document.getElementById('at-assignee');
+  if (sel) {
+    sel.innerHTML = '<option value="">— select team member —</option>' +
+      _teamState.members.filter(m => m.email !== _teamState.memberEmail).map(m =>
+        '<option value="' + m.email + '">' + (m.name || m.email) + ' &lt;' + m.email + '&gt;</option>'
+      ).join('');
+  }
+  // Default due = today
+  const due = document.getElementById('at-due');
+  if (due && !due.value) due.value = todayStr();
+  document.getElementById('at-status').textContent = '';
+  document.getElementById('at-title').value = '';
+  document.getElementById('at-notes').value = '';
+  openModal('assign-task-modal');
+}
+
+async function submitAssignTask() {
+  const title      = (document.getElementById('at-title').value || '').trim();
+  const assignedTo = (document.getElementById('at-assignee').value || '').trim();
+  const dueDate    = document.getElementById('at-due').value || '';
+  const priority   = document.getElementById('at-priority').value || 'medium';
+  const notes      = (document.getElementById('at-notes').value || '').trim();
+  const statusEl   = document.getElementById('at-status');
+
+  if (!title) { if (statusEl) statusEl.textContent = 'Task title is required.'; return; }
+  if (!assignedTo) { if (statusEl) statusEl.textContent = 'Please select an assignee.'; return; }
+
+  if (statusEl) statusEl.textContent = 'Assigning…';
+  try {
+    const res = await fetch(APP_CONFIG.ORDERS_WEBHOOK, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'createTeamTask',
+        teamId:          _teamState.teamId,
+        assignedByEmail: _teamState.memberEmail,
+        assignedToEmail: assignedTo,
+        title, dueDate, priority, notes,
+      }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      toast('📋 Task assigned! ' + assignedTo.split('@')[0] + ' notified by email.', 'success');
+      closeModal('assign-task-modal');
+      // Add to local givenTasks
+      _teamState.givenTasks.unshift({
+        taskId: data.taskId, title, assignedBy: _teamState.memberEmail,
+        assignedTo, dueDate, priority, status: 'pending', notes,
+      });
+      renderGivenTasks();
+    } else {
+      if (statusEl) statusEl.textContent = data.error || 'Failed to assign task.';
+    }
+  } catch(e) {
+    if (statusEl) statusEl.textContent = 'Network error. Try again.';
+  }
+}
+
+// ── Invite team members (admin only) ─────────────────────────────────
+async function sendTeamInvites() {
+  const input = document.getElementById('invite-emails-input');
+  const statusEl = document.getElementById('invite-status');
+  if (!input) return;
+  const emails = input.value.split(/[\n,;]+/).map(e => e.trim()).filter(e => e.includes('@'));
+  if (emails.length === 0) { if (statusEl) statusEl.textContent = 'Enter at least one Gmail address.'; return; }
+  if (statusEl) statusEl.textContent = 'Sending invites…';
+  try {
+    const res = await fetch(APP_CONFIG.ORDERS_WEBHOOK, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'inviteMembers', teamId: _teamState.teamId, adminEmail: _teamState.memberEmail, inviteEmails: emails }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      const invited = (data.results || []).filter(r => r.status === 'invited').length;
+      if (statusEl) statusEl.textContent = '✅ ' + invited + ' invite(s) sent! They will receive an email shortly.';
+      input.value = '';
+      toast('📧 Invites sent!', 'success');
+    } else {
+      if (statusEl) statusEl.textContent = data.error || 'Failed to send invites.';
+    }
+  } catch(e) {
+    if (statusEl) statusEl.textContent = 'Network error. Try again.';
+  }
+}
+
+// ── Handle ?joinTeam=TOKEN in URL (member clicking invite link) ───────
+(function _handleJoinTeamUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const token  = params.get('joinTeam');
+  if (!token) return;
+
+  // Show join modal
+  const userEmail = localStorage.getItem('dcp_user_email') || '';
+  const userName  = localStorage.getItem('dcp_user_name')  || '';
+  if (!userEmail) {
+    // If not signed in, store token and show auth modal
+    localStorage.setItem('zyps_pending_join_token', token);
+    setTimeout(() => {
+      toast('🤝 Team invite found! Sign in with Google to join your team.', 'info');
+      const authBtn = document.querySelector('[onclick*="signInWithGoogle"]');
+      if (authBtn) authBtn.click();
+    }, 1500);
+    return;
+  }
+  // If signed in, accept directly
+  _acceptTeamInvite(token, userEmail, userName);
+})();
+
+async function _acceptTeamInvite(token, email, name) {
+  try {
+    const res = await fetch(APP_CONFIG.ORDERS_WEBHOOK, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'acceptInvite', token, memberEmail: email, memberName: name }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      _teamState.teamId    = data.teamId;
+      _teamState.teamName  = data.teamName;
+      _teamState.memberEmail = email;
+      _teamState.role      = 'member';
+      _saveTeamState();
+      initTeamPage();
+      refreshTeamTasks();
+      toast('🤝 Joined team: ' + data.teamName + '!', 'success');
+      // Clean up URL
+      window.history.replaceState({}, '', window.location.pathname);
+      setTimeout(() => document.getElementById('team-nav-tab')?.click(), 800);
+    } else {
+      toast('Invite error: ' + (data.error || 'Unknown'), 'error');
+    }
+  } catch(e) { toast('Could not join team — check connection', 'error'); }
+}
+
+// ── Init on page load ─────────────────────────────────────────────────
+(function _teamInit() {
+  // Check for pending join token (from unauthenticated redirect)
+  const pendingToken = localStorage.getItem('zyps_pending_join_token');
+  if (pendingToken && localStorage.getItem('dcp_user_email')) {
+    localStorage.removeItem('zyps_pending_join_token');
+    _acceptTeamInvite(pendingToken, localStorage.getItem('dcp_user_email'), localStorage.getItem('dcp_user_name') || '');
+  }
+  // Restore voice lang button state
+  if (_voiceLang !== 'en-IN') setVoiceLang(_voiceLang);
+  // Show team tab if already in a team
+  initTeamPage();
+  // Auto-refresh if in team
+  if (_teamState.teamId && _teamState.memberEmail) {
+    refreshTeamTasks();
+  }
+})();
+
+// ── Extend showPage to init team page on nav ─────────────────────────
+var _origShowPage = showPage;
+function showPage(p, tabEl) {
+  _origShowPage(p, tabEl);
+  if (p === 'team') {
+    initTeamPage();
+    if (_teamState.teamId) refreshTeamTasks();
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+//  FEEDBACK SYSTEM
+// ════════════════════════════════════════════════════════════════
+var _fbType = 'idea';
+var _fbStars = 0;
+
+var _fbTitles = {
+  idea:    { title: '💡 Share an Idea',      sub: 'What feature would make Zyps even better?' },
+  issue:   { title: '🐛 Report an Issue',    sub: 'Tell us what went wrong — we\'ll fix it.' },
+  love:    { title: '❤️ What You Love',      sub: 'Tell us what you enjoy about Zyps!' },
+  improve: { title: '🔧 What to Improve',    sub: 'What feels clunky or missing?' },
+};
+
+function openFeedbackModal(type) {
+  _fbType = type || 'idea';
+  _fbStars = 0;
+  var t = _fbTitles[_fbType] || _fbTitles.idea;
+  document.getElementById('fb-modal-title').textContent = t.title;
+  document.getElementById('fb-modal-sub').textContent = t.sub;
+  document.getElementById('fb-text').value = '';
+  document.getElementById('fb-email').value = localStorage.getItem('dcp_user_email') || '';
+  // Reset stars
+  [1,2,3,4,5].forEach(function(i){ document.getElementById('fb-star-'+i).style.opacity = '.4'; });
+  var el = document.getElementById('feedback-modal');
+  el.style.display = 'flex';
+}
+
+function closeFeedbackModal() {
+  document.getElementById('feedback-modal').style.display = 'none';
+}
+
+function _fbSetStar(n) {
+  _fbStars = n;
+  [1,2,3,4,5].forEach(function(i){
+    document.getElementById('fb-star-'+i).style.opacity = (i <= n) ? '1' : '.4';
+  });
+}
+
+function submitQuickRating(n) {
+  _fbStars = n;
+  // If unhappy (1-2 stars), open feedback modal for improvement
+  if (n <= 2) {
+    openFeedbackModal('improve');
+    _fbSetStar(n);
+    toast('We\'re sorry to hear that — please tell us what went wrong', 'info');
+  } else if (n >= 4) {
+    // Happy — send rating silently and ask for idea
+    _submitFeedbackToGAS('quick_rating', '', '', n);
+    toast('Thank you! 😊 Want to share an idea?', 'success');
+  } else {
+    openFeedbackModal('improve');
+    _fbSetStar(n);
+  }
+}
+
+function submitFeedback() {
+  var text = (document.getElementById('fb-text').value || '').trim();
+  if (!text) { toast('Please write something before sending', 'error'); return; }
+  var email = (document.getElementById('fb-email').value || '').trim();
+  _submitFeedbackToGAS(_fbType, text, email, _fbStars);
+}
+
+function _submitFeedbackToGAS(type, text, email, stars) {
+  var gasUrl = typeof GAS_URL !== 'undefined' ? GAS_URL : (localStorage.getItem('zyps_gas_url') || '');
+  if (!gasUrl) {
+    // Store locally if no GAS URL
+    var fb = JSON.parse(localStorage.getItem('zyps_feedback_queue') || '[]');
+    fb.push({ type: type, text: text, email: email, stars: stars, ts: new Date().toISOString(),
+              appEmail: localStorage.getItem('dcp_user_email') || '' });
+    localStorage.setItem('zyps_feedback_queue', JSON.stringify(fb));
+    closeFeedbackModal();
+    toast('Feedback saved! Will send when connected', 'success');
+    return;
+  }
+  fetch(gasUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'submitFeedback',
+      feedbackType: type,
+      text: text,
+      email: email || (localStorage.getItem('dcp_user_email') || ''),
+      stars: stars,
+      appVersion: '3.0',
+      ts: new Date().toISOString()
+    })
+  }).then(function(r){ return r.json(); }).then(function(d){
+    closeFeedbackModal();
+    if (d && d.ok) {
+      toast('Thank you! Your feedback has been sent 🙏', 'success');
+    } else {
+      toast('Feedback sent!', 'success');
+    }
+  }).catch(function(){
+    // Store offline
+    var fb = JSON.parse(localStorage.getItem('zyps_feedback_queue') || '[]');
+    fb.push({ type: type, text: text, email: email, stars: stars, ts: new Date().toISOString() });
+    localStorage.setItem('zyps_feedback_queue', JSON.stringify(fb));
+    closeFeedbackModal();
+    toast('Saved offline — will send next time', 'info');
+  });
+}
+
+// ════════════════════════════════════════════════════════════════
+//  PRIVACY & DPDP CONSENT
+// ════════════════════════════════════════════════════════════════
+function showPrivacyModal() {
+  document.getElementById('privacy-modal').style.display = 'flex';
+}
+
+function showDPDPConsent() {
+  document.getElementById('dpdp-consent-modal').style.display = 'flex';
+}
+
+function acceptDPDPConsent() {
+  localStorage.setItem('zyps_dpdp_consent', new Date().toISOString());
+  document.getElementById('dpdp-consent-modal').style.display = 'none';
+  toast('✅ Consent recorded. Thank you!', 'success');
+}
+
+// Show DPDP consent on first launch (once per device)
+(function _checkDPDPConsent() {
+  if (!localStorage.getItem('zyps_dpdp_consent')) {
+    // Delay 2 seconds so app loads first
+    setTimeout(function() {
+      document.getElementById('dpdp-consent-modal').style.display = 'flex';
+    }, 2000);
+  }
+})();
+
 </script>
 
+
+<!-- ══════════════════════════════════════════════════════════
+     FEEDBACK MODAL
+════════════════════════════════════════════════════════════ -->
+<div id="feedback-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);align-items:flex-end;justify-content:center" onclick="if(event.target===this)closeFeedbackModal()">
+  <div style="background:var(--card);border-radius:20px 20px 0 0;padding:24px 20px 32px;width:100%;max-width:520px;max-height:88vh;overflow-y:auto;animation:slideUp .25s ease">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <div>
+        <div style="font-size:17px;font-weight:800" id="fb-modal-title">💡 Share an Idea</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px" id="fb-modal-sub">What feature would make Zyps even better?</div>
+      </div>
+      <button onclick="closeFeedbackModal()" style="background:var(--surface);border:none;border-radius:50%;width:32px;height:32px;cursor:pointer;font-size:16px;color:var(--muted)">✕</button>
+    </div>
+
+    <!-- Star rating inside modal -->
+    <div style="margin-bottom:14px">
+      <div style="font-size:12px;font-weight:600;margin-bottom:8px;color:var(--text)">Rate your experience</div>
+      <div style="display:flex;gap:10px">
+        <span onclick="_fbSetStar(1)" id="fb-star-1" style="font-size:28px;cursor:pointer;opacity:.4;transition:opacity .15s">⭐</span>
+        <span onclick="_fbSetStar(2)" id="fb-star-2" style="font-size:28px;cursor:pointer;opacity:.4;transition:opacity .15s">⭐</span>
+        <span onclick="_fbSetStar(3)" id="fb-star-3" style="font-size:28px;cursor:pointer;opacity:.4;transition:opacity .15s">⭐</span>
+        <span onclick="_fbSetStar(4)" id="fb-star-4" style="font-size:28px;cursor:pointer;opacity:.4;transition:opacity .15s">⭐</span>
+        <span onclick="_fbSetStar(5)" id="fb-star-5" style="font-size:28px;cursor:pointer;opacity:.4;transition:opacity .15s">⭐</span>
+      </div>
+    </div>
+
+    <div class="field" style="margin-bottom:12px">
+      <label>Your Feedback <span style="color:var(--accent)">*</span></label>
+      <textarea id="fb-text" rows="4" placeholder="Tell us your idea, issue or what you love..." style="width:100%;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:13px;color:var(--text);font-family:inherit;resize:vertical;min-height:100px"></textarea>
+    </div>
+
+    <div class="field" style="margin-bottom:16px">
+      <label>Your email (optional — if you want a reply)</label>
+      <input type="email" id="fb-email" placeholder="your@email.com" style="width:100%;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:13px;color:var(--text);font-family:inherit">
+    </div>
+
+    <button onclick="submitFeedback()" class="btn btn-primary" style="width:100%;padding:14px;font-size:14px">
+      📤 Send Feedback
+    </button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     PRIVACY NOTICE MODAL
+════════════════════════════════════════════════════════════ -->
+<div id="privacy-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px" onclick="if(event.target===this)this.style.display='none'">
+  <div style="background:var(--card);border-radius:16px;padding:22px 20px;width:100%;max-width:520px;max-height:88vh;overflow-y:auto">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+      <div style="font-size:16px;font-weight:800">🔐 Privacy Notice</div>
+      <button onclick="document.getElementById('privacy-modal').style.display='none'" style="background:var(--surface);border:none;border-radius:50%;width:32px;height:32px;cursor:pointer;font-size:16px;color:var(--muted)">✕</button>
+    </div>
+    <div style="font-size:12px;color:var(--muted);line-height:1.8">
+      <p style="margin-bottom:10px"><strong style="color:var(--text)">What data we collect:</strong><br>
+      Your name and email address (from Google Sign-In), plus any task content, notes, contact names, and team data you enter into the app.</p>
+
+      <p style="margin-bottom:10px"><strong style="color:var(--text)">How we use it:</strong><br>
+      Solely to provide the task management and team collaboration features you signed up for. We do not sell, rent, or share your data with any third party.</p>
+
+      <p style="margin-bottom:10px"><strong style="color:var(--text)">Where it is stored:</strong><br>
+      Your data is stored in Google Sheets linked to your own Google account, and in your device's local storage (IndexedDB). It stays within the Google ecosystem.</p>
+
+      <p style="margin-bottom:10px"><strong style="color:var(--text)">Your rights under India's DPDP Act 2023:</strong></p>
+      <ul style="padding-left:16px;margin-bottom:10px">
+        <li>Right to access your personal data</li>
+        <li>Right to correct inaccurate data</li>
+        <li>Right to erase your data</li>
+        <li>Right to withdraw consent at any time</li>
+        <li>Right to nominate someone to exercise these rights</li>
+      </ul>
+
+      <p style="margin-bottom:10px"><strong style="color:var(--text)">How to exercise your rights:</strong><br>
+      Email our Grievance Officer at <a onclick="var m='zypsapp';var d='gmail.com';window.open('ma'+('ilto:'+m+'@'+d))" href="javascript:void(0)" style="color:var(--accent)">zypsapp@gmail.com</a> with the subject "Data Request". We will respond within 30 days.</p>
+
+      <p style="margin-bottom:10px"><strong style="color:var(--text)">Grievance Officer:</strong><br>
+      Zyps Support Team — zypsapp@gmail.com</p>
+
+      <p style="font-size:11px;border-top:1px solid var(--border);padding-top:10px;margin-top:4px">
+        Last updated: December 2026. This app is operated under Indian law. Disputes are subject to jurisdiction of Indian courts.
+      </p>
+    </div>
+    <button onclick="document.getElementById('privacy-modal').style.display='none'" class="btn btn-secondary" style="width:100%;margin-top:14px">Close</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     DPDP FIRST-TIME CONSENT MODAL
+════════════════════════════════════════════════════════════ -->
+<div id="dpdp-consent-modal" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.7);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:16px">
+  <div style="background:var(--card);border-radius:16px;padding:22px 20px;width:100%;max-width:400px">
+    <div style="text-align:center;margin-bottom:16px">
+      <div style="font-size:36px;margin-bottom:8px">🛡️</div>
+      <div style="font-size:17px;font-weight:800;margin-bottom:4px">Your Data, Your Rights</div>
+      <div style="font-size:12px;color:var(--muted)">As required by India's DPDP Act 2023</div>
+    </div>
+    <div style="font-size:12px;color:var(--muted);line-height:1.8;margin-bottom:16px;background:var(--surface);border-radius:10px;padding:12px">
+      Zyps Task Pro collects your <strong style="color:var(--text)">name and email</strong> (via Google Sign-In) and <strong style="color:var(--text)">task data</strong> you enter. This is used only to provide the app's features.<br><br>
+      We <strong style="color:var(--text)">do not sell or share</strong> your data. You can request deletion anytime by emailing <strong style="color:var(--accent)">zypsapp@gmail.com</strong>.<br><br>
+      By continuing, you give free, informed, and specific consent to this data processing as required under the Digital Personal Data Protection Act, 2023 (India).
+    </div>
+    <button onclick="acceptDPDPConsent()" class="btn btn-primary" style="width:100%;padding:14px;font-size:14px;margin-bottom:8px">
+      ✅ I Understand &amp; Agree
+    </button>
+    <button onclick="showPrivacyModal()" style="width:100%;background:none;border:none;color:var(--accent);font-size:12px;cursor:pointer;padding:6px;font-family:inherit">
+      📄 Read full Privacy Notice
+    </button>
+  </div>
+</div>
 
 <!-- Help Email in footer -->
 <div style="text-align:center;padding:8px;font-size:11px;color:var(--muted)">
   Need help? <a onclick="var m='zypsapp';var d='gmail.com';var s='Issue in Zyps Task Pro';window.open('ma'+('ilto:'+m+'@'+d+'?subject=')+encodeURIComponent(s))" href="javascript:void(0)" style="color:var(--accent);cursor:pointer">Email support</a>
 </div>
+<!-- India Branding Footer -->
+<div style="margin-top:24px;border-top:1px solid var(--border)">
+  <div style="display:flex;height:5px;width:100%">
+    <div style="flex:1;background:#FF9933"></div>
+    <div style="flex:1;background:#FFFFFF;border-top:0.5px solid rgba(0,0,0,0.08)"></div>
+    <div style="flex:1;background:#138808"></div>
+  </div>
+  <div style="padding:14px 20px 6px;display:flex;align-items:center;justify-content:center;gap:8px">
+    <span style="font-size:16px">🇮🇳</span>
+    <span style="font-size:12px;font-weight:700;color:var(--text);letter-spacing:.3px">Proudly Made in India</span>
+    <span style="font-size:16px">🇮🇳</span>
+  </div>
+</div>
 <!-- Copyright Footer -->
-<div style="text-align:center;padding:20px;font-size:11px;color:var(--muted);border-top:1px solid var(--border);margin-top:20px">
-  &copy; 2025 Zyps. All rights reserved. Zyps Task Pro is the exclusive property of Zyps.<br>
+<div style="text-align:center;padding:12px 20px 20px;font-size:11px;color:var(--muted)">
+  &copy; 2026 Zyps. All rights reserved. Zyps Task Pro is the exclusive property of Zyps.<br>
   Unauthorized copying, modification, or distribution is strictly prohibited.
 </div>
