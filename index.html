@@ -295,6 +295,15 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
   .logo-text { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
   .logo-text span { color: var(--accent); }
   .header-right { display: flex; align-items: center; gap: 10px; }
+  /* ── Team Logo Banner ─────────────────────────── */
+  #team-logo-banner { display:none; width:100%; background:var(--surface); border-bottom:1px solid var(--border); padding:10px 16px 8px; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
+  #team-logo-banner img { max-height:48px; max-width:180px; object-fit:contain; border-radius:4px; margin-bottom:2px; }
+  #team-logo-banner .team-org-name { font-size:13px; font-weight:700; color:var(--text); letter-spacing:.2px; line-height:1.3; }
+  #team-logo-banner .team-powered  { font-size:10px; color:var(--muted); letter-spacing:.3px; }
+  /* ── App Footer ────────────────────────────────── */
+  #app-footer { text-align:center; padding:14px 16px 20px; font-size:10px; color:var(--muted); border-top:1px solid var(--border); margin-top:8px; line-height:1.8; }
+  #app-footer a { color:var(--muted); text-decoration:none; }
+  #app-footer a:hover { color:var(--accent); }
   .btn-icon {
     width: 46px; height: 46px; border-radius: 10px;
     border: 1px solid var(--border); background: var(--card);
@@ -1280,7 +1289,8 @@ document.addEventListener('DOMContentLoaded', function() {
     <!-- Welcome animation header (only visible on step 1) -->
     <div id="ob-welcome-head" style="text-align:center;margin-bottom:20px">
       <p class="ob-animate" style="font-size:13px;color:var(--muted);animation-delay:.3s;line-height:1.7">
-        Your personal CRM for sales professionals.<br>
+        Track people, tasks &amp; follow-ups — for everyone.<br>
+        <span style="color:var(--muted);font-size:12px">Professionals · Business owners · Freelancers · Homemakers · Anyone juggling people &amp; to-dos</span><br>
         <span style="color:var(--accent);font-weight:600">Voice-first · AI-powered · Offline-ready</span>
       </p>
       <div style="display:flex;justify-content:center;gap:16px;margin-top:12px;font-size:11px;color:var(--muted)" class="ob-animate" style="animation-delay:.5s">
@@ -1297,8 +1307,8 @@ document.addEventListener('DOMContentLoaded', function() {
         <div style="font-size:36px;margin-bottom:8px">⚡</div>
         <div style="font-size:18px;font-weight:700;margin-bottom:6px">Welcome to Zyps Task Pro</div>
         <div style="font-size:12px;color:var(--muted);line-height:1.8">
-          Your personal CRM &amp; task manager.<br>
-          Track contacts, follow-ups, meetings &amp; deals —<br>
+          Track people, tasks &amp; follow-ups — for everyone.<br>
+          Professionals · Homemakers · Teams · Freelancers —<br>
           all in one place. Works offline. No internet needed.
         </div>
       </div>
@@ -1500,6 +1510,28 @@ document.addEventListener('DOMContentLoaded', function() {
           </div>
         </div>
         <p style="font-size:11px;color:var(--muted);margin:8px 0 0;text-align:center">Team owner pays once · all members included</p>
+        <!-- Company Logo Upload -->
+        <div style="margin-top:14px;padding:14px;background:var(--card);border-radius:12px;border:1px solid var(--border)">
+          <div style="font-size:12px;font-weight:700;margin-bottom:4px">🏢 Company Logo <span style="font-size:10px;font-weight:400;color:var(--muted)">(shown on every page)</span></div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Upload your company logo — it appears as a banner above the navigation for all team members.</div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <div id="team-logo-preview-box" style="width:80px;height:40px;background:var(--surface);border:1px dashed var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0">
+              <span id="team-logo-placeholder" style="font-size:10px;color:var(--muted)">No logo</span>
+              <img id="team-logo-preview-img" src="" alt="" style="display:none;max-width:76px;max-height:36px;object-fit:contain">
+            </div>
+            <div style="flex:1;min-width:140px">
+              <input type="file" id="team-logo-file" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="display:none" onchange="loadTeamLogo(this)">
+              <input type="text" id="team-org-name-input" placeholder="Organisation name (optional)" value=""
+                style="width:100%;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:7px 10px;color:var(--text);font-size:12px;outline:none;margin-bottom:6px;box-sizing:border-box"
+                oninput="saveTeamOrgName(this.value)">
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-secondary btn-sm" style="font-size:11px" onclick="document.getElementById('team-logo-file').click()">📁 Upload Logo</button>
+                <button class="btn btn-secondary btn-sm" style="font-size:11px;color:var(--danger)" onclick="clearTeamLogo()" id="team-logo-clear-btn" style="display:none">✕ Remove</button>
+              </div>
+            </div>
+          </div>
+          <div style="font-size:10px;color:var(--muted);margin-top:8px">PNG, JPG or SVG · Max 200KB · Recommended: 300×80px</div>
+        </div>
       </div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:20px">
@@ -1831,6 +1863,14 @@ document.addEventListener('DOMContentLoaded', function() {
       <button class="btn-icon" id="signout-btn" title="Sign out of Google / Switch account" onclick="signOutGoogle()" style="display:none;font-size:13px">⏏️</button>
     </div>
   </header>
+
+  <!-- ── Team Logo Banner (Teams plan only) ──────────────────── -->
+  <div id="team-logo-banner">
+    <img id="team-logo-img" src="" alt="Company Logo">
+    <span class="team-org-name" id="team-org-name-label"></span>
+    <span class="team-powered">Powered by <strong>Zyps Task Pro</strong></span>
+  </div>
+
   <!-- ── Renewal progress bar ─────────────────────────────── -->
   <div id="renewal-bar" style="display:none;padding:6px 16px 4px;background:var(--bg);position:sticky;top:64px;z-index:99;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
@@ -2644,7 +2684,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <div class="settings-section">
           <h3>ℹ️ About</h3>
           <p style="font-size:13px;color:var(--muted);line-height:1.7">
-            <strong>Zyps Task Pro</strong> v3.0 — Your personal CRM &amp; task manager, built for anyone who needs to stay on top of people and follow-ups.<br>
+            <strong>Zyps Task Pro</strong> v3.0 — Track people, tasks &amp; follow-ups — for everyone. Whether you're a salesperson, doctor, teacher, freelancer, small business owner, or a homemaker managing daily life — if you deal with people and tasks, Zyps is for you.<br>
             Voice assistant · Contact photos · Pipeline · Analytics · Calendar sync · Cloud backup.
           </p>
         </div>
@@ -2772,6 +2812,13 @@ document.addEventListener('DOMContentLoaded', function() {
     </div>
 
   </main>
+
+  <!-- ── App Footer ───────────────────────────────────────────── -->
+  <footer id="app-footer">
+    <span id="footer-org-credit"></span>
+    © <span id="footer-year"></span> <strong>Zyps Task Pro</strong> · <a href="https://task.zypsapp.com" target="_blank">task.zypsapp.com</a><br>
+    All rights reserved · <a href="#" onclick="showPrivacyModal();return false">Privacy Policy</a>
+  </footer>
 </div>
 
 <!-- ══════════════════════════════════════
@@ -3741,6 +3788,7 @@ function initApp() {
   updateSyncStatus();
   _loadReferralUI();
   _loadMyPlan();
+  _initTeamLogo(); // Show company logo banner if Teams plan has logo set
   // Auto-start wake word if it was previously enabled
   if (settings.wakeWordEnabled) {
     setTimeout(() => startWakeWordListener(), 1000);
@@ -8557,6 +8605,75 @@ window.addEventListener('pagehide', function() {
 })();
 
 // ══════════════════════════════════════════════════════════════════════
+// ── Team Logo Functions ───────────────────────────────────────────────
+function loadTeamLogo(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  if (file.size > 204800) { toast('Logo too large — max 200KB please.', 'error'); return; }
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const dataUrl = e.target.result;
+    try { localStorage.setItem('zyps_team_logo', dataUrl); } catch(ex) { toast('Logo could not be saved — file may be too large.', 'error'); return; }
+    _applyTeamLogo(dataUrl, localStorage.getItem('zyps_team_org_name') || '');
+    toast('Logo saved! It will appear on every page.', 'success');
+  };
+  reader.readAsDataURL(file);
+}
+
+function saveTeamOrgName(val) {
+  localStorage.setItem('zyps_team_org_name', val.trim());
+  _applyTeamLogo(localStorage.getItem('zyps_team_logo') || '', val.trim());
+}
+
+function clearTeamLogo() {
+  localStorage.removeItem('zyps_team_logo');
+  _applyTeamLogo('', localStorage.getItem('zyps_team_org_name') || '');
+  const ph = document.getElementById('team-logo-placeholder');
+  const pi = document.getElementById('team-logo-preview-img');
+  if (ph) ph.style.display = '';
+  if (pi) { pi.style.display = 'none'; pi.src = ''; }
+  toast('Logo removed.', 'info');
+}
+
+function _applyTeamLogo(logoUrl, orgName) {
+  const banner   = document.getElementById('team-logo-banner');
+  const img      = document.getElementById('team-logo-img');
+  const label    = document.getElementById('team-org-name-label');
+  const ph       = document.getElementById('team-logo-placeholder');
+  const pi       = document.getElementById('team-logo-preview-img');
+  const clearBtn = document.getElementById('team-logo-clear-btn');
+  const footerCr = document.getElementById('footer-org-credit');
+  if (!banner) return;
+  if (logoUrl) {
+    if (img)   { img.src = logoUrl; }
+    if (label) label.textContent = orgName || '';
+    banner.style.display = 'flex';
+    if (ph) ph.style.display = 'none';
+    if (pi) { pi.src = logoUrl; pi.style.display = ''; }
+    if (clearBtn) clearBtn.style.display = '';
+    if (footerCr && orgName) footerCr.textContent = orgName + ' · ';
+    else if (footerCr) footerCr.textContent = '';
+  } else {
+    banner.style.display = 'none';
+    if (img) img.src = '';
+    if (label) label.textContent = '';
+    if (clearBtn) clearBtn.style.display = 'none';
+    if (footerCr) footerCr.textContent = '';
+  }
+}
+
+function _initTeamLogo() {
+  const logo = localStorage.getItem('zyps_team_logo') || '';
+  const org  = localStorage.getItem('zyps_team_org_name') || '';
+  const inp  = document.getElementById('team-org-name-input');
+  if (inp) inp.value = org;
+  _applyTeamLogo(logo, org);
+  // Show preview in settings box if logo exists
+  const ph = document.getElementById('team-logo-placeholder');
+  const pi = document.getElementById('team-logo-preview-img');
+  if (logo && ph && pi) { ph.style.display = 'none'; pi.src = logo; pi.style.display = ''; }
+}
+
 // TEAM FEATURES — state, UI, GAS calls
 // ══════════════════════════════════════════════════════════════════════
 
