@@ -3860,6 +3860,7 @@ function showPage(p, tabEl) {
   if (p==='ai-draft') loadAIDropdown();
   if (p==='kanban') renderKanban();
   if (p==='analytics') renderAnalytics();
+  if (p==='team') { initTeamPage(); if (typeof _teamState !== 'undefined' && _teamState.teamId) refreshTeamTasks(); }
 }
 
 // ── STATS ───────────────────────────────────────────────────────────────────
@@ -9416,15 +9417,7 @@ async function _acceptTeamInvite(token, email, name) {
   }
 })();
 
-// ── Extend showPage to init team page on nav ─────────────────────────
-var _origShowPage = showPage;
-function showPage(p, tabEl) {
-  _origShowPage(p, tabEl);
-  if (p === 'team') {
-    initTeamPage();
-    if (_teamState.teamId) refreshTeamTasks();
-  }
-}
+// showPage team handling merged into main showPage function above
 
 // ════════════════════════════════════════════════════════════════
 //  FEEDBACK SYSTEM
