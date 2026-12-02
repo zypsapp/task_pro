@@ -4748,9 +4748,11 @@ function extractContactAndAction(text) {
     .trim();
 
   // Action verbs to detect intent
+  // Note: Chrome often mishears "call" as "language", "collar", "cal", "cold" etc.
   const ACTION_VERBS = ['call','phone','ring','contact','email','message','whatsapp','text',
     'meet','meeting with','follow up','follow-up','visit','demo','pitch','send','discuss',
-    'catch up','check in','connect','touch base'];
+    'catch up','check in','connect','touch base',
+    'language','collar','cal ','cold call'];
 
   let action = null;
   let contactName = null;
@@ -4924,8 +4926,11 @@ function processVoiceCommand(cmd) {
   }
 
   // ── NATURAL LANGUAGE TASK + REMINDER ────────────────────
-  // Detects: action verb OR reminder/task trigger words
-  const isTaskIntent = /\b(?:remind|add|create|new|schedule|book|set|call|meet|email|message|follow|visit|demo|pitch|catch|check|touch|discuss|send)\b/i.test(raw);
+  // Detects: action verb OR reminder/task trigger words OR a name+time even without a verb
+  // (Chrome often mishears "call" as "language", "collar", etc. — use broad intent detection)
+  const { date: _preDate, time: _preTime } = parseNaturalDateTime(raw);
+  const _hasDateTime = !!(_preDate || _preTime);
+  const isTaskIntent = /\b(?:remind|add|create|new|schedule|book|set|call|meet|email|message|follow|visit|demo|pitch|catch|check|touch|discuss|send|please call|can you call|ring|phone|whatsapp|language|collar|cal)\b/i.test(raw) || _hasDateTime;
 
   if (isTaskIntent) {
     const { date, time } = parseNaturalDateTime(raw);
@@ -4934,10 +4939,11 @@ function processVoiceCommand(cmd) {
     const taskDate   = date || todayStr();
     const taskAgenda = agenda || raw;
 
-    // Build the task directly — no modal needed for remind/call/meeting commands
-    const isQuickAdd = /\b(?:remind me|call|ring|phone|meet|email|message|follow up|whatsapp)\b/i.test(raw);
+    // Build the task directly — always quick-add when voice is used
+    const isQuickAdd = true;
 
-    if (isQuickAdd && contactName) {
+    if (isQuickAdd) {
+      if (!contactName) contactName = ''; // allow task without contact name
       // Auto-insert task directly into tasks array
       const newTask = {
         id:          Date.now(),
