@@ -2770,9 +2770,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
     <!-- ══════ ASSIGN TASK MODAL ══════ -->
     <div class="modal-overlay" id="assign-task-modal" style="display:none" onclick="if(event.target===this)closeModal('assign-task-modal')">
-      <div class="modal" style="max-width:400px">
+      <div class="modal" style="max-width:420px">
         <div class="modal-header">
-          <h3 class="modal-title">📋 Assign Task</h3>
+          <h3 class="modal-title" id="at-modal-title">📋 Assign Task</h3>
           <button class="modal-close" onclick="closeModal('assign-task-modal')">✕</button>
         </div>
         <div class="field">
@@ -2780,10 +2780,14 @@ document.addEventListener('DOMContentLoaded', function() {
           <input type="text" id="at-title" placeholder="e.g. Call client ABC, Submit invoice…" maxlength="150">
         </div>
         <div class="field">
-          <label>Assign To *</label>
-          <select id="at-assignee">
-            <option value="">— select team member —</option>
-          </select>
+          <label>Assign To * <span id="at-selected-count" style="font-size:11px;color:var(--accent);font-weight:700"></span></label>
+          <!-- Select All / Clear row -->
+          <div style="display:flex;gap:8px;margin-bottom:8px">
+            <button type="button" onclick="_atSelectAll(true)"  style="font-size:11px;padding:3px 10px;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--accent);cursor:pointer">☑ All</button>
+            <button type="button" onclick="_atSelectAll(false)" style="font-size:11px;padding:3px 10px;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--muted);cursor:pointer">☐ Clear</button>
+          </div>
+          <!-- Member checklist -->
+          <div id="at-member-list" style="display:grid;gap:6px;max-height:180px;overflow-y:auto;padding:4px 2px"></div>
         </div>
         <div class="field">
           <label>Due Date</label>
@@ -2802,7 +2806,7 @@ document.addEventListener('DOMContentLoaded', function() {
           <textarea id="at-notes" rows="2" placeholder="Any extra details…" style="resize:vertical"></textarea>
         </div>
         <div style="display:flex;gap:10px;margin-top:16px">
-          <button class="btn" onclick="submitAssignTask()" style="flex:1;background:var(--accent);color:#fff;font-size:15px">
+          <button class="btn" onclick="submitAssignTask()" style="flex:1;background:var(--accent);color:#fff;font-size:15px" id="at-submit-btn">
             ✅ Assign
           </button>
           <button class="btn btn-sm" onclick="closeModal('assign-task-modal')" style="color:var(--muted)">Cancel</button>
@@ -8654,9 +8658,12 @@ function _applyTeamLogo(logoUrl, orgName) {
     if (footerCr && orgName) footerCr.textContent = orgName + ' · ';
     else if (footerCr) footerCr.textContent = '';
   } else {
-    banner.style.display = 'none';
-    if (img) img.src = '';
-    if (label) label.textContent = '';
+    // No customer logo — show Zyps logo in banner (always visible)
+    const zypsLogoEl = document.querySelector('.logo-small img');
+    const zypsLogoSrc = zypsLogoEl ? zypsLogoEl.src : '';
+    if (img && zypsLogoSrc)   { img.src = zypsLogoSrc; }
+    if (label) label.textContent = 'Zyps Task Pro';
+    banner.style.display = 'flex';
     if (clearBtn) clearBtn.style.display = 'none';
     if (footerCr) footerCr.textContent = '';
   }
@@ -8672,6 +8679,9 @@ function _initTeamLogo() {
   const ph = document.getElementById('team-logo-placeholder');
   const pi = document.getElementById('team-logo-preview-img');
   if (logo && ph && pi) { ph.style.display = 'none'; pi.src = logo; pi.style.display = ''; }
+  // Set copyright year dynamically
+  const yr = document.getElementById('footer-year');
+  if (yr) yr.textContent = new Date().getFullYear();
 }
 
 // TEAM FEATURES — state, UI, GAS calls
@@ -8741,9 +8751,98 @@ function processVoiceCommand(cmd) {
   if (/सेटिंग|setting/.test(raw)) { document.querySelectorAll('.nav-tab')[6].click(); return; }
   if (/टीम|team/.test(raw) && _teamState.teamId) { document.getElementById('team-nav-tab')?.click(); return; }
 
-  // ── Hinglish task creation ────────────────────────────────────────
-  // "X ko assign karo: title" / "task add karo" / "kaam do"
-  if (/\b(?:assign karo|task do|kaam do|task add karo|naya kaam)\b/i.test(raw)) {
+  // ── Smart team member matching ────────────────────────────────────
+  // Patterns: "task for Sunil ...", "assign Sunil ...", "Sunil ko task do ...",
+  //           "ABC ke liye task", "give task to Priya"
+  if (_teamState.teamId && _teamState.members && _teamState.members.length) {
+    const others = _teamState.members.filter(m => m.email !== _teamState.memberEmail);
+
+    // Build a fuzzy matcher: returns best matching member or null
+    function _fuzzyMatchMember(text) {
+      const t = text.toLowerCase();
+      // Exact first name or full name match
+      let best = null, bestScore = 0;
+      others.forEach(m => {
+        const nameParts = (m.name || '').toLowerCase().split(/\s+/);
+        nameParts.forEach(part => {
+          if (part.length < 2) return;
+          if (t.includes(part)) {
+            const score = part.length; // longer match = better
+            if (score > bestScore) { bestScore = score; best = m; }
+          }
+        });
+      });
+      return bestScore >= 3 ? best : null; // only match if 3+ chars
+    }
+
+    // Extract task title: everything after the name + trigger word
+    function _extractTaskTitle(text, memberName) {
+      // Remove trigger words and member name, clean up remainder
+      let title = text
+        .replace(/\b(?:task for|assign|give task to|ke liye task|ko task do|ko assign karo|task do|kaam do)\b/gi, '')
+        .replace(new RegExp(memberName.split(' ')[0], 'gi'), '')
+        .replace(/^\s*[,:\-]\s*/, '')
+        .trim();
+      // Capitalise first letter
+      return title ? title.charAt(0).toUpperCase() + title.slice(1) : '';
+    }
+
+    // Trigger phrases that indicate a team assignment command
+    const isAssignCmd = /\b(?:task for|assign|give task to|ke liye|ko task|ko assign|task do|kaam do|naya kaam)\b/i.test(raw);
+    if (isAssignCmd) {
+      // ── Broadcast: "task for all / everyone / sab ko" ──
+      const isBroadcast = /\b(?:all|everyone|sabhi|sab ko|poori team|whole team|entire team)\b/i.test(raw);
+      if (isBroadcast) {
+        const allEmails = others.map(m => m.email);
+        const title = raw
+          .replace(/\b(?:task for all|task for everyone|assign everyone|sab ko task do|poori team ko|whole team|entire team|task for|assign)\b/gi, '')
+          .replace(/^\s*[,:\-]\s*/, '').trim();
+        const cleanTitle = title ? title.charAt(0).toUpperCase() + title.slice(1) : '';
+        document.getElementById('team-nav-tab')?.click();
+        setTimeout(() => {
+          openAssignTaskModal(allEmails, cleanTitle);
+          toast('👥 Broadcasting to all ' + allEmails.length + ' members', 'info');
+        }, 400);
+        return;
+      }
+
+      // ── Multi-name: "task for Sunil and Priya" ──
+      // Split on "and / aur / &" and try to match each segment
+      const segments = raw.split(/\b(?:and|aur|&)\b/i);
+      const matchedMembers = [];
+      segments.forEach(seg => {
+        const m = _fuzzyMatchMember(seg);
+        if (m && !matchedMembers.find(x => x.email === m.email)) matchedMembers.push(m);
+      });
+
+      if (matchedMembers.length > 0) {
+        // Extract title by stripping all matched names and trigger words
+        let title = raw;
+        matchedMembers.forEach(m => {
+          title = title.replace(new RegExp((m.name||'').split(' ')[0], 'gi'), '');
+        });
+        title = title
+          .replace(/\b(?:task for|assign|give task to|ke liye task|ko task do|ko assign karo|task do|kaam do|and|aur)\b/gi, '')
+          .replace(/^\s*[,:\-]\s*/, '').trim();
+        const cleanTitle = title ? title.charAt(0).toUpperCase() + title.slice(1) : '';
+        const emails = matchedMembers.map(m => m.email);
+        const names  = matchedMembers.map(m => m.name ? m.name.split(' ')[0] : m.email.split('@')[0]).join(' & ');
+        document.getElementById('team-nav-tab')?.click();
+        setTimeout(() => {
+          openAssignTaskModal(emails, cleanTitle);
+          toast('👤 Assigning to ' + names + (cleanTitle ? ' — "' + cleanTitle + '"' : ''), 'info');
+        }, 400);
+        return;
+      } else {
+        // No member matched — open blank modal so they can pick
+        openAssignTaskModal([], '');
+        return;
+      }
+    }
+  }
+
+  // ── Hinglish generic task creation (no member match needed) ──────
+  if (/\b(?:assign karo|task add karo|naya kaam)\b/i.test(raw)) {
     if (_teamState.teamId) { openAssignTaskModal(); return; }
   }
   // "ho gaya" / "done kar do" / "kaam ho gaya" → mark done
@@ -8890,14 +8989,25 @@ function renderTeamMembers() {
     container.innerHTML = '<div style="text-align:center;padding:24px;color:var(--muted)">No members yet. Invite via email below.</div>';
     return;
   }
-  container.innerHTML = _teamState.members.map(m =>
-    '<div style="display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px">' +
-    '<div style="width:36px;height:36px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex-shrink:0">' + (m.name||m.email||'?')[0].toUpperCase() + '</div>' +
-    '<div style="flex:1"><div style="font-weight:600;font-size:13px">' + String(m.name||'').replace(/[<>"&]/g,'') + '</div>' +
-    '<div style="font-size:11px;color:var(--muted)">' + String(m.email).replace(/[<>"&]/g,'') + '</div></div>' +
-    '<span style="font-size:10px;padding:2px 8px;border-radius:10px;background:' + (m.role==='admin'?'#3b82f6':'var(--border)') + ';color:' + (m.role==='admin'?'#fff':'var(--muted)') + ';font-weight:700">' + String(m.role||'member').toUpperCase() + '</span>' +
-    '</div>'
-  ).join('');
+  container.innerHTML = _teamState.members.map(m => {
+    const isSelf   = m.email === _teamState.memberEmail;
+    const safeName = String(m.name||'').replace(/[<>"&]/g,'');
+    const safeEmail= String(m.email||'').replace(/[<>"&]/g,'');
+    const initial  = (m.name||m.email||'?')[0].toUpperCase();
+    const roleBg   = m.role==='admin' ? '#3b82f6' : 'var(--border)';
+    const roleClr  = m.role==='admin' ? '#fff'    : 'var(--muted)';
+    const assignBtn = isSelf ? '' :
+      '<button onclick="openAssignTaskModal(\'' + safeEmail + '\')" ' +
+      'style="margin-left:6px;padding:4px 10px;font-size:11px;font-weight:700;border:1px solid var(--accent);background:transparent;color:var(--accent);border-radius:8px;cursor:pointer;white-space:nowrap" ' +
+      'title="Assign a task to ' + safeName + '">+ Assign</button>';
+    return '<div style="display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px">' +
+      '<div style="width:36px;height:36px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex-shrink:0">' + initial + '</div>' +
+      '<div style="flex:1"><div style="font-weight:600;font-size:13px">' + safeName + (isSelf ? ' <span style="font-size:10px;color:var(--muted)">(you)</span>' : '') + '</div>' +
+      '<div style="font-size:11px;color:var(--muted)">' + safeEmail + '</div></div>' +
+      '<span style="font-size:10px;padding:2px 8px;border-radius:10px;background:' + roleBg + ';color:' + roleClr + ';font-weight:700">' + String(m.role||'member').toUpperCase() + '</span>' +
+      assignBtn +
+      '</div>';
+  }).join('');
 }
 
 async function refreshTeamTasks() {
@@ -8950,42 +9060,99 @@ async function markTeamTaskDone(taskId) {
 }
 
 // ── Assign Task Modal ─────────────────────────────────────────────────
-function openAssignTaskModal() {
+// preEmails: string (single email) OR array of emails — pre-ticks those members
+// preTitle: string — pre-fills the task title (from voice)
+function openAssignTaskModal(preEmails, preTitle) {
   if (!_teamState.teamId) { toast('Join or create a team first', 'error'); return; }
-  // Populate assignee dropdown
-  const sel = document.getElementById('at-assignee');
-  if (sel) {
-    sel.innerHTML = '<option value="">— select team member —</option>' +
-      _teamState.members.filter(m => m.email !== _teamState.memberEmail).map(m =>
-        '<option value="' + m.email + '">' + (m.name || m.email) + ' &lt;' + m.email + '&gt;</option>'
-      ).join('');
+
+  const others = _teamState.members.filter(m => m.email !== _teamState.memberEmail);
+  // Normalise preEmails to a Set for fast lookup
+  const preSet = new Set(
+    Array.isArray(preEmails) ? preEmails :
+    (preEmails ? [preEmails] : [])
+  );
+
+  // Build member checklist
+  const list = document.getElementById('at-member-list');
+  if (list) {
+    list.innerHTML = others.length === 0
+      ? '<div style="color:var(--muted);font-size:12px;padding:8px">No other team members yet.</div>'
+      : others.map(m => {
+          const safeName  = String(m.name  || '').replace(/[<>"&]/g, '');
+          const safeEmail = String(m.email || '').replace(/[<>"&]/g, '');
+          const initial   = (m.name || m.email || '?')[0].toUpperCase();
+          const checked   = preSet.has(m.email) ? 'checked' : '';
+          return '<label style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;cursor:pointer;background:var(--surface);transition:background .15s" ' +
+            'onmouseover="this.style.background=\'var(--card)\'" onmouseout="this.style.background=\'var(--surface)\'">' +
+            '<input type="checkbox" value="' + safeEmail + '" ' + checked + ' onchange="_atUpdateCount()" ' +
+            'style="width:16px;height:16px;accent-color:var(--accent);flex-shrink:0">' +
+            '<div style="width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0">' + initial + '</div>' +
+            '<div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + safeName + '</div>' +
+            '<div style="font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + safeEmail + '</div></div>' +
+            '</label>';
+        }).join('');
   }
-  // Default due = today
+
+  _atUpdateCount();
+
+  // Due date, priority, notes, title
   const due = document.getElementById('at-due');
-  if (due && !due.value) due.value = todayStr();
+  if (due) due.value = todayStr();
   document.getElementById('at-status').textContent = '';
-  document.getElementById('at-title').value = '';
+  const titleEl = document.getElementById('at-title');
+  if (titleEl) titleEl.value = preTitle || '';
   document.getElementById('at-notes').value = '';
+
   openModal('assign-task-modal');
+  setTimeout(() => { if (titleEl) titleEl.focus(); }, 300);
+}
+
+// Update the "X selected" counter and button label
+function _atUpdateCount() {
+  const checks = document.querySelectorAll('#at-member-list input[type=checkbox]:checked');
+  const n = checks.length;
+  const countEl = document.getElementById('at-selected-count');
+  const titleEl = document.getElementById('at-modal-title');
+  const btnEl   = document.getElementById('at-submit-btn');
+  if (countEl) countEl.textContent = n ? n + ' selected' : '';
+  if (titleEl) titleEl.textContent = n > 1 ? '📋 Assign Task to ' + n + ' Members' : '📋 Assign Task';
+  if (btnEl)   btnEl.textContent   = n > 1 ? '✅ Assign to ' + n + ' Members' : '✅ Assign';
+}
+
+function _atSelectAll(checked) {
+  document.querySelectorAll('#at-member-list input[type=checkbox]').forEach(cb => cb.checked = checked);
+  _atUpdateCount();
 }
 
 async function submitAssignTask() {
-  const title      = (document.getElementById('at-title').value || '').trim();
-  const assignedTo = (document.getElementById('at-assignee').value || '').trim();
-  const dueDate    = document.getElementById('at-due').value || '';
-  const priority   = document.getElementById('at-priority').value || 'medium';
-  const notes      = (document.getElementById('at-notes').value || '').trim();
-  const statusEl   = document.getElementById('at-status');
+  const title    = (document.getElementById('at-title').value || '').trim();
+  const dueDate  = document.getElementById('at-due').value || '';
+  const priority = document.getElementById('at-priority').value || 'medium';
+  const notes    = (document.getElementById('at-notes').value || '').trim();
+  const statusEl = document.getElementById('at-status');
 
-  if (!title) { if (statusEl) statusEl.textContent = 'Task title is required.'; return; }
-  if (!assignedTo) { if (statusEl) statusEl.textContent = 'Please select an assignee.'; return; }
+  // Collect all checked members
+  const checked = Array.from(document.querySelectorAll('#at-member-list input[type=checkbox]:checked'));
+  const assignees = checked.map(cb => cb.value).filter(Boolean);
 
-  if (statusEl) statusEl.textContent = 'Assigning…';
-  try {
+  if (!title)              { if (statusEl) statusEl.textContent = 'Task title is required.'; return; }
+  if (!assignees.length)   { if (statusEl) statusEl.textContent = 'Please select at least one team member.'; return; }
+
+  if (statusEl) statusEl.textContent = assignees.length > 1
+    ? 'Assigning to ' + assignees.length + ' members…'
+    : 'Assigning…';
+
+  const btn = document.getElementById('at-submit-btn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Sending…'; }
+
+  let successCount = 0, failCount = 0;
+
+  // Fire one GAS call per assignee (parallel)
+  const results = await Promise.allSettled(assignees.map(async assignedTo => {
     const res = await fetch(APP_CONFIG.ORDERS_WEBHOOK, {
       method: 'POST',
       body: JSON.stringify({
-        action: 'createTeamTask',
+        action:          'createTeamTask',
         teamId:          _teamState.teamId,
         assignedByEmail: _teamState.memberEmail,
         assignedToEmail: assignedTo,
@@ -8994,19 +9161,34 @@ async function submitAssignTask() {
     });
     const data = await res.json();
     if (data.ok) {
-      toast('📋 Task assigned! ' + assignedTo.split('@')[0] + ' notified by email.', 'success');
-      closeModal('assign-task-modal');
-      // Add to local givenTasks
+      successCount++;
       _teamState.givenTasks.unshift({
         taskId: data.taskId, title, assignedBy: _teamState.memberEmail,
         assignedTo, dueDate, priority, status: 'pending', notes,
       });
-      renderGivenTasks();
     } else {
-      if (statusEl) statusEl.textContent = data.error || 'Failed to assign task.';
+      failCount++;
     }
-  } catch(e) {
-    if (statusEl) statusEl.textContent = 'Network error. Try again.';
+    return { assignedTo, ok: data.ok, taskId: data.taskId };
+  }));
+
+  if (btn) { btn.disabled = false; }
+
+  if (successCount > 0) {
+    const names = assignees.map(e => {
+      const m = _teamState.members.find(x => x.email === e);
+      return m && m.name ? m.name.split(' ')[0] : e.split('@')[0];
+    }).join(', ');
+    const msg = successCount === 1
+      ? '📋 Task assigned to ' + names + '!'
+      : '📋 Task assigned to ' + successCount + ' members: ' + names;
+    toast(msg, 'success');
+    closeModal('assign-task-modal');
+    renderGivenTasks();
+    if (failCount) toast(failCount + ' assignment(s) failed — check connection.', 'error');
+  } else {
+    if (statusEl) statusEl.textContent = 'All assignments failed. Check your connection.';
+    if (btn) { btn.disabled = false; _atUpdateCount(); }
   }
 }
 
