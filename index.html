@@ -4392,10 +4392,19 @@ function deleteTask(idx) {
 // _scheduleWakeRestart: debounced restarter prevents rapid-fire recognition loops
 // that drain battery and cause "speech recognition already started" errors
 var _wakeRestarting = false;
+var _wakeRestartTimer = null;
 function _scheduleWakeRestart(delayMs) {
   if (_wakeRestarting) return;
   _wakeRestarting = true;
-  setTimeout(function() { _wakeRestarting = false; listenForWakeWord(); }, delayMs || 150);
+  _wakeRestartTimer = setTimeout(function() {
+    _wakeRestarting = false;
+    _wakeRestartTimer = null;
+    if (wakeWordActive) listenForWakeWord(); // only restart if still active
+  }, delayMs || 150);
+}
+function _cancelWakeRestart() {
+  if (_wakeRestartTimer) { clearTimeout(_wakeRestartTimer); _wakeRestartTimer = null; }
+  _wakeRestarting = false;
 }
 
 function toggleWakeWord() {
@@ -4464,6 +4473,7 @@ function stopWakeWordListener() {
   wakeWordActive = false;
   settings.wakeWordEnabled = false;
   safeSave('dcp_settings', JSON.stringify(settings));
+  _cancelWakeRestart(); // cancel any pending restart timer before stopping
   if (wakeRecognition) { try { wakeRecognition.stop(); } catch(e){ logError('wakeRec stop', e); } wakeRecognition = null; }
   if (commandRecognition) { try { commandRecognition.stop(); } catch(e){ logError('cmdRec stop', e); } commandRecognition = null; }
   updateWakeUI(false);
