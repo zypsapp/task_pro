@@ -1605,7 +1605,15 @@ document.addEventListener('DOMContentLoaded', function() {
 
     <!-- ── STEP 2: Pay ── -->
     <div id="ls-step2" style="display:none">
-      <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;text-align:center;margin-bottom:18px">
+      <!-- FREE coupon section — shown when 100% coupon applied -->
+      <div id="free-coupon-section" style="display:none;background:rgba(16,185,129,.1);border:2px solid rgba(16,185,129,.3);border-radius:14px;padding:24px;text-align:center;margin-bottom:18px">
+        <div style="font-size:48px;margin-bottom:8px">🎁</div>
+        <div style="font-weight:700;font-size:18px;margin-bottom:4px">100% Free!</div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:16px">Your coupon covers the full amount. No payment needed.</div>
+        <div style="font-size:14px;font-weight:600;color:var(--success)" id="free-coupon-plan-label">Monthly plan — ₹0</div>
+      </div>
+      <!-- UPI QR section — hidden for free orders -->
+      <div id="upi-qr-section" style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;text-align:center;margin-bottom:18px">
         <p style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Scan &amp; Pay via UPI</p>
         <div style="font-size:32px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--gold);margin-bottom:4px" id="lic-amount-display">₹300</div>
         <div style="font-size:11px;color:var(--muted);margin-bottom:12px" id="lic-plan-label-pay">Monthly plan · 30 days</div>
@@ -1617,7 +1625,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <div id="pay-coupon-applied" style="display:none;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.25);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--success);margin-bottom:0">
           🎟️ Coupon applied: <strong id="pay-coupon-code"></strong> — <span id="pay-savings-text"></span>
         </div>
-      </div>
+      </div><!-- end upi-qr-section -->
 
       <!-- Pre-filled from onboarding — shown read-only so user knows what we have -->
       <div style="background:var(--surface);border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:12px;line-height:2">
@@ -1634,27 +1642,28 @@ document.addEventListener('DOMContentLoaded', function() {
       <input type="hidden" id="buy-mobile">
       <input type="hidden" id="buy-cc" value="+91">
 
-      <!-- UTR — the only thing the user needs to type -->
-      <div class="field">
-        <label style="font-weight:700">Enter UTR / Transaction ID after paying</label>
-        <input id="buy-utr" type="text" placeholder="e.g. 425612345678"
-          maxlength="22"
-          style="font-family:'JetBrains Mono',monospace;letter-spacing:1px;font-size:16px"
-          oninput="this.value=this.value.replace(/[^0-9A-Za-z]/g,'').toUpperCase()">
-      </div>
-
-      <!-- How to find UTR — expandable helper -->
-      <details style="margin-bottom:12px;background:rgba(59,130,246,.06);border:1px solid rgba(59,130,246,.15);border-radius:8px;padding:10px 12px">
-        <summary style="font-size:12px;color:var(--accent);font-weight:600;cursor:pointer;list-style:none">
-          ❓ How to find UTR in your UPI app ▾
-        </summary>
-        <div style="font-size:12px;color:var(--muted);line-height:2;margin-top:8px">
-          <strong style="color:var(--text)">Google Pay:</strong> Open app → Transactions → tap payment → Transaction ID<br>
-          <strong style="color:var(--text)">PhonePe:</strong> Open app → History → tap payment → UPI Transaction ID<br>
-          <strong style="color:var(--text)">Paytm:</strong> Open app → Passbook → tap payment → UTR Number<br>
-          <strong style="color:var(--text)">Any UPI app:</strong> Open the payment receipt — look for UTR or 12-digit number
+      <!-- UTR section — hidden for free (100% coupon) orders -->
+      <div id="utr-section">
+        <div class="field">
+          <label style="font-weight:700">Enter UTR / Transaction ID after paying</label>
+          <input id="buy-utr" type="text" placeholder="e.g. 425612345678"
+            maxlength="22"
+            style="font-family:'JetBrains Mono',monospace;letter-spacing:1px;font-size:16px"
+            oninput="this.value=this.value.replace(/[^0-9A-Za-z]/g,'').toUpperCase()">
         </div>
-      </details>
+        <!-- How to find UTR — expandable helper -->
+        <details style="margin-bottom:12px;background:rgba(59,130,246,.06);border:1px solid rgba(59,130,246,.15);border-radius:8px;padding:10px 12px">
+          <summary style="font-size:12px;color:var(--accent);font-weight:600;cursor:pointer;list-style:none">
+            ❓ How to find UTR in your UPI app ▾
+          </summary>
+          <div style="font-size:12px;color:var(--muted);line-height:2;margin-top:8px">
+            <strong style="color:var(--text)">Google Pay:</strong> Open app → Transactions → tap payment → Transaction ID<br>
+            <strong style="color:var(--text)">PhonePe:</strong> Open app → History → tap payment → UPI Transaction ID<br>
+            <strong style="color:var(--text)">Paytm:</strong> Open app → Passbook → tap payment → UTR Number<br>
+            <strong style="color:var(--text)">Any UPI app:</strong> Open the payment receipt — look for UTR or 12-digit number
+          </div>
+        </details>
+      </div><!-- end utr-section -->
 
       <div class="ob-err" id="lb-err"></div>
 
@@ -3825,7 +3834,9 @@ function updateHeaderDate() {
 function showPage(p, tabEl) {
   document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
-  document.getElementById('page-'+p).classList.add('active');
+  const pageEl = document.getElementById('page-'+p);
+  if (pageEl) pageEl.classList.add('active');
+  else { logError('showPage', new Error('No element: page-'+p)); return; }
   if (tabEl) tabEl.classList.add('active');
   if (p==='all') renderAll();
   if (p==='reminders') renderReminders();
@@ -7065,6 +7076,18 @@ const PLAN_LABELS = { monthly: 'Monthly (30 days)', quarterly: 'Quarterly (90 da
 function updateUPIQR() {
   const base     = PLAN_PRICES[_selectedPlan] || 300;
   const final    = getDiscountedPrice(base);
+
+  // ── 100% coupon: hide payment UI, show "Get Free Access" button ──
+  const isFree = (final === 0 && _activeCoupon);
+  const qrSection   = document.getElementById('upi-qr-section');
+  const utrSection  = document.getElementById('utr-section');
+  const freeSection = document.getElementById('free-coupon-section');
+  if (qrSection)   qrSection.style.display   = isFree ? 'none' : 'block';
+  if (utrSection)  utrSection.style.display   = isFree ? 'none' : 'block';
+  if (freeSection) freeSection.style.display  = isFree ? 'block' : 'none';
+  const submitBtn = document.getElementById('buy-submit-btn');
+  if (submitBtn) submitBtn.textContent = isFree ? '🎁 Claim Free Access' : '📨 I have paid — Submit';
+
   const upiURL   = 'upi://pay?pa=' + encodeURIComponent(APP_CONFIG.UPI_ID)
                  + '&pn=' + encodeURIComponent(APP_CONFIG.UPI_NAME)
                  + '&am=' + final + '&cu=INR'
@@ -7083,6 +7106,8 @@ function updateUPIQR() {
   catch(e) { logError('QR gen',e); }
   const amtEl    = document.getElementById('lic-amount-display');
   if (amtEl) amtEl.textContent = '₹' + final;
+  const freeLbl  = document.getElementById('free-coupon-plan-label');
+  if (freeLbl) freeLbl.textContent = (PLAN_LABELS[_selectedPlan] || _selectedPlan) + ' — ₹0 (100% off)';
   const upiEl    = document.getElementById('lic-upi-id-display');
   if (upiEl) upiEl.textContent = APP_CONFIG.UPI_ID;
   // Show/hide discount row
@@ -7306,17 +7331,19 @@ function stopLicensePolling() {
   if (_pollInterval) { clearInterval(_pollInterval); _pollInterval = null; }
 }
 // ─────────────────────────────────────────────────────────────────────────────
-function submitPayment() {
+async function submitPayment() {
   const name  = getFormVal('buy-name');
   const email = getFormVal('buy-email');
   const mob   = getFormVal('buy-mobile').replace(/\D/g, '');
   const cc    = document.getElementById('buy-cc')?.value || '+91';
   const utr   = getFormVal('buy-utr');
   const errEl = document.getElementById('lb-err');
+  const base  = PLAN_PRICES[_selectedPlan] || 300;
+  const isFreeOrder = _activeCoupon && getDiscountedPrice(base) === 0;
   if (!name)  { errEl.textContent = 'Please enter your name.'; return; }
   if (!email || !email.includes('@')) { errEl.textContent = 'Please enter a valid email.'; return; }
   if (!mob || mob.length < 9)  { errEl.textContent = 'Please enter a valid mobile number.'; return; }
-  if (!utr || utr.length < 8)  { errEl.textContent = 'Please enter the UTR from your UPI app.'; return; }
+  if (!isFreeOrder && (!utr || utr.length < 8)) { errEl.textContent = 'Please enter the UTR from your UPI app.'; return; }
   errEl.textContent = '';
   const msg = encodeURIComponent(
     '🔔 New Zyps Task Pro payment\nName: ' + name + '\nEmail: ' + email +
@@ -7338,12 +7365,43 @@ function submitPayment() {
       uid:        window._fbUser?.uid || '',
       timestamp:  new Date().toISOString(),
     };
-    fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(orderData),
-    }).catch(e => logError('webhook', e));
+    // For free orders: await the response — GAS will auto-confirm and return the key
+    if (isFreeOrder) {
+      try {
+        const btn = document.getElementById('buy-submit-btn');
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ Activating…'; }
+        const resp = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(orderData),
+        });
+        const result = await resp.json();
+        if (result.autoConfirmed && result.key) {
+          safeSave('dcp_license_key',     result.key);
+          safeSave('dcp_license_expires', result.expiry);
+          safeSave('dcp_license_plan',    result.plan || _selectedPlan);
+          _activationSuccess(result.plan || _selectedPlan, 'your plan is now active');
+          return; // Skip polling/step3 — already activated
+        }
+        // If not auto-confirmed (shouldn't happen), fall through to normal flow
+        if (btn) { btn.disabled = false; btn.textContent = '🎁 Claim Free Access'; }
+      } catch(e) {
+        logError('freeOrder', e);
+        toast('Connection error — try again.', 'error');
+        const btn = document.getElementById('buy-submit-btn');
+        if (btn) { btn.disabled = false; btn.textContent = '🎁 Claim Free Access'; }
+        return;
+      }
+    } else {
+      fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(orderData),
+      }).catch(e => logError('webhook', e));
+    }
   }
+
+  if (isFreeOrder) return; // webhook not configured — nothing to do for free orders
 
   // 2. Notify YOU (admin) via WhatsApp (backup)
   window.open('https://wa.me/' + APP_CONFIG.SUPPORT_WHATSAPP + '?text=' + msg, '_blank');
