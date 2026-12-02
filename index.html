@@ -5087,10 +5087,14 @@ async function testWakeWord() {
     }
   }
 
-  // 4. Start recognition
+  // 4. Start recognition — stop any previous instance first to avoid 'aborted' conflict
+  if (recognition && recognition._active) { try { recognition.stop(); } catch(e){} recognition._active = false; }
+  if (wakeRecognition) { try { wakeRecognition.stop(); } catch(e){} wakeRecognition = null; }
   statusEl.textContent = '🎤 Listening… say "' + ww + '" now (speak clearly)';
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const r = new SR();
+  r._active = true;
+  recognition = r; // store globally so wake listener can stop it
   r.lang = USER_LANG;
   r.continuous = false;
   r.interimResults = false;
@@ -5130,6 +5134,7 @@ async function testWakeWord() {
   };
 
   r.onend = function() {
+    r._active = false;
     if (statusEl.textContent.startsWith('🎤')) {
       statusEl.textContent = '⚠️ No speech detected. Try again — speak within 5 seconds of clicking Test.';
     }
@@ -5138,6 +5143,7 @@ async function testWakeWord() {
   try {
     r.start();
   } catch(startErr) {
+    r._active = false;
     logError('testWakeWord r.start', startErr);
     statusEl.textContent = '❌ Could not start recognition: ' + startErr.message + '. Try reloading the page.';
   }
