@@ -4613,40 +4613,76 @@ function listenForCommand(toastEl) {
   var cr = new SR();
   commandRecognition = cr;
   cr.lang = VOICE_LANG;
-  cr.continuous = false;
+  cr.continuous = true;      // keep listening through pauses mid-sentence
   cr.interimResults = false;
 
-  function _doneCommand(delay) {
-    // Clean up toast and indicator, then hand back to wake word listener
+  var _cmdDone = false;      // prevent double-processing
+  var _bestTranscript = '';  // accumulate across multiple result events
+  // Auto-stop after 12 seconds so it doesn't listen forever
+  var _cmdTimeout = setTimeout(function() {
+    if (!_cmdDone && _bestTranscript) {
+      _finish(_bestTranscript);
+    } else if (!_cmdDone) {
+      cr.stop();
+    }
+  }, 12000);
+
+  function _finish(transcript) {
+    if (_cmdDone) return;
+    _cmdDone = true;
+    clearTimeout(_cmdTimeout);
+    cr.onresult = null; cr.onerror = null; cr.onend = null;
+    try { cr.stop(); } catch(e){}
+    commandRecognition = null;
     if (toastEl) { try { toastEl.remove(); } catch(ex){} toastEl = null; }
     const indicator = document.getElementById('wake-indicator');
     if (indicator) { indicator.classList.remove('heard'); indicator.classList.add('listening'); }
-    commandRecognition = null;
-    _scheduleWakeRestart(delay || 500);
+    _showVoiceResult('🎤 Heard: "' + transcript + '"');
+    processVoiceCommand(transcript);
+    _scheduleWakeRestart(600);
   }
 
   cr.onresult = function(e) {
-    var command = e.results[0][0].transcript.toLowerCase().trim();
-    _showVoiceResult('🎤 Heard: "' + command + '"');
-    processVoiceCommand(command);
-    // Null onend so it doesn't double-trigger
-    cr.onend = null; cr.onerror = null;
-    _doneCommand(500);
+    // Collect the final transcript from all result segments
+    var full = '';
+    for (var i = 0; i < e.results.length; i++) {
+      if (e.results[i].isFinal) full += e.results[i][0].transcript + ' ';
+    }
+    full = full.trim();
+    if (full) _bestTranscript = full;
+    // If the last result is final, we're done — process it
+    if (e.results[e.results.length - 1].isFinal) {
+      _finish(_bestTranscript || full);
+    }
   };
 
   cr.onerror = function(evt) {
+    clearTimeout(_cmdTimeout);
+    if (_cmdDone) return;
     if (evt.error !== 'no-speech' && evt.error !== 'aborted') {
       _showVoiceResult('❌ Mic error: ' + (evt.error || 'unknown') + '. Try speaking closer to mic.');
     }
-    // onend fires after onerror — let it handle the restart
+    // onend fires after — let it clean up
   };
 
   cr.onend = function() {
-    if (commandRecognition !== cr) return; // already handled
-    _doneCommand(500);
+    clearTimeout(_cmdTimeout);
+    if (_cmdDone) return;
+    // Ended without a final result — use whatever we accumulated
+    if (_bestTranscript) {
+      _finish(_bestTranscript);
+    } else {
+      _cmdDone = true;
+      commandRecognition = null;
+      if (toastEl) { try { toastEl.remove(); } catch(ex){} toastEl = null; }
+      const indicator = document.getElementById('wake-indicator');
+      if (indicator) { indicator.classList.remove('heard'); indicator.classList.add('listening'); }
+      _scheduleWakeRestart(500);
+    }
   };
 
   try { cr.start(); } catch(e) {
+    clearTimeout(_cmdTimeout);
     logError('cmdRec start', e);
     commandRecognition = null;
     _scheduleWakeRestart(800);
