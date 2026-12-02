@@ -4389,22 +4389,20 @@ function deleteTask(idx) {
 // ══════════════════════════════════════
 // ★ NEW FEATURE 1: WAKE WORD VOICE ASSISTANT
 // ══════════════════════════════════════
-// _scheduleWakeRestart: debounced restarter prevents rapid-fire recognition loops
-// that drain battery and cause "speech recognition already started" errors
-var _wakeRestarting = false;
+// Wake word restart gate — prevents any concurrent SpeechRecognition instances.
+// All paths that restart listenForWakeWord go through _scheduleWakeRestart only.
 var _wakeRestartTimer = null;
+var _wakeRunning = false; // true while a wakeRecognition.start() is in flight
 function _scheduleWakeRestart(delayMs) {
-  if (_wakeRestarting) return;
-  _wakeRestarting = true;
+  if (_wakeRestartTimer) return; // already scheduled — ignore
   _wakeRestartTimer = setTimeout(function() {
-    _wakeRestarting = false;
     _wakeRestartTimer = null;
-    if (wakeWordActive) listenForWakeWord(); // only restart if still active
-  }, delayMs || 150);
+    if (wakeWordActive) listenForWakeWord();
+  }, delayMs || 300);
 }
 function _cancelWakeRestart() {
   if (_wakeRestartTimer) { clearTimeout(_wakeRestartTimer); _wakeRestartTimer = null; }
-  _wakeRestarting = false;
+  _wakeRunning = false;
 }
 
 function toggleWakeWord() {
@@ -4498,80 +4496,88 @@ function updateWakeUI(active) {
 
 function listenForWakeWord() {
   if (!wakeWordActive) return;
+  if (_wakeRunning) return; // already have an active instance — do not create another
+
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  // Stop any existing instance before creating a new one.
-  // Chrome only allows one active SpeechRecognition at a time — creating a new
-  // one without stopping the old one causes the old to fire onend immediately,
-  // which triggers another listenForWakeWord call, creating an infinite loop.
+
+  // Destroy any stale instance (silently — null handlers first so no callbacks fire)
   if (wakeRecognition) {
-    try { wakeRecognition.onend = null; wakeRecognition.onerror = null; wakeRecognition.stop(); } catch(e){}
+    try { wakeRecognition.onstart = null; wakeRecognition.onresult = null;
+          wakeRecognition.onerror = null; wakeRecognition.onend = null;
+          wakeRecognition.abort(); } catch(e){}
     wakeRecognition = null;
   }
-  wakeRecognition = new SR();
-  wakeRecognition.lang = VOICE_LANG;
-  wakeRecognition.continuous = false;
-  wakeRecognition.interimResults = false;
-  wakeRecognition.maxAlternatives = 5;
 
-  wakeRecognition.onresult = (e) => {
-    const alternatives = [];
-    for (let i = 0; i < e.results[0].length; i++) {
+  _wakeRunning = true;
+  var wr = new SR();
+  wakeRecognition = wr;
+  wr.lang = VOICE_LANG;
+  wr.continuous = false;
+  wr.interimResults = false;
+  wr.maxAlternatives = 5;
+
+  // Helper: schedule one restart; guards against double-fire from onerror+onend
+  function _restart(delay) {
+    _wakeRunning = false;
+    wakeRecognition = null;
+    _scheduleWakeRestart(delay || 300);
+  }
+
+  wr.onresult = function(e) {
+    var alternatives = [];
+    for (var i = 0; i < e.results[0].length; i++) {
       alternatives.push(e.results[0][i].transcript.toLowerCase().trim());
     }
-    const heard = alternatives.join(' ');
-    // Show what was heard so user knows voice is working
-    const _wakeStatus = document.getElementById('wake-word-status');
+    var heard = alternatives.join(' ');
+    var _wakeStatus = document.getElementById('wake-word-status');
     if (_wakeStatus) _wakeStatus.textContent = 'Heard: "' + heard + '"';
-    const ww = (settings.wakeWord || 'hey pro').toLowerCase();
+    var ww = (settings.wakeWord || 'hey pro').toLowerCase();
 
-    // Check sensitivity
-    let matched = false;
+    var matched = false;
     if (wakeSensitivity === 'high') {
-      matched = alternatives.some(a => a.includes(ww) || levenshtein(a, ww) <= 2);
+      matched = alternatives.some(function(a){ return a.includes(ww) || levenshtein(a, ww) <= 2; });
     } else if (wakeSensitivity === 'medium') {
-      matched = alternatives.some(a => a.includes(ww));
+      matched = alternatives.some(function(a){ return a.includes(ww); });
     } else {
-      matched = alternatives.some(a => a === ww || a.startsWith(ww + ' '));
+      matched = alternatives.some(function(a){ return a === ww || a.startsWith(ww + ' '); });
     }
 
     if (matched) {
+      // Null handlers before stopping so onend doesn't trigger a restart
+      wr.onend = null; wr.onerror = null;
+      _wakeRunning = false; wakeRecognition = null;
+      try { wr.stop(); } catch(ex){}
       onWakeWordHeard();
-    } else {
-      // Keep listening
-      if (wakeWordActive) setTimeout(() => listenForWakeWord(), 300);
     }
+    // If not matched, onend will fire next and schedule the restart
   };
 
-  wakeRecognition.onerror = (e) => {
+  wr.onerror = function(e) {
     if (e.error === 'not-allowed') {
+      wr.onend = null; _wakeRunning = false; wakeRecognition = null;
       toast('Microphone access denied. Enable mic in browser settings.','error');
       stopWakeWordListener(); return;
     }
-    // 'aborted' means another recognition instance conflicted — restart cleanly after a short delay
-    if (e.error === 'aborted' || e.error === 'no-speech') {
-      if (wakeWordActive) setTimeout(() => listenForWakeWord(), 500);
-      return;
-    }
-    _wakeRetries = (_wakeRetries||0) + 1;
-    if (_wakeRetries > 5) {
-      logError('wakeRec max retries', new Error(e.error));
-      stopWakeWordListener();
-      toast('Voice assistant stopped after repeated mic errors. Re-enable in header.','info');
-      return;
-    }
-    if (wakeWordActive) setTimeout(() => listenForWakeWord(), 800 * _wakeRetries);
+    // aborted / no-speech are normal — onend will fire right after, do nothing here
+    if (e.error === 'aborted' || e.error === 'no-speech') return;
+    // Other errors — let onend handle the restart
+    logError('wakeRec error', new Error(e.error));
   };
 
-  wakeRecognition.onend = () => {
-    _wakeRetries = 0; // reset on clean end
-    if (wakeWordActive) _scheduleWakeRestart(200);
+  wr.onend = function() {
+    if (wakeRecognition !== wr) return; // a newer instance took over — ignore
+    _restart(300);
   };
 
-  try { wakeRecognition.start(); _wakeRetries = 0; } catch(e) {
+  try {
+    wr.start();
+    _wakeRetries = 0;
+  } catch(e) {
     logError('wakeRec start', e);
+    _wakeRunning = false; wakeRecognition = null;
     _wakeRetries = (_wakeRetries||0) + 1;
     if (_wakeRetries > 5) { stopWakeWordListener(); return; }
-    if (wakeWordActive) setTimeout(() => listenForWakeWord(), 1000 * _wakeRetries);
+    _scheduleWakeRestart(1000 * _wakeRetries);
   }
 }
 
@@ -4604,42 +4610,46 @@ function onWakeWordHeard() {
 
 function listenForCommand(toastEl) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  commandRecognition = new SR();
-  commandRecognition.lang = VOICE_LANG;
-  commandRecognition.continuous = false;
-  commandRecognition.interimResults = false;
+  var cr = new SR();
+  commandRecognition = cr;
+  cr.lang = VOICE_LANG;
+  cr.continuous = false;
+  cr.interimResults = false;
 
-  commandRecognition.onresult = (e) => {
-    const command = e.results[0][0].transcript.toLowerCase().trim();
-    if (toastEl) toastEl.remove();
-    // Show what was heard for user feedback
+  function _doneCommand(delay) {
+    // Clean up toast and indicator, then hand back to wake word listener
+    if (toastEl) { try { toastEl.remove(); } catch(ex){} toastEl = null; }
+    const indicator = document.getElementById('wake-indicator');
+    if (indicator) { indicator.classList.remove('heard'); indicator.classList.add('listening'); }
+    commandRecognition = null;
+    _scheduleWakeRestart(delay || 500);
+  }
+
+  cr.onresult = function(e) {
+    var command = e.results[0][0].transcript.toLowerCase().trim();
     _showVoiceResult('🎤 Heard: "' + command + '"');
     processVoiceCommand(command);
-    // Back to wake word listening
-    const indicator = document.getElementById('wake-indicator');
-    if (indicator) { indicator.classList.remove('heard'); indicator.classList.add('listening'); }
-    if (wakeWordActive) setTimeout(() => listenForWakeWord(), 500);
+    // Null onend so it doesn't double-trigger
+    cr.onend = null; cr.onerror = null;
+    _doneCommand(500);
   };
 
-  commandRecognition.onerror = (evt) => {
-    if (toastEl) toastEl.remove();
-    const indicator = document.getElementById('wake-indicator');
-    if (indicator) { indicator.classList.remove('heard'); indicator.classList.add('listening'); }
-    _showVoiceResult('❌ Mic error: ' + (evt.error || 'unknown') + '. Try speaking closer to mic.');
-    if (wakeWordActive) setTimeout(() => listenForWakeWord(), 800);
+  cr.onerror = function(evt) {
+    if (evt.error !== 'no-speech' && evt.error !== 'aborted') {
+      _showVoiceResult('❌ Mic error: ' + (evt.error || 'unknown') + '. Try speaking closer to mic.');
+    }
+    // onend fires after onerror — let it handle the restart
   };
 
-  commandRecognition.onend = () => {
-    if (toastEl) { setTimeout(() => toastEl.remove(), 500); }
-    const indicator = document.getElementById('wake-indicator');
-    if (indicator) { indicator.classList.remove('heard'); indicator.classList.add('listening'); }
-    if (wakeWordActive) setTimeout(() => listenForWakeWord(), 500);
+  cr.onend = function() {
+    if (commandRecognition !== cr) return; // already handled
+    _doneCommand(500);
   };
 
-  try { commandRecognition.start(); } catch(e) {
+  try { cr.start(); } catch(e) {
     logError('cmdRec start', e);
-    if (toastEl) toastEl.remove();
-    if (wakeWordActive) setTimeout(() => listenForWakeWord(), 800);
+    commandRecognition = null;
+    _scheduleWakeRestart(800);
   }
 }
 
@@ -5105,14 +5115,25 @@ async function testWakeWord() {
     }
   }
 
-  // 4. Start recognition — stop any previous instance first to avoid 'aborted' conflict
-  if (recognition && recognition._active) { try { recognition.stop(); } catch(e){} recognition._active = false; }
-  if (wakeRecognition) { try { wakeRecognition.stop(); } catch(e){} wakeRecognition = null; }
+  // 4. Pause the wake listener while testing (Chrome allows only one SpeechRecognition at a time)
+  var _wasWakeActive = wakeWordActive;
+  if (wakeWordActive) {
+    _cancelWakeRestart();
+    if (wakeRecognition) {
+      try { wakeRecognition.onstart = null; wakeRecognition.onresult = null;
+            wakeRecognition.onerror = null; wakeRecognition.onend = null;
+            wakeRecognition.abort(); } catch(e){}
+      wakeRecognition = null;
+    }
+    _wakeRunning = false;
+    // Keep wakeWordActive=true so it resumes after test
+  }
+
   statusEl.textContent = '🎤 Listening… say "' + ww + '" now (speak clearly)';
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const r = new SR();
   r._active = true;
-  recognition = r; // store globally so wake listener can stop it
+  recognition = r;
   r.lang = USER_LANG;
   r.continuous = false;
   r.interimResults = false;
@@ -5130,7 +5151,7 @@ async function testWakeWord() {
       statusEl.textContent = '✅ Wake word detected! You said: "' + said + '"';
       toast('Wake word "' + ww + '" detected! Voice assistant is working.', 'success');
     } else {
-      statusEl.textContent = '⚠️ Said: "' + said + '" — wake word "' + ww + '" not heard. Speak louder or try a simpler word like "hello" or "connect".';
+      statusEl.textContent = '⚠️ Said: "' + said + '" — wake word "' + ww + '" not heard. Speak louder or try a simpler word.';
     }
   };
 
@@ -5153,8 +5174,13 @@ async function testWakeWord() {
 
   r.onend = function() {
     r._active = false;
+    recognition = null;
     if (statusEl.textContent.startsWith('🎤')) {
       statusEl.textContent = '⚠️ No speech detected. Try again — speak within 5 seconds of clicking Test.';
+    }
+    // Resume wake listener if it was running before the test
+    if (_wasWakeActive && wakeWordActive) {
+      setTimeout(function() { listenForWakeWord(); }, 400);
     }
   };
 
@@ -5162,8 +5188,10 @@ async function testWakeWord() {
     r.start();
   } catch(startErr) {
     r._active = false;
+    recognition = null;
     logError('testWakeWord r.start', startErr);
     statusEl.textContent = '❌ Could not start recognition: ' + startErr.message + '. Try reloading the page.';
+    if (_wasWakeActive && wakeWordActive) setTimeout(function(){ listenForWakeWord(); }, 400);
   }
 }
 
