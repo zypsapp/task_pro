@@ -3756,6 +3756,27 @@ function cpClear() {
   dots.forEach((d,i) => d.classList.toggle('filled', i < cur.length));
 }
 
+// ── GAS CORS helper ─────────────────────────────────────────────────────────
+// GAS web apps support GET with URL params without CORS preflight.
+// All reads and writes that need a response use GET to avoid ERR_FAILED on boot.
+async function _gasGet(params) {
+  const wh = APP_CONFIG.ORDERS_WEBHOOK;
+  if (!wh || wh === 'YOUR_WEBHOOK_URL') throw new Error('Webhook not configured');
+  const qs = Object.entries(params).map(([k, v]) =>
+    encodeURIComponent(k) + '=' + encodeURIComponent(typeof v === 'object' ? JSON.stringify(v) : v)
+  ).join('&');
+  const resp = await fetch(wh + '?' + qs);
+  return resp.json();
+}
+// Fire-and-forget GAS call (no response needed). Uses no-cors to skip preflight.
+function _gasPost(params) {
+  const wh = APP_CONFIG.ORDERS_WEBHOOK;
+  if (!wh || wh === 'YOUR_WEBHOOK_URL') return;
+  const fd = new FormData();
+  Object.entries(params).forEach(([k, v]) => fd.append(k, typeof v === 'object' ? JSON.stringify(v) : v));
+  fetch(wh, { method: 'POST', mode: 'no-cors', body: fd }).catch(e => logError('gasPost', e));
+}
+
 // ── INIT ────────────────────────────────────────────────────────────────────
 // Server-side license re-verification on boot
 // Prevents localStorage manipulation bypass
@@ -3764,12 +3785,7 @@ async function _serverVerifyLicense() {
   const webhookUrl = APP_CONFIG.ORDERS_WEBHOOK;
   if (!key || !webhookUrl || webhookUrl === 'YOUR_WEBHOOK_URL') return;
   try {
-    const resp = await fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'verifyLicense', key })
-    });
-    const result = await resp.json();
+    const result = await _gasGet({ action: 'verifyLicense', key });
     if (!result.valid) {
       // Server says key is invalid/expired — clear local license
       localStorage.removeItem('dcp_license_key');
@@ -4376,14 +4392,6 @@ async function saveTask() {
   if (t.status === 'Done') _celebrateDone();
   toast(editIdx >= 0 ? 'Task updated!' : 'Task added!','success');
   editIdx = -1;
-}
-
-function deleteTask(idx) {
-  if (!confirm('Delete this task?')) return;
-  tasks.splice(idx, 1);
-  saveTasks();
-  renderToday(); renderAll(); renderStats(); loadAIDropdown();
-  toast('Task deleted.','info');
 }
 
 // ══════════════════════════════════════
@@ -5224,17 +5232,18 @@ async function testWakeWord() {
 
   // 4. Pause the wake listener while testing (Chrome allows only one SpeechRecognition at a time)
   var _wasWakeActive = wakeWordActive;
-  if (wakeWordActive) {
-    _cancelWakeRestart();
-    if (wakeRecognition) {
-      try { wakeRecognition.onstart = null; wakeRecognition.onresult = null;
-            wakeRecognition.onerror = null; wakeRecognition.onend = null;
-            wakeRecognition.abort(); } catch(e){}
-      wakeRecognition = null;
-    }
-    _wakeRunning = false;
-    // Keep wakeWordActive=true so it resumes after test
+  _cancelWakeRestart();
+  if (wakeRecognition) {
+    try { wakeRecognition.onstart = null; wakeRecognition.onresult = null;
+          wakeRecognition.onerror = null; wakeRecognition.onend = null;
+          wakeRecognition.abort(); } catch(e){}
+    wakeRecognition = null;
   }
+  _wakeRunning = false;
+  // Keep wakeWordActive as-is so it resumes after test
+
+  // Give Chrome 350ms to release the mic before we start the test instance
+  await new Promise(resolve => setTimeout(resolve, 350));
 
   statusEl.textContent = '🎤 Listening… say "' + ww + '" now (speak clearly)';
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -5287,7 +5296,7 @@ async function testWakeWord() {
     }
     // Resume wake listener if it was running before the test
     if (_wasWakeActive && wakeWordActive) {
-      setTimeout(function() { listenForWakeWord(); }, 400);
+      _scheduleWakeRestart(400);
     }
   };
 
@@ -5298,7 +5307,7 @@ async function testWakeWord() {
     recognition = null;
     logError('testWakeWord r.start', startErr);
     statusEl.textContent = '❌ Could not start recognition: ' + startErr.message + '. Try reloading the page.';
-    if (_wasWakeActive && wakeWordActive) setTimeout(function(){ listenForWakeWord(); }, 400);
+    if (_wasWakeActive && wakeWordActive) _scheduleWakeRestart(400);
   }
 }
 
@@ -6807,7 +6816,7 @@ async function voiceInput(fieldId, btnId) {
     btn.classList.remove('listening');
     recognition._active = false;
     toast('🎤 Voice captured!','success');
-    if (wasActive) setTimeout(() => listenForWakeWord(), 400);
+    if (wasActive) _scheduleWakeRestart(400);
   };
   recognition.onerror = e => {
     btn.classList.remove('listening'); recognition._active = false;
@@ -6819,11 +6828,11 @@ async function voiceInput(fieldId, btnId) {
     } else {
       logError('voiceInput recognition', new Error(e.error));
     }
-    if (wasActive) setTimeout(() => listenForWakeWord(), 400);
+    if (wasActive) _scheduleWakeRestart(400);
   };
   recognition.onend = () => {
     btn.classList.remove('listening'); recognition._active = false;
-    if (wasActive) setTimeout(() => listenForWakeWord(), 400);
+    if (wasActive) _scheduleWakeRestart(400);
   };
 
   try {
@@ -7377,15 +7386,7 @@ async function activateLicenseKey(autoKey) {
   if (_wh && _wh !== 'YOUR_WEBHOOK_URL') {
     try {
       toast('Verifying key...', 'info');
-      const resp = await fetch(_wh, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'verifyLicense',
-          key,
-        })
-      });
-      const result = await resp.json();
+      const result = await _gasGet({ action: 'verifyLicense', key });
       if (result.valid) {
         safeSave('dcp_license_key',     key);
         safeSave('dcp_license_expires', result.expiry);
@@ -7501,15 +7502,7 @@ function startLicensePolling(email) {
     if (!webhookUrl || webhookUrl === 'YOUR_WEBHOOK_URL') return;
 
     try {
-      const resp = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'checkPendingLicense',
-          email:  email.toLowerCase(),
-        })
-      });
-      const data = await resp.json();
+      const data = await _gasGet({ action: 'checkPendingLicense', email: email.toLowerCase() });
 
       if (data.key && data.confirmed) {
         stopLicensePolling();
@@ -7578,12 +7571,7 @@ async function submitPayment() {
       try {
         const btn = document.getElementById('buy-submit-btn');
         if (btn) { btn.disabled = true; btn.textContent = '⏳ Activating…'; }
-        const resp = await fetch(webhookUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(orderData),
-        });
-        const result = await resp.json();
+        const result = await _gasGet(orderData);
         if (result.autoConfirmed && result.key) {
           safeSave('dcp_license_key',     result.key);
           safeSave('dcp_license_expires', result.expiry);
@@ -7601,11 +7589,7 @@ async function submitPayment() {
         return;
       }
     } else {
-      fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(orderData),
-      }).catch(e => logError('webhook', e));
+      _gasPost(orderData); // fire-and-forget for paid orders
     }
   }
 
@@ -9020,8 +9004,8 @@ function setVoiceLang(lang) {
   }
   // If recognition is active, restart it with new lang
   if (wakeWordActive) {
-    if (wakeRecognition) { try { wakeRecognition.stop(); } catch(e){} wakeRecognition = null; }
-    setTimeout(() => listenForWakeWord(), 300);
+    if (wakeRecognition) { try { wakeRecognition.abort(); } catch(e){} wakeRecognition = null; }
+    _cancelWakeRestart(); _scheduleWakeRestart(300);
   }
   if (commandRecognition) { try { commandRecognition.stop(); } catch(e){} commandRecognition = null; }
   // Update UI
@@ -9199,11 +9183,7 @@ async function refreshTeamTasks() {
   const btn = document.getElementById('team-refresh-btn');
   if (btn) { btn.textContent = '⏳'; btn.disabled = true; }
   try {
-    const res = await fetch(APP_CONFIG.ORDERS_WEBHOOK, {
-      method: 'POST',
-      body: JSON.stringify({ action: 'getMyTasks', teamId: _teamState.teamId, memberEmail: _teamState.memberEmail }),
-    });
-    const data = await res.json();
+    const data = await _gasGet({ action: 'getMyTasks', teamId: _teamState.teamId, memberEmail: _teamState.memberEmail });
     if (data.ok) {
       _teamState.myTasks    = data.assignedToMe  || [];
       _teamState.givenTasks = data.assignedByMe  || [];
@@ -9211,11 +9191,7 @@ async function refreshTeamTasks() {
       renderGivenTasks();
     }
     // Also refresh members
-    const res2 = await fetch(APP_CONFIG.ORDERS_WEBHOOK, {
-      method: 'POST',
-      body: JSON.stringify({ action: 'getTeamMembers', teamId: _teamState.teamId, memberEmail: _teamState.memberEmail }),
-    });
-    const data2 = await res2.json();
+    const data2 = await _gasGet({ action: 'getTeamMembers', teamId: _teamState.teamId, memberEmail: _teamState.memberEmail });
     if (data2.ok) { _teamState.members = data2.members || []; renderTeamMembers(); }
   } catch(e) {
     toast('Could not refresh — check connection', 'error');
@@ -9226,11 +9202,7 @@ async function refreshTeamTasks() {
 async function markTeamTaskDone(taskId) {
   if (!_teamState.memberEmail) return;
   try {
-    const res = await fetch(APP_CONFIG.ORDERS_WEBHOOK, {
-      method: 'POST',
-      body: JSON.stringify({ action: 'completeTeamTask', taskId, memberEmail: _teamState.memberEmail }),
-    });
-    const data = await res.json();
+    const data = await _gasGet({ action: 'completeTeamTask', taskId, memberEmail: _teamState.memberEmail });
     if (data.ok) {
       toast('✅ Task marked done! Notifying assigner…', 'success');
       // Update local state
@@ -9333,17 +9305,13 @@ async function submitAssignTask() {
 
   // Fire one GAS call per assignee (parallel)
   const results = await Promise.allSettled(assignees.map(async assignedTo => {
-    const res = await fetch(APP_CONFIG.ORDERS_WEBHOOK, {
-      method: 'POST',
-      body: JSON.stringify({
-        action:          'createTeamTask',
-        teamId:          _teamState.teamId,
-        assignedByEmail: _teamState.memberEmail,
-        assignedToEmail: assignedTo,
-        title, dueDate, priority, notes,
-      }),
+    const data = await _gasGet({
+      action:          'createTeamTask',
+      teamId:          _teamState.teamId,
+      assignedByEmail: _teamState.memberEmail,
+      assignedToEmail: assignedTo,
+      title, dueDate, priority, notes,
     });
-    const data = await res.json();
     if (data.ok) {
       successCount++;
       _teamState.givenTasks.unshift({
@@ -9385,11 +9353,7 @@ async function sendTeamInvites() {
   if (emails.length === 0) { if (statusEl) statusEl.textContent = 'Enter at least one Gmail address.'; return; }
   if (statusEl) statusEl.textContent = 'Sending invites…';
   try {
-    const res = await fetch(APP_CONFIG.ORDERS_WEBHOOK, {
-      method: 'POST',
-      body: JSON.stringify({ action: 'inviteMembers', teamId: _teamState.teamId, adminEmail: _teamState.memberEmail, inviteEmails: emails }),
-    });
-    const data = await res.json();
+    const data = await _gasGet({ action: 'inviteMembers', teamId: _teamState.teamId, adminEmail: _teamState.memberEmail, inviteEmails: emails });
     if (data.ok) {
       const invited = (data.results || []).filter(r => r.status === 'invited').length;
       if (statusEl) statusEl.textContent = '✅ ' + invited + ' invite(s) sent! They will receive an email shortly.';
@@ -9428,11 +9392,7 @@ async function sendTeamInvites() {
 
 async function _acceptTeamInvite(token, email, name) {
   try {
-    const res = await fetch(APP_CONFIG.ORDERS_WEBHOOK, {
-      method: 'POST',
-      body: JSON.stringify({ action: 'acceptInvite', token, memberEmail: email, memberName: name }),
-    });
-    const data = await res.json();
+    const data = await _gasGet({ action: 'acceptInvite', token, memberEmail: email, memberName: name });
     if (data.ok) {
       _teamState.teamId    = data.teamId;
       _teamState.teamName  = data.teamName;
