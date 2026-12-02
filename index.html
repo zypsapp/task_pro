@@ -4902,22 +4902,24 @@ function processVoiceCommand(cmd) {
   if (/\b(?:ho gaya|done kar|kaam ho gaya|complete kar)\b/i.test(raw)) { toast('💬 Say task title to mark done, or tap ✅ in the task list.', 'info'); return; }
 
   // ── NAVIGATION COMMANDS ──────────────────────────────────
-  if (/\b(?:show|open|go to|take me to)\s+today\b/i.test(raw) || /\btoday(?:'s)?\s+tasks?\b/i.test(raw)) {
+  // Guard: only navigate if no task-creation words are present in the same utterance
+  const _noTaskWords = !/\b(?:remind|call|meet|email|message|follow|visit|demo|pitch|send|discuss|schedule|book|ring|phone|whatsapp|tomorrow|today at|morning|evening|at \d|\d ?am|\d ?pm)\b/i.test(raw);
+  if (_noTaskWords && (/\b(?:show|open|go to|take me to)\s+today\b/i.test(raw) || /\btoday(?:'s)?\s+tasks?\b/i.test(raw))) {
     document.querySelectorAll('.nav-tab')[0].click(); return;
   }
-  if (/\b(?:pipeline|kanban|deals)\b/i.test(raw)) {
+  if (_noTaskWords && /\b(?:show|open|go to)?\s*(?:pipeline|kanban|deals)\s*$/i.test(raw)) {
     document.querySelectorAll('.nav-tab')[2].click(); return;
   }
-  if (/\b(?:analytics|reports?|stats?)\b/i.test(raw)) {
+  if (_noTaskWords && /\b(?:analytics|reports?|stats?)\b/i.test(raw)) {
     document.querySelectorAll('.nav-tab')[3].click(); return;
   }
-  if (/\b(?:reminders?|alarms?)\b/i.test(raw) && !/\b(?:add|set|create|remind)\b/i.test(raw)) {
+  if (_noTaskWords && /\b(?:reminders?|alarms?)\b/i.test(raw) && !/\b(?:add|set|create|remind)\b/i.test(raw)) {
     document.querySelectorAll('.nav-tab')[4].click(); return;
   }
-  if (/\b(?:all tasks?|contacts?|everyone)\b/i.test(raw)) {
+  if (_noTaskWords && /\b(?:show|open)?\s*(?:all tasks?)\s*$/i.test(raw)) {
     document.querySelectorAll('.nav-tab')[1].click(); return;
   }
-  if (/\bsettings?\b/i.test(raw)) {
+  if (_noTaskWords && /\bsettings?\b/i.test(raw)) {
     document.querySelectorAll('.nav-tab')[6].click(); return;
   }
 
