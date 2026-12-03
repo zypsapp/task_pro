@@ -2465,7 +2465,10 @@ document.addEventListener('DOMContentLoaded', function() {
             </div>
             <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
               <span id="notif-perm-status" style="font-size:11px;color:var(--muted)">Checking…</span>
-              <button onclick="testNotification()" style="padding:6px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:11px;cursor:pointer;font-family:inherit">🔔 Send Test</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button onclick="testNotification()" style="padding:6px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:11px;cursor:pointer;font-family:inherit">🔔 Send Test</button>
+                <button onclick="showNotifGuide()" style="padding:6px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:11px;cursor:pointer;font-family:inherit">📖 Setup Guide</button>
+              </div>
             </div>
           </div>
 
@@ -3306,6 +3309,87 @@ document.addEventListener('DOMContentLoaded', function() {
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="closeModal('qr-modal')">Close</button>
       <button class="btn btn-primary" onclick="downloadQRCard()">⬇️ Download Card</button>
+    </div>
+  </div>
+</div>
+
+<!-- Notification Pre-Prompt Modal -->
+<div class="modal-overlay" id="notif-preprompt-modal">
+  <div class="modal" style="max-width:420px;text-align:center">
+    <div class="modal-body" style="padding:28px 24px 20px">
+      <div style="font-size:52px;margin-bottom:12px">🔔</div>
+      <div style="font-size:18px;font-weight:800;margin-bottom:8px">Stay on top of your tasks</div>
+      <div style="font-size:13px;color:var(--muted);line-height:1.7;margin-bottom:20px">
+        Get a notification <strong>before each task</strong> so you never miss a call or meeting — even when your phone is in your pocket.
+      </div>
+      <button onclick="_notifPrePromptAllow()" style="width:100%;padding:14px;border-radius:12px;border:none;background:var(--accent);color:#fff;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;margin-bottom:10px">
+        🔔 Yes, remind me
+      </button>
+      <button onclick="_notifPrePromptSkip()" style="width:100%;padding:11px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:13px;cursor:pointer;font-family:inherit;margin-bottom:14px">
+        Not now
+      </button>
+      <div onclick="closeModal('notif-preprompt-modal');showNotifGuide()" style="font-size:11px;color:var(--accent);cursor:pointer;text-decoration:underline">
+        Notifications not working? Manual setup guide →
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Notification Manual Guide Modal -->
+<div class="modal-overlay" id="notif-guide-modal">
+  <div class="modal" style="max-width:500px">
+    <div class="modal-header">
+      <h2>🔔 Enable Notifications — Step by Step</h2>
+      <button class="btn-icon" onclick="closeModal('notif-guide-modal')">✕</button>
+    </div>
+    <div class="modal-body" style="max-height:70vh;overflow-y:auto">
+
+      <!-- Android Chrome -->
+      <div style="margin-bottom:20px">
+        <div style="font-weight:700;font-size:13px;margin-bottom:10px;padding:6px 10px;background:var(--accent);color:#fff;border-radius:8px">📱 Android — Chrome Browser</div>
+        <div style="font-size:12px;line-height:1.9;color:var(--text)">
+          <div style="display:flex;gap:10px;margin-bottom:6px"><span style="background:var(--accent);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">1</span><span>Open Chrome → tap the <strong>⋮ three-dot menu</strong> (top right)</span></div>
+          <div style="display:flex;gap:10px;margin-bottom:6px"><span style="background:var(--accent);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">2</span><span>Tap <strong>Settings → Site Settings → Notifications</strong></span></div>
+          <div style="display:flex;gap:10px;margin-bottom:6px"><span style="background:var(--accent);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">3</span><span>Find <strong>task.zypsapp.com</strong> under Blocked</span></div>
+          <div style="display:flex;gap:10px;margin-bottom:6px"><span style="background:var(--accent);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">4</span><span>Tap it → change <strong>Notifications</strong> from Block to <strong>Allow</strong></span></div>
+          <div style="display:flex;gap:10px"><span style="background:#22c55e;color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">5</span><span>Reload the app — tap <strong>Send Test</strong> in Settings → Voice to confirm</span></div>
+        </div>
+      </div>
+
+      <!-- Android System -->
+      <div style="margin-bottom:20px">
+        <div style="font-weight:700;font-size:13px;margin-bottom:10px;padding:6px 10px;background:var(--surface);border:1px solid var(--border);border-radius:8px">⚙️ Android System Settings (if Chrome notifications are off)</div>
+        <div style="font-size:12px;line-height:1.9;color:var(--text)">
+          <div style="display:flex;gap:10px;margin-bottom:6px"><span style="background:var(--muted);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">1</span><span>Go to phone <strong>Settings → Apps → Chrome</strong></span></div>
+          <div style="display:flex;gap:10px;margin-bottom:6px"><span style="background:var(--muted);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">2</span><span>Tap <strong>Notifications</strong> → turn on <strong>Allow Notifications</strong></span></div>
+          <div style="display:flex;gap:10px"><span style="background:var(--muted);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">3</span><span>Also check <strong>Do Not Disturb</strong> is not blocking Chrome</span></div>
+        </div>
+      </div>
+
+      <!-- PWA / Home Screen -->
+      <div style="margin-bottom:20px">
+        <div style="font-weight:700;font-size:13px;margin-bottom:10px;padding:6px 10px;background:var(--surface);border:1px solid var(--border);border-radius:8px">🏠 Installed as Home Screen App (PWA)</div>
+        <div style="font-size:12px;line-height:1.9;color:var(--text)">
+          <div style="display:flex;gap:10px;margin-bottom:6px"><span style="background:var(--muted);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">1</span><span>Long-press the <strong>Zyps Task Pro icon</strong> on your home screen</span></div>
+          <div style="display:flex;gap:10px;margin-bottom:6px"><span style="background:var(--muted);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">2</span><span>Tap <strong>App Info → Notifications → Allow</strong></span></div>
+          <div style="display:flex;gap:10px"><span style="background:var(--muted);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">3</span><span>Return to app and tap <strong>Send Test</strong> to confirm it works</span></div>
+        </div>
+      </div>
+
+      <!-- Desktop Chrome -->
+      <div style="margin-bottom:8px">
+        <div style="font-weight:700;font-size:13px;margin-bottom:10px;padding:6px 10px;background:var(--surface);border:1px solid var(--border);border-radius:8px">🖥️ Desktop — Chrome / Edge</div>
+        <div style="font-size:12px;line-height:1.9;color:var(--text)">
+          <div style="display:flex;gap:10px;margin-bottom:6px"><span style="background:var(--muted);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">1</span><span>Click the <strong>🔒 lock icon</strong> in the address bar next to the URL</span></div>
+          <div style="display:flex;gap:10px;margin-bottom:6px"><span style="background:var(--muted);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">2</span><span>Find <strong>Notifications</strong> → change to <strong>Allow</strong></span></div>
+          <div style="display:flex;gap:10px"><span style="background:var(--muted);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">3</span><span>Reload the page — notifications will now work</span></div>
+        </div>
+      </div>
+
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('notif-guide-modal')">Close</button>
+      <button class="btn btn-primary" onclick="testNotification()">🔔 Send Test Now</button>
     </div>
   </div>
 </div>
@@ -4537,6 +4621,7 @@ async function saveTask() {
     renderToday(); renderAll(); renderStats();
     toast(editIdx >= 0 ? '✅ Task updated!' : '✅ Personal task added!', 'success');
     if (stat === 'Done') _celebrateDone();
+    if (editIdx < 0) _maybeAskNotifPermission(); // only on new task, not edit
     editIdx = -1;
     return;
   }
@@ -4582,6 +4667,7 @@ async function saveTask() {
   renderToday(); renderAll(); renderStats(); loadAIDropdown();
   if (t.status === 'Done') _celebrateDone();
   toast(editIdx >= 0 ? 'Task updated!' : 'Task added!','success');
+  if (editIdx < 0) _maybeAskNotifPermission(); // only on new task, not edit
   editIdx = -1;
 }
 
@@ -6927,6 +7013,35 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(reg => {
     _swReg = reg;
   }).catch(e => { /* non-fatal */ });
+}
+
+// ── Notification pre-prompt — ask AFTER first task save, not on boot ─────────
+function _maybeAskNotifPermission() {
+  if (!('Notification' in window)) return;
+  if (Notification.permission !== 'default') return; // already answered
+  if (localStorage.getItem('dcp_notif_asked')) return; // already shown pre-prompt
+  // Show pre-prompt after 800ms so the task save toast shows first
+  setTimeout(() => showModal('notif-preprompt-modal'), 800);
+}
+function _notifPrePromptAllow() {
+  closeModal('notif-preprompt-modal');
+  localStorage.setItem('dcp_notif_asked', '1');
+  Notification.requestPermission().then(perm => {
+    _updateNotifPermUI();
+    if (perm === 'granted') toast('🔔 Notifications enabled!', 'success');
+    else {
+      toast('Permission denied. Use the guide to enable manually.', 'error');
+      setTimeout(() => showNotifGuide(), 600);
+    }
+  });
+}
+function _notifPrePromptSkip() {
+  closeModal('notif-preprompt-modal');
+  localStorage.setItem('dcp_notif_asked', '1'); // don't ask again
+}
+function showNotifGuide() {
+  closeModal('notif-preprompt-modal');
+  showModal('notif-guide-modal');
 }
 
 function requestNotifPermission() {
