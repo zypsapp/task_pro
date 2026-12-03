@@ -3857,6 +3857,19 @@ function initApp() {
   _loadReferralUI();
   _loadMyPlan();
   _initTeamLogo(); // Show company logo banner if Teams plan has logo set
+  // Start background team task polling if already in a team
+  if (_teamState.teamId && _teamState.memberEmail) {
+    setTimeout(_startTeamPolling, 5000); // 5-second delay so app finishes loading first
+  }
+  // Show Team tab if user has a team plan or is already in a team
+  (function() {
+    const _tab = document.getElementById('team-nav-tab');
+    if (!_tab) return;
+    const _lic = getLicenseStatus();
+    const _hasTeam = localStorage.getItem('zyps_team_id');
+    const _isTeamPlan = _lic.valid && (_lic.plan || '').includes('team');
+    if (_hasTeam || _isTeamPlan) _tab.style.display = '';
+  })();
   // Auto-start wake word if it was previously enabled
   if (settings.wakeWordEnabled) {
     setTimeout(() => startWakeWordListener(), 1000);
@@ -3897,7 +3910,8 @@ function showPage(p, tabEl) {
   if (p==='ai-draft') loadAIDropdown();
   if (p==='kanban') renderKanban();
   if (p==='analytics') renderAnalytics();
-  if (p==='team') { initTeamPage(); if (typeof _teamState !== 'undefined' && _teamState.teamId) refreshTeamTasks(); }
+  if (p==='team') { initTeamPage(); if (typeof _teamState !== 'undefined' && _teamState.teamId) refreshTeamTasks(); _teamBadgeClear(); }
+  if (p==='settings') { _loadMyPlan(); _loadReferralUI(); }
 }
 
 // ── STATS ───────────────────────────────────────────────────────────────────
@@ -8064,6 +8078,21 @@ function _loadMyPlan() {
     ? 'Renew soon to avoid interruption'
     : 'Active — auto-syncing if signed in with Google';
   if (upgradeBtn) upgradeBtn.textContent = lic.plan === 'trial' ? '⭐ Upgrade to Paid' : '🔄 Renew Plan';
+
+  // Show or hide team upgrade prompt based on current plan
+  const _teamPrompt = document.getElementById('team-upgrade-prompt');
+  if (_teamPrompt) {
+    const _isTeamPlan = lic.valid && (lic.plan || '').includes('team');
+    if (_isTeamPlan) {
+      // Already on team plan — show team status instead
+      _teamPrompt.innerHTML =
+        '<div style="font-size:13px;font-weight:700;margin-bottom:4px">👥 Team Plan Active</div>' +
+        '<div style="font-size:11px;color:var(--muted);margin-bottom:10px">Your team features are enabled. Go to the Team tab to manage members and assign tasks.</div>' +
+        '<button class="btn btn-sm" onclick="document.getElementById(\'team-nav-tab\').click()" style="background:#10b981;color:#fff;width:100%;font-size:12px">' +
+        '👥 Open Team Page →</button>';
+    }
+    // else: keep the default "Upgrade to Team Plan" prompt
+  }
 }
 function _loadReferralUI() {
   initReferralCode();
@@ -9192,7 +9221,16 @@ function initTeamPage() {
       const inv = document.getElementById('team-invite-section');
       if (inv) inv.style.display = '';
     }
+    // Show team name in heading
+    if (_teamState.teamName) {
+      const heading = document.querySelector('#page-team .section-title span');
+      if (heading) heading.textContent = '👥 ' + _teamState.teamName;
+    }
   } else {
+    // Still show the tab so they can reach the upgrade prompt
+    const _lic = getLicenseStatus();
+    const _isTeamPlan = _lic.valid && (_lic.plan || '').includes('team');
+    if (tab && _isTeamPlan) tab.style.display = '';
     document.getElementById('team-setup-prompt').style.display = '';
     document.getElementById('team-content').style.display = 'none';
   }
@@ -9289,7 +9327,26 @@ async function refreshTeamTasks() {
   try {
     const data = await _gasGet({ action: 'getMyTasks', teamId: _teamState.teamId, memberEmail: _teamState.memberEmail });
     if (data.ok) {
-      _teamState.myTasks    = data.assignedToMe  || [];
+      const _newTasks    = data.assignedToMe  || [];
+      const _oldTaskIds  = new Set((_teamState.myTasks || []).map(t => t.taskId));
+      // Detect newly assigned tasks → notify member
+      _newTasks.forEach(t => {
+        if (!t.taskId) return;
+        if (_oldTaskIds.has(t.taskId)) return; // already knew about this one
+        // Brand-new task assigned to this member
+        const _fromName  = (t.assignedBy || '').split('@')[0];
+        const _taskTitle = t.title || 'New task';
+        const _dueLabel  = t.dueDate
+          ? ' — due ' + new Date(t.dueDate).toLocaleDateString('en-IN', { day:'numeric', month:'short' })
+          : '';
+        notify(_fromName + ' assigned: ' + _taskTitle + _dueLabel, '📋 New Team Task — Zyps Task Pro');
+        toast('📋 New task from ' + _fromName + ': ' + _taskTitle, 'info');
+        // Show badge on Team nav tab if not currently on that page
+        _teamBadgeAdd();
+        // Audio ping
+        _speak('New task assigned. ' + _taskTitle + '.');
+      });
+      _teamState.myTasks    = _newTasks;
       _teamState.givenTasks = data.assignedByMe  || [];
       renderMineTasks();
       renderGivenTasks();
@@ -9301,6 +9358,66 @@ async function refreshTeamTasks() {
     toast('Could not refresh — check connection', 'error');
   }
   if (btn) { btn.textContent = '🔄 Refresh'; btn.disabled = false; }
+}
+
+// ── Team nav badge (red dot on Team tab when new task arrives) ───────────────
+var _teamBadgeCount = 0;
+function _teamBadgeAdd() {
+  _teamBadgeCount++;
+  const tab = document.getElementById('team-nav-tab');
+  if (!tab) return;
+  let badge = tab.querySelector('.team-nav-badge');
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.className = 'team-nav-badge';
+    badge.style.cssText = 'position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:#ef4444;border:2px solid var(--bg);display:block';
+    tab.style.position = 'relative';
+    tab.appendChild(badge);
+  }
+  badge.style.display = 'block';
+}
+function _teamBadgeClear() {
+  _teamBadgeCount = 0;
+  const badge = document.querySelector('#team-nav-tab .team-nav-badge');
+  if (badge) badge.style.display = 'none';
+}
+
+// ── Background team polling — checks every 90 seconds for new tasks ──────────
+var _teamPollInterval = null;
+function _startTeamPolling() {
+  if (_teamPollInterval) return; // already running
+  if (!_teamState.teamId || !_teamState.memberEmail) return;
+  _teamPollInterval = setInterval(async () => {
+    if (!_teamState.teamId || !_teamState.memberEmail) return;
+    try {
+      const data = await _gasGet({ action: 'getMyTasks', teamId: _teamState.teamId, memberEmail: _teamState.memberEmail });
+      if (!data.ok) return;
+      const _newTasks   = data.assignedToMe || [];
+      const _oldTaskIds = new Set((_teamState.myTasks || []).map(t => t.taskId));
+      let _hasNew = false;
+      _newTasks.forEach(t => {
+        if (!t.taskId || _oldTaskIds.has(t.taskId)) return;
+        const _fromName  = (t.assignedBy || '').split('@')[0];
+        const _taskTitle = t.title || 'New task';
+        const _dueLabel  = t.dueDate
+          ? ' — due ' + new Date(t.dueDate).toLocaleDateString('en-IN', { day:'numeric', month:'short' })
+          : '';
+        notify(_fromName + ' assigned: ' + _taskTitle + _dueLabel, '📋 New Team Task — Zyps Task Pro');
+        toast('📋 New task from ' + _fromName + ': ' + _taskTitle, 'info');
+        _speak('New task assigned by ' + _fromName + '. ' + _taskTitle + '.');
+        _hasNew = true;
+      });
+      if (_hasNew) _teamBadgeAdd();
+      _teamState.myTasks    = _newTasks;
+      _teamState.givenTasks = data.assignedByMe || [];
+      // If Team page is currently open, re-render it
+      const teamPage = document.getElementById('page-team');
+      if (teamPage && teamPage.classList.contains('active')) {
+        renderMineTasks(); renderGivenTasks();
+        _teamBadgeClear();
+      }
+    } catch(e) { /* silent — polling failures shouldn't interrupt the user */ }
+  }, 90000); // poll every 90 seconds
 }
 
 async function markTeamTaskDone(taskId) {
@@ -9505,6 +9622,10 @@ async function _acceptTeamInvite(token, email, name) {
       _saveTeamState();
       initTeamPage();
       refreshTeamTasks();
+      _startTeamPolling(); // begin background polling for new tasks
+      // Show Team tab
+      const _t = document.getElementById('team-nav-tab');
+      if (_t) _t.style.display = '';
       toast('🤝 Joined team: ' + data.teamName + '!', 'success');
       // Clean up URL
       window.history.replaceState({}, '', window.location.pathname);
