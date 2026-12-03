@@ -5491,20 +5491,19 @@ function _updateNotifPermUI() {
 
 function testNotification() {
   if (typeof Notification === 'undefined') { toast('Notifications not supported in this browser.', 'error'); return; }
-  if (Notification.permission === 'denied') { toast('🚫 Notifications blocked — enable in browser settings.', 'error'); return; }
+  if (Notification.permission === 'denied') { toast('🚫 Notifications blocked — enable in browser/app settings.', 'error'); return; }
   if (Notification.permission === 'default') {
     Notification.requestPermission().then(perm => {
       _updateNotifPermUI();
       if (perm === 'granted') {
-        new Notification('⏰ Zyps Task Pro', { body: 'Pre-task notifications are working! ✓', icon: '/icons/icon-192.png' });
+        notify('Pre-task notifications are working! ✓', '⏰ Zyps Task Pro');
+        toast('Test notification sent!', 'success');
       } else { toast('Permission denied — cannot send test notification.', 'error'); }
     });
     return;
   }
-  try {
-    new Notification('⏰ Zyps Task Pro', { body: 'Pre-task notifications are working! ✓', icon: '/icons/icon-192.png' });
-    toast('Test notification sent!', 'success');
-  } catch(e) { toast('Could not send notification: ' + e.message, 'error'); }
+  notify('Pre-task notifications are working! ✓', '⏰ Zyps Task Pro');
+  toast('Test notification sent! Check your screen.', 'success');
 }
 
 function saveWakeWordSettings() {
@@ -6922,11 +6921,49 @@ function _showDigestActionCard() {
 }
 
 // ── NOTIFICATIONS ────────────────────────────────────────────────────────────
-function requestNotifPermission() {
-  if ('Notification' in window && Notification.permission==='default') Notification.requestPermission();
+// ── Service Worker registration ───────────────────────────────────────────────
+var _swReg = null;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').then(reg => {
+    _swReg = reg;
+  }).catch(e => { /* non-fatal */ });
 }
-function notify(body, title='Zyps Task Pro') {
-  if ('Notification' in window && Notification.permission==='granted') new Notification(title, { body });
+
+function requestNotifPermission() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().then(_updateNotifPermUI);
+  }
+}
+
+// notify() — works on both desktop (direct Notification) and Android PWA (SW)
+function notify(body, title) {
+  title = title || 'Zyps Task Pro';
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  // Android Chrome requires service worker for notifications
+  if (_swReg) {
+    // Post to SW — it calls showNotification which works on mobile
+    _swReg.active && _swReg.active.postMessage({
+      type: 'SHOW_NOTIFICATION',
+      title: title,
+      body: body,
+      tag: 'zyps-' + Date.now()
+    });
+    // Also try via registration directly (handles SW not yet active edge case)
+    _swReg.showNotification(title, {
+      body: body,
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      vibrate: [200, 100, 200],
+      tag: 'zyps-notif',
+      renotify: true
+    }).catch(() => {
+      // Fallback: direct Notification (works on desktop)
+      try { new Notification(title, { body }); } catch(e) {}
+    });
+  } else {
+    // No SW yet — direct (works on desktop Chrome, silent on Android)
+    try { new Notification(title, { body }); } catch(e) {}
+  }
 }
 function toggleNotif() {
   const t = document.getElementById('notif-toggle');
