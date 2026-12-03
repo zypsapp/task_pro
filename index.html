@@ -2433,6 +2433,27 @@ document.addEventListener('DOMContentLoaded', function() {
             </div>
           </div>
 
+          <!-- Pre-task notification lead time -->
+          <div style="margin-top:18px;padding:14px 16px;background:var(--surface);border-radius:12px;border:1px solid var(--border)">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+              <div>
+                <div style="font-weight:600;font-size:13px;margin-bottom:3px">⏰ Pre-Task Notification</div>
+                <div style="font-size:11px;color:var(--muted)">Get notified before a task's scheduled time</div>
+              </div>
+              <select id="set-notif-lead" onchange="saveNotifLeadTime()" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:12px;font-family:inherit;cursor:pointer">
+                <option value="0">Off (no advance notice)</option>
+                <option value="1">1 minute before</option>
+                <option value="5">5 minutes before</option>
+                <option value="10" selected>10 minutes before</option>
+                <option value="15">15 minutes before</option>
+                <option value="30">30 minutes before</option>
+                <option value="60">1 hour before</option>
+                <option value="120">2 hours before</option>
+                <option value="1440">1 day before</option>
+              </select>
+            </div>
+          </div>
+
           <div style="margin-top:16px">
             <p style="font-size:12px;color:var(--muted);margin-bottom:10px"><strong>Voice Commands You Can Use:</strong></p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -4590,7 +4611,24 @@ function listenForWakeWord() {
   }
 }
 
+// ── TTS helper — speak text aloud (driving-safe audio feedback) ───────────
+function _speak(text) {
+  if (!window.speechSynthesis) return;
+  try {
+    window.speechSynthesis.cancel(); // stop any ongoing speech first
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang  = 'en-IN';
+    u.rate  = 1.05;
+    u.pitch = 1.0;
+    u.volume = 1.0;
+    window.speechSynthesis.speak(u);
+  } catch(e) { /* silent fail — not critical */ }
+}
+
 function onWakeWordHeard() {
+  // Audio feedback — tell the driver we heard them (no need to look at screen)
+  _speak("Yes?");
+
   // Visual feedback
   const indicator = document.getElementById('wake-indicator');
   indicator.classList.remove('listening');
@@ -5058,6 +5096,18 @@ function processVoiceCommand(cmd) {
           toast('Task undone.', 'info');
         }
       });
+
+      // Audio confirmation — driver hears task was saved without looking at screen
+      (function() {
+        const _spokenContact = contactName || 'Task';
+        const _spokenAgenda  = taskAgenda  || '';
+        const _spokenTime    = alarmSet ? ' at ' + _fmt12(time) : '';
+        const _spokenDate    = date
+          ? ' on ' + new Date(date + 'T12:00:00').toLocaleDateString('en-IN', {weekday:'long'})
+          : ' for today';
+        _speak('Task saved. ' + _spokenContact + '. ' + _spokenAgenda + _spokenDate + _spokenTime + '.');
+      })();
+
       return;
     }
 
@@ -5160,6 +5210,17 @@ function levenshtein(a, b) {
   for (let i=1;i<=m;i++) for (let j=1;j<=n;j++)
     dp[i][j] = a[i-1]===b[j-1] ? dp[i-1][j-1] : 1+Math.min(dp[i-1][j],dp[i][j-1],dp[i-1][j-1]);
   return dp[m][n];
+}
+
+function saveNotifLeadTime() {
+  const val = parseInt(document.getElementById('set-notif-lead').value, 10);
+  settings.notifLeadMins = isNaN(val) ? 10 : val;
+  safeSave('dcp_settings', JSON.stringify(settings));
+  const label = val === 0 ? 'Pre-task notifications off.'
+    : val < 60 ? `You'll be notified ${val} minute${val !== 1 ? 's' : ''} before each task.`
+    : val < 1440 ? `You'll be notified ${val/60} hour${val !== 60 ? 's' : ''} before each task.`
+    : "You'll be notified 1 day before each task.";
+  toast(label, 'success');
 }
 
 function saveWakeWordSettings() {
@@ -6428,6 +6489,41 @@ function scheduleAlarmChecks() {
       localStorage.removeItem('digest_fired_' + _yesterday);
     }
 
+    // ── Pre-task "coming up" notifications ───────────────────────────────
+    const _leadMins = (settings.notifLeadMins !== undefined ? settings.notifLeadMins : 10);
+    if (_leadMins > 0) {
+      const _leadMs  = _leadMins * 60 * 1000;
+      const _target  = new Date(now.getTime() + _leadMs);
+      const _tgtHHMM = _target.getHours().toString().padStart(2,'0') + ':' + _target.getMinutes().toString().padStart(2,'0');
+      const _tgtDate = _target.toISOString().slice(0, 10);
+
+      tasks.forEach(t => {
+        if (t.status === 'Done') return;
+        if (!t.time) return;
+        if (t.date !== _tgtDate && t.date !== todayS) return; // only today's tasks
+        const _taskDate = t.date || todayS;
+        if (_taskDate !== _tgtDate) return;
+        if (t.time !== _tgtHHMM) return;
+
+        // Dedupe: only fire once per task per day
+        const _fireKey = '_leadFired_' + (t.id || t.agenda);
+        const _firedVal = t[_fireKey];
+        if (_firedVal === hhmm + todayS) return;
+        t[_fireKey] = hhmm + todayS;
+
+        const _contactLabel = t.contact ? t.contact + ' — ' : '';
+        const _timeLabel    = _fmt12(t.time);
+        const _leadLabel    = _leadMins < 60
+          ? _leadMins + ' min'
+          : (_leadMins === 60 ? '1 hr' : (_leadMins / 60) + ' hrs');
+        notify(
+          _contactLabel + (t.agenda || 'Task') + ' in ' + _leadLabel + ' (' + _timeLabel + ')',
+          '⏰ Coming Up — Zyps Task Pro'
+        );
+        toast('⏰ Coming up in ' + _leadLabel + ': ' + (t.agenda || 'Task'), 'info');
+      });
+    }
+
     // ── Regular alarms ────────────────────────────────────────────────────
     alarms.forEach(a => {
       if (!a.active || a.time !== hhmm) return;
@@ -6950,6 +7046,14 @@ function loadSettings() {
   if (settings.wakeSensitivity) {
     document.getElementById('set-wake-sensitivity').value = settings.wakeSensitivity;
     wakeSensitivity = settings.wakeSensitivity;
+  }
+  // Pre-task notification lead time
+  const _leadSel = document.getElementById('set-notif-lead');
+  if (_leadSel) {
+    const _leadVal = settings.notifLeadMins !== undefined ? settings.notifLeadMins : 10;
+    // Select the closest available option
+    const _opts = Array.from(_leadSel.options).map(o => parseInt(o.value, 10));
+    _leadSel.value = _opts.includes(_leadVal) ? _leadVal : 10;
   }
 }
 
