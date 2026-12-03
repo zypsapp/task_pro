@@ -4703,10 +4703,11 @@ var _wakeRestartTimer = null;
 var _wakeRunning = false; // true while a wakeRecognition.start() is in flight
 function _scheduleWakeRestart(delayMs) {
   if (_wakeRestartTimer) return; // already scheduled — ignore
+  if (commandRecognition) return; // command listener is active — it will restart when done
   _wakeRunning = false; // clear gate so listenForWakeWord can start fresh
   _wakeRestartTimer = setTimeout(function() {
     _wakeRestartTimer = null;
-    if (wakeWordActive) listenForWakeWord();
+    if (wakeWordActive && !commandRecognition) listenForWakeWord();
   }, delayMs || 300);
 }
 function _cancelWakeRestart() {
@@ -4820,9 +4821,10 @@ function _onVisibilityForWakeLock() {
 document.addEventListener('visibilitychange', function() {
   if (document.visibilityState !== 'visible') return;
   if (!wakeWordActive) return;
-  if (_wakeRunning) return;       // already running — don't double-start
-  if (_wakeRestartTimer) return;  // restart already scheduled — don't stack
-  if (wakeRecognition) return;    // instance exists — let it finish naturally
+  if (_wakeRunning) return;           // already running — don't double-start
+  if (_wakeRestartTimer) return;      // restart already scheduled — don't stack
+  if (wakeRecognition) return;        // wake instance exists — let it finish
+  if (commandRecognition) return;     // command instance running — don't interrupt
   // Recognition is genuinely dead (screen-off killed it) — restart once
   _scheduleWakeRestart(800);
 });
