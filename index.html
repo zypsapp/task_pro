@@ -4786,19 +4786,16 @@ function _releaseWakeLock() {
   if (_wakeLock) { try { _wakeLock.release(); } catch(e){} _wakeLock = null; }
 }
 function _onVisibilityForWakeLock() {
+  // Only re-acquire the wake lock — do NOT restart recognition here.
+  // listenForWakeWord's own onend handler already reschedules itself.
+  // Double-calling _scheduleWakeRestart causes the mic-restart loop.
   if (document.visibilityState === 'visible' && wakeWordActive) {
     _acquireWakeLock();
-    // Restart recognition — Chrome kills it when screen goes off
-    _scheduleWakeRestart(500);
   }
 }
-
-// Also restart mic whenever page regains visibility (handles power-button lock)
-document.addEventListener('visibilitychange', function() {
-  if (document.visibilityState === 'visible' && wakeWordActive) {
-    _scheduleWakeRestart(600);
-  }
-});
+// NOTE: No global visibilitychange → _scheduleWakeRestart listener.
+// The recognition onend/onerror handlers restart themselves via _scheduleWakeRestart.
+// Adding another listener on top causes a restart storm (mic beep loop).
 
 function updateWakeUI(active) {
   const indicator = document.getElementById('wake-indicator');
