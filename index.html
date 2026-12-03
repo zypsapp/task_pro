@@ -1449,7 +1449,8 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>
       </div>
 
-      <button class="btn btn-primary" onclick="obFinish()" style="font-size:14px;padding:13px">🚀 Start my free trial →</button>
+      <button class="btn btn-primary" onclick="obFinish()" style="font-size:14px;padding:13px">🎁 Start 7-day free trial →</button>
+      <button onclick="obFinishPay()" style="width:100%;margin-top:10px;padding:13px;font-size:14px;font-weight:700;background:var(--accent);color:#fff;border:none;border-radius:12px;cursor:pointer;font-family:Sora,sans-serif">💳 Subscribe directly (skip trial) →</button>
       <button onclick="obFinish()" style="width:100%;margin-top:8px;background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;font-family:Sora,sans-serif;padding:4px">Skip for now</button>
     </div></div>
 
@@ -2268,10 +2269,10 @@ document.addEventListener('DOMContentLoaded', function() {
             <div style="font-size:11px;color:var(--muted)" id="mp-days">—</div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
-            <button class="btn btn-primary btn-sm" id="mp-upgrade-btn" onclick="prefillBuyForm();updateUPIQR();showScreen('license');_setLicStep(1)" style="padding:10px">
+            <button class="btn btn-primary btn-sm" id="mp-upgrade-btn" onclick="prefillBuyForm();updateUPIQR();showScreen('license');setTimeout(()=>{_setLicStep(1);_updatePlanPrices();},50)" style="padding:10px">
               ⭐ Upgrade / Renew
             </button>
-            <button class="btn btn-secondary btn-sm" onclick="prefillBuyForm();updateUPIQR();showScreen('license');_setLicStep(1)" style="padding:10px">
+            <button class="btn btn-secondary btn-sm" onclick="prefillBuyForm();updateUPIQR();showScreen('license');setTimeout(()=>{_setLicStep(3);},50)" style="padding:10px">
               🔑 Enter Key
             </button>
           </div>
@@ -2279,7 +2280,7 @@ document.addEventListener('DOMContentLoaded', function() {
           <div id="team-upgrade-prompt" style="background:linear-gradient(135deg,rgba(59,130,246,.12),rgba(16,185,129,.08));border:1px solid rgba(59,130,246,.25);border-radius:10px;padding:12px 14px">
             <div style="font-size:13px;font-weight:700;margin-bottom:4px">👥 Upgrade to Team Plan</div>
             <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Assign tasks to colleagues, get completion alerts by email, shared task board — ₹300/month for up to 15 members.</div>
-            <button class="btn btn-sm" onclick="setPlanMode('team');prefillBuyForm();updateUPIQR();showScreen('license');_setLicStep(1)" style="background:#3b82f6;color:#fff;width:100%;font-size:12px">
+            <button class="btn btn-sm" onclick="prefillBuyForm();updateUPIQR();showScreen('license');_setLicStep(1);setTimeout(()=>setPlanMode('team'),80);" style="background:#3b82f6;color:#fff;width:100%;font-size:12px">
               👥 See Team Plans →
             </button>
           </div>
@@ -2397,6 +2398,15 @@ document.addEventListener('DOMContentLoaded', function() {
               <button class="btn btn-primary btn-sm" onclick="saveWakeWordSettings()">💾 Save Wake Word</button>
               <button class="btn btn-secondary btn-sm" onclick="testWakeWord()">🎤 Test It Now</button>
             </div>
+            <!-- Mic volume tip -->
+            <div style="margin-top:12px;background:rgba(59,130,246,.07);border:1px solid rgba(59,130,246,.2);border-radius:10px;padding:11px 13px;font-size:11px;color:var(--muted);line-height:1.7">
+              🔊 <strong style="color:var(--text)">Mic not picking up your voice?</strong><br>
+              • Set Voice Sensitivity to <strong>High</strong> above<br>
+              • On Android: <em>Settings → Sound → Input Volume</em> → raise to max<br>
+              • Or: <em>Phone Dialer → ##0*## → Mic test</em> to check hardware<br>
+              • Speak clearly 20–40 cm from phone · avoid background noise<br>
+              • <strong>⚠️ Screen-lock limitation:</strong> Chrome stops the microphone when the screen locks — this is an Android/Chrome security restriction and cannot be bypassed. Keep the screen on while using voice (use "Stay Awake" in Developer Options).
+            </div>
             <div id="wake-word-status" style="margin-top:10px;font-size:12px;color:var(--muted)"></div>
 
             <!-- Mic permission card — shown/hidden dynamically -->
@@ -2451,6 +2461,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 <option value="120">2 hours before</option>
                 <option value="1440">1 day before</option>
               </select>
+            </div>
+            <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <span id="notif-perm-status" style="font-size:11px;color:var(--muted)">Checking…</span>
+              <button onclick="testNotification()" style="padding:6px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:11px;cursor:pointer;font-family:inherit">🔔 Send Test</button>
             </div>
           </div>
 
@@ -3911,7 +3925,7 @@ function showPage(p, tabEl) {
   if (p==='kanban') renderKanban();
   if (p==='analytics') renderAnalytics();
   if (p==='team') { initTeamPage(); if (typeof _teamState !== 'undefined' && _teamState.teamId) refreshTeamTasks(); _teamBadgeClear(); }
-  if (p==='settings') { _loadMyPlan(); _loadReferralUI(); }
+  if (p==='settings') { _loadMyPlan(); _loadReferralUI(); setTimeout(_updateNotifPermUI, 100); }
 }
 
 // ── STATS ───────────────────────────────────────────────────────────────────
@@ -5235,6 +5249,55 @@ function saveNotifLeadTime() {
     : val < 1440 ? `You'll be notified ${val/60} hour${val !== 60 ? 's' : ''} before each task.`
     : "You'll be notified 1 day before each task.";
   toast(label, 'success');
+  // Request notification permission if enabling lead-time notifications
+  if (val > 0 && typeof Notification !== 'undefined') {
+    if (Notification.permission === 'default') {
+      Notification.requestPermission().then(perm => {
+        _updateNotifPermUI();
+        if (perm === 'granted') toast('Notifications enabled ✓', 'success');
+        else toast('⚠️ Notification permission denied — pre-task pings won\'t work. Enable in browser settings.', 'error');
+      });
+    } else if (Notification.permission === 'denied') {
+      toast('⚠️ Notifications blocked — enable in browser/app settings.', 'error');
+    }
+    _updateNotifPermUI();
+  }
+}
+
+function _updateNotifPermUI() {
+  const el = document.getElementById('notif-perm-status');
+  if (!el) return;
+  if (typeof Notification === 'undefined') {
+    el.textContent = '⚠️ Notifications not supported in this browser.';
+    el.style.color = 'var(--muted)';
+  } else if (Notification.permission === 'granted') {
+    el.textContent = '✅ Notifications enabled';
+    el.style.color = '#22c55e';
+  } else if (Notification.permission === 'denied') {
+    el.textContent = '🚫 Notifications blocked — enable in browser settings';
+    el.style.color = '#ef4444';
+  } else {
+    el.textContent = '⚠️ Notifications not yet permitted — set a lead time above to prompt';
+    el.style.color = '#f59e0b';
+  }
+}
+
+function testNotification() {
+  if (typeof Notification === 'undefined') { toast('Notifications not supported in this browser.', 'error'); return; }
+  if (Notification.permission === 'denied') { toast('🚫 Notifications blocked — enable in browser settings.', 'error'); return; }
+  if (Notification.permission === 'default') {
+    Notification.requestPermission().then(perm => {
+      _updateNotifPermUI();
+      if (perm === 'granted') {
+        new Notification('⏰ Zyps Task Pro', { body: 'Pre-task notifications are working! ✓', icon: '/icons/icon-192.png' });
+      } else { toast('Permission denied — cannot send test notification.', 'error'); }
+    });
+    return;
+  }
+  try {
+    new Notification('⏰ Zyps Task Pro', { body: 'Pre-task notifications are working! ✓', icon: '/icons/icon-192.png' });
+    toast('Test notification sent!', 'success');
+  } catch(e) { toast('Could not send notification: ' + e.message, 'error'); }
 }
 
 function saveWakeWordSettings() {
@@ -6519,11 +6582,11 @@ function scheduleAlarmChecks() {
         if (_taskDate !== _tgtDate) return;
         if (t.time !== _tgtHHMM) return;
 
-        // Dedupe: only fire once per task per day
+        // Dedupe: fire once per task per target-time window (keyed on task time + date, not current time)
         const _fireKey = '_leadFired_' + (t.id || t.agenda);
-        const _firedVal = t[_fireKey];
-        if (_firedVal === hhmm + todayS) return;
-        t[_fireKey] = hhmm + todayS;
+        const _fireToken = _tgtHHMM + _tgtDate; // unique per task-time, not per check-time
+        if (t[_fireKey] === _fireToken) return;
+        t[_fireKey] = _fireToken;
 
         const _contactLabel = t.contact ? t.contact + ' — ' : '';
         const _timeLabel    = _fmt12(t.time);
@@ -8261,6 +8324,16 @@ async function obSignInGoogle() {
   client.requestAccessToken(); // triggers the Google popup
 }
 // ─────────────────────────────────────────────────────────────────────────────
+function obFinishPay() {
+  // User wants to pay directly — skip trial, go straight to plan picker
+  safeSave('dcp_onboarded', '1');
+  document.getElementById('onboarding-screen').style.display = 'none';
+  // Hide trial banner since they chose to pay
+  const tf = document.getElementById('trial-fresh-banner');
+  if (tf) tf.style.display = 'none';
+  prefillBuyForm(); updateUPIQR(); showScreen('license'); _setLicStep(1);
+}
+
 function obFinish() {
   safeSave('dcp_onboarded', '1');
   document.getElementById('onboarding-screen').style.display = 'none';
