@@ -4521,6 +4521,7 @@ async function startWakeWordListener() {
   wakeWordActive = true;
   settings.wakeWordEnabled = true;
   safeSave('dcp_settings', JSON.stringify(settings));
+  _acquireWakeLock(); // keep screen on so mic stays alive
   updateWakeUI(true);
   listenForWakeWord();
 }
@@ -4532,8 +4533,32 @@ function stopWakeWordListener() {
   _cancelWakeRestart(); // cancel any pending restart timer before stopping
   if (wakeRecognition) { try { wakeRecognition.stop(); } catch(e){ logError('wakeRec stop', e); } wakeRecognition = null; }
   if (commandRecognition) { try { commandRecognition.stop(); } catch(e){ logError('cmdRec stop', e); } commandRecognition = null; }
+  _releaseWakeLock(); // allow screen to sleep again
   updateWakeUI(false);
   toast('Voice assistant stopped.','info');
+}
+
+// ── Screen Wake Lock — keeps screen on while voice assistant is active ────────
+var _wakeLock = null;
+async function _acquireWakeLock() {
+  if (!('wakeLock' in navigator)) return; // not supported (older Chrome / Firefox)
+  try {
+    _wakeLock = await navigator.wakeLock.request('screen');
+    _wakeLock.addEventListener('release', () => {
+      _wakeLock = null;
+      // If screen lock was forced by OS (e.g. battery saver), re-acquire when page becomes visible again
+      if (wakeWordActive) {
+        document.addEventListener('visibilitychange', _onVisibilityForWakeLock, { once: true });
+      }
+    });
+  } catch(e) { /* silent — wake lock denied (battery saver, low power mode) */ }
+}
+function _releaseWakeLock() {
+  document.removeEventListener('visibilitychange', _onVisibilityForWakeLock);
+  if (_wakeLock) { try { _wakeLock.release(); } catch(e){} _wakeLock = null; }
+}
+function _onVisibilityForWakeLock() {
+  if (document.visibilityState === 'visible' && wakeWordActive) _acquireWakeLock();
 }
 
 function updateWakeUI(active) {
