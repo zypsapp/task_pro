@@ -4819,7 +4819,24 @@ function _onVisibilityForWakeLock() {
 // (screen was locked and Chrome killed the mic). Guards: wakeWordActive must
 // be true AND no recognition instance running AND no restart already scheduled.
 document.addEventListener('visibilitychange', function() {
-  if (document.visibilityState !== 'visible') return;
+  if (document.visibilityState === 'hidden') {
+    // App going to background — kill all recognition immediately so onend
+    // callbacks don't schedule restarts while the mic is unavailable.
+    if (wakeRecognition) {
+      try { wakeRecognition.onend = null; wakeRecognition.onerror = null;
+            wakeRecognition.abort(); } catch(e) {}
+      wakeRecognition = null;
+    }
+    if (commandRecognition) {
+      try { commandRecognition.onend = null; commandRecognition.onerror = null;
+            commandRecognition.abort(); } catch(e) {}
+      commandRecognition = null;
+    }
+    _cancelWakeRestart();
+    _wakeRunning = false;
+    return;
+  }
+  // ── visible (screen-on) ──
   if (!wakeWordActive) return;
   if (_wakeRunning) return;           // already running — don't double-start
   if (_wakeRestartTimer) return;      // restart already scheduled — don't stack
@@ -4895,8 +4912,10 @@ function listenForWakeWord() {
 
     if (matched) {
       // Null handlers before stopping so onend doesn't trigger a restart
+      clearTimeout(_stableTimer);
       wr.onend = null; wr.onerror = null;
       _wakeRunning = false; wakeRecognition = null;
+      _wakeRetries = 0; // successful recognition — reset backoff
       try { wr.stop(); } catch(ex){}
       onWakeWordHeard();
     }
@@ -4915,14 +4934,28 @@ function listenForWakeWord() {
     logError('wakeRec error', new Error(e.error));
   };
 
+  // Reset stable-run timer: if mic runs >3s without dying, retries reset
+  var _stableTimer = null;
   wr.onend = function() {
+    clearTimeout(_stableTimer);
     if (wakeRecognition !== wr) return; // a newer instance took over — ignore
-    _restart(300);
+    _wakeRetries = (_wakeRetries || 0) + 1;
+    if (_wakeRetries > 8) {
+      // Too many rapid restarts — mic likely unavailable. Stop to prevent beep loop.
+      _wakeRetries = 0;
+      stopWakeWordListener();
+      toast('🎤 Voice catcher stopped — mic unavailable. Tap mic button to restart.', 'error');
+      return;
+    }
+    // Backoff: 300ms, 600ms, 900ms … up to 5s
+    var delay = Math.min(300 * _wakeRetries, 5000);
+    _restart(delay);
   };
 
   try {
     wr.start();
-    _wakeRetries = 0;
+    // After 3 stable seconds reset the retry counter
+    _stableTimer = setTimeout(function() { _wakeRetries = 0; }, 3000);
   } catch(e) {
     logError('wakeRec start', e);
     _wakeRunning = false; wakeRecognition = null;
@@ -8734,7 +8767,7 @@ function obFinish() {
     showScreen('pin');
   } else if (localStorage.getItem('dcp_trial_used')) {
     // Trial already used on this device — go to buy screen
-    prefillBuyForm(); updateUPIQR(); showScreen('license');
+    prefillBuyForm(); updateUPIQR(); showScreen('license'); _setLicStep(1);
   } else {
     // Start free trial immediately — no blank screen
     const exp = new Date(); exp.setDate(exp.getDate() + 7);
