@@ -4972,14 +4972,17 @@ function _getIndianVoice() {
   if (_cachedIndianVoice) return _cachedIndianVoice;
   const voices = window.speechSynthesis.getVoices();
   if (!voices.length) return null;
-  // Priority order: exact Indian English voices, then any en-IN, then any English
+  // Priority: deep male Indian English voices first, then any en-IN, then English
   const priority = [
-    v => v.lang === 'en-IN' && /google/i.test(v.name),          // Google Hindi/Indian
-    v => v.lang === 'en-IN',                                     // any en-IN
-    v => /india|hindi|indian/i.test(v.name),                     // name contains India
-    v => v.lang.startsWith('en-IN'),                             // en-IN-* variants
-    v => v.lang.startsWith('en') && /google/i.test(v.name),     // Google English fallback
-    v => v.lang.startsWith('en'),                                // any English
+    // Prefer male Google Indian voice (deepest available on Android Chrome)
+    v => v.lang === 'en-IN' && /google/i.test(v.name) && /male/i.test(v.name),
+    v => v.lang === 'en-IN' && /google/i.test(v.name),
+    v => v.lang === 'en-IN',
+    v => /india|hindi|indian/i.test(v.name),
+    v => v.lang.startsWith('en-IN'),
+    v => v.lang.startsWith('en') && /google/i.test(v.name) && /male/i.test(v.name),
+    v => v.lang.startsWith('en') && /google/i.test(v.name),
+    v => v.lang.startsWith('en'),
   ];
   for (const test of priority) {
     const match = voices.find(test);
@@ -4991,17 +4994,27 @@ function _getIndianVoice() {
 function _speak(text) {
   if (!window.speechSynthesis) return;
   try {
-    window.speechSynthesis.cancel(); // stop any ongoing speech first
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang  = 'en-IN';
-    u.rate  = 1.0;
-    u.pitch = 1.0;
-    u.volume = 1.0;
-    // Assign best Indian voice if available; otherwise browser picks from lang hint
-    const indianVoice = _getIndianVoice();
-    if (indianVoice) u.voice = indianVoice;
-    window.speechSynthesis.speak(u);
-  } catch(e) { /* silent fail — not critical */ }
+    window.speechSynthesis.cancel();
+    const _doSpeak = function() {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang   = 'en-IN';
+      u.rate   = 0.88;   // slightly slower = more natural, deeper feel
+      u.pitch  = 0.7;    // lower pitch = deeper voice
+      u.volume = 1.0;
+      const indianVoice = _getIndianVoice();
+      if (indianVoice) u.voice = indianVoice;
+      window.speechSynthesis.speak(u);
+    };
+    // If voices not loaded yet, wait for them (Android Chrome loads async)
+    if (window.speechSynthesis.getVoices().length) {
+      _doSpeak();
+    } else {
+      window.speechSynthesis.onvoiceschanged = function() {
+        _cachedIndianVoice = null;
+        _doSpeak();
+      };
+    }
+  } catch(e) { /* silent fail */ }
 }
 // Voices load async on Chrome — reset cache when list updates
 if (window.speechSynthesis) {
@@ -5043,23 +5056,19 @@ function listenForCommand(toastEl) {
   var cr = new SR();
   commandRecognition = cr;
   cr.lang = VOICE_LANG;
-  cr.continuous = true;      // keep listening through pauses mid-sentence
+  cr.continuous = false;     // Android Chrome ignores continuous=true; use single-shot
   cr.interimResults = false;
+  cr.maxAlternatives = 3;
 
-  var _cmdDone = false;      // prevent double-processing
-  var _bestTranscript = '';  // accumulate across multiple result events
-  // Auto-stop after 12 seconds so it doesn't listen forever
+  var _cmdDone = false;
+  var _bestTranscript = '';
+
+  // Auto-stop safety: if onend never fires within 15s, force clean up
   var _cmdTimeout = setTimeout(function() {
-    if (!_cmdDone && _bestTranscript) {
-      _finish(_bestTranscript);
-    } else if (!_cmdDone) {
-      cr.stop();
-    }
-  }, 12000);
+    if (!_cmdDone) { _cmdDone = true; _cleanupCmd(); _scheduleWakeRestart(600); }
+  }, 15000);
 
-  function _finish(transcript) {
-    if (_cmdDone) return;
-    _cmdDone = true;
+  function _cleanupCmd() {
     clearTimeout(_cmdTimeout);
     cr.onresult = null; cr.onerror = null; cr.onend = null;
     try { cr.stop(); } catch(e){}
@@ -5067,46 +5076,44 @@ function listenForCommand(toastEl) {
     if (toastEl) { try { toastEl.remove(); } catch(ex){} toastEl = null; }
     const indicator = document.getElementById('wake-indicator');
     if (indicator) { indicator.classList.remove('heard'); indicator.classList.add('listening'); }
+  }
+
+  function _finish(transcript) {
+    if (_cmdDone) return;
+    _cmdDone = true;
+    _cleanupCmd();
     _showVoiceResult('🎤 Heard: "' + transcript + '"');
     processVoiceCommand(transcript);
     _scheduleWakeRestart(600);
   }
 
   cr.onresult = function(e) {
-    // Collect the final transcript from all result segments
     var full = '';
     for (var i = 0; i < e.results.length; i++) {
       if (e.results[i].isFinal) full += e.results[i][0].transcript + ' ';
     }
     full = full.trim();
     if (full) _bestTranscript = full;
-    // If the last result is final, we're done — process it
     if (e.results[e.results.length - 1].isFinal) {
       _finish(_bestTranscript || full);
     }
   };
 
   cr.onerror = function(evt) {
-    clearTimeout(_cmdTimeout);
     if (_cmdDone) return;
     if (evt.error !== 'no-speech' && evt.error !== 'aborted') {
       _showVoiceResult('❌ Mic error: ' + (evt.error || 'unknown') + '. Try speaking closer to mic.');
     }
-    // onend fires after — let it clean up
+    // onend will fire next and clean up
   };
 
   cr.onend = function() {
-    clearTimeout(_cmdTimeout);
     if (_cmdDone) return;
-    // Ended without a final result — use whatever we accumulated
     if (_bestTranscript) {
       _finish(_bestTranscript);
     } else {
       _cmdDone = true;
-      commandRecognition = null;
-      if (toastEl) { try { toastEl.remove(); } catch(ex){} toastEl = null; }
-      const indicator = document.getElementById('wake-indicator');
-      if (indicator) { indicator.classList.remove('heard'); indicator.classList.add('listening'); }
+      _cleanupCmd();
       _scheduleWakeRestart(500);
     }
   };
