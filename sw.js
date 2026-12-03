@@ -16,20 +16,27 @@ self.addEventListener('message', e => {
         tag: tag || 'zyps-notif',
         renotify: true,
         requireInteraction: false,
-        vibrate: [200, 100, 200]
+        vibrate: [200, 100, 200],
+        data: { openPage: 'today' }  // tells the app what to show on tap
       })
     );
   }
 });
 
-// Notification click — focus or open the app
+// Notification click — open app directly on Today's Tasks page
 self.addEventListener('notificationclick', e => {
   e.notification.close();
+  const targetUrl = '/?notif=today';   // hash tells app to show today page
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
+      // If app is already open — focus it and send a message to navigate
       const existing = clients.find(c => c.url.includes('task.zypsapp.com') || c.url.includes('zypsapp'));
-      if (existing) return existing.focus();
-      return self.clients.openWindow('/');
+      if (existing) {
+        existing.postMessage({ type: 'NOTIF_OPEN_TODAY' });
+        return existing.focus();
+      }
+      // App is closed — open it with query param so it boots to Today
+      return self.clients.openWindow(targetUrl);
     })
   );
 });

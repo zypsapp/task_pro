@@ -4011,6 +4011,29 @@ function initApp() {
   }
   // Show late tasks popup after short delay
   setTimeout(_showLateTasksPopup, 1800);
+
+  // If app was opened by tapping a notification, go straight to Today's Tasks
+  (function _handleNotifParam() {
+    const _p = new URLSearchParams(window.location.search).get('notif');
+    if (_p === 'today') {
+      setTimeout(function() {
+        var _tab = document.querySelector('.nav-tab[onclick*="today"]');
+        showPage('today', _tab);
+        // Clean the URL so refreshing doesn't loop
+        try { history.replaceState({}, '', window.location.pathname); } catch(e) {}
+      }, 400);
+    }
+  })();
+}
+
+// Listen for SW message when notification is tapped while app is already open
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', function(e) {
+    if (e.data && e.data.type === 'NOTIF_OPEN_TODAY') {
+      var _tab = document.querySelector('.nav-tab[onclick*="today"]');
+      showPage('today', _tab);
+    }
+  });
 }
 
 function updateHeaderDate() {
@@ -4786,16 +4809,23 @@ function _releaseWakeLock() {
   if (_wakeLock) { try { _wakeLock.release(); } catch(e){} _wakeLock = null; }
 }
 function _onVisibilityForWakeLock() {
-  // Only re-acquire the wake lock — do NOT restart recognition here.
-  // listenForWakeWord's own onend handler already reschedules itself.
-  // Double-calling _scheduleWakeRestart causes the mic-restart loop.
   if (document.visibilityState === 'visible' && wakeWordActive) {
     _acquireWakeLock();
   }
 }
-// NOTE: No global visibilitychange → _scheduleWakeRestart listener.
-// The recognition onend/onerror handlers restart themselves via _scheduleWakeRestart.
-// Adding another listener on top causes a restart storm (mic beep loop).
+
+// Safe screen-on restart — only fires when recognition is genuinely dead
+// (screen was locked and Chrome killed the mic). Guards: wakeWordActive must
+// be true AND no recognition instance running AND no restart already scheduled.
+document.addEventListener('visibilitychange', function() {
+  if (document.visibilityState !== 'visible') return;
+  if (!wakeWordActive) return;
+  if (_wakeRunning) return;       // already running — don't double-start
+  if (_wakeRestartTimer) return;  // restart already scheduled — don't stack
+  if (wakeRecognition) return;    // instance exists — let it finish naturally
+  // Recognition is genuinely dead (screen-off killed it) — restart once
+  _scheduleWakeRestart(800);
+});
 
 function updateWakeUI(active) {
   const indicator = document.getElementById('wake-indicator');
