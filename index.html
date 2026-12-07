@@ -4783,8 +4783,10 @@ function stopWakeWordListener() {
   settings.wakeWordEnabled = false;
   safeSave('dcp_settings', JSON.stringify(settings));
   _cancelWakeRestart(); // cancel any pending restart timer before stopping
-  if (wakeRecognition) { try { wakeRecognition.stop(); } catch(e){ logError('wakeRec stop', e); } wakeRecognition = null; }
+  _stopVAD();           // stop microphone volume monitoring
+  if (wakeRecognition) { try { wakeRecognition.onend = null; wakeRecognition.stop(); } catch(e){ logError('wakeRec stop', e); } wakeRecognition = null; }
   if (commandRecognition) { try { commandRecognition.stop(); } catch(e){ logError('cmdRec stop', e); } commandRecognition = null; }
+  _wakeRunning = false;
   _releaseWakeLock(); // allow screen to sleep again
   updateWakeUI(false);
   toast('Voice assistant stopped.','info');
@@ -4820,8 +4822,9 @@ function _onVisibilityForWakeLock() {
 // be true AND no recognition instance running AND no restart already scheduled.
 document.addEventListener('visibilitychange', function() {
   if (document.visibilityState === 'hidden') {
-    // App going to background — kill all recognition immediately so onend
+    // App going to background — kill all recognition and VAD immediately so
     // callbacks don't schedule restarts while the mic is unavailable.
+    _stopVAD();
     if (wakeRecognition) {
       try { wakeRecognition.onend = null; wakeRecognition.onerror = null;
             wakeRecognition.abort(); } catch(e) {}
@@ -4862,6 +4865,74 @@ function updateWakeUI(active) {
   }
 }
 
+// ── VAD (Voice Activity Detection) for wake word ─────────────────────────
+// Uses Web Audio API to watch mic volume. Only starts SpeechRecognition
+// (which causes Chrome's mic-activation beep) when actual sound is detected.
+// This eliminates the periodic beep in silence entirely.
+var _vadContext = null;
+var _vadStream  = null;
+var _vadAnalyser = null;
+var _vadTimer   = null;
+var _vadActive  = false;
+
+function _startVAD(onSoundDetected) {
+  if (_vadActive) return;
+  _vadActive = true;
+
+  navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+    .then(function(stream) {
+      if (!_vadActive) { stream.getTracks().forEach(function(t){ t.stop(); }); return; }
+      _vadStream = stream;
+      _vadContext = new (window.AudioContext || window.webkitAudioContext)();
+      var src = _vadContext.createMediaStreamSource(stream);
+      _vadAnalyser = _vadContext.createAnalyser();
+      _vadAnalyser.fftSize = 512;
+      _vadAnalyser.smoothingTimeConstant = 0.3;
+      src.connect(_vadAnalyser);
+
+      var buf = new Uint8Array(_vadAnalyser.fftSize);
+      var THRESHOLD = 20; // 0-255 RMS; tune if too sensitive
+      var _speechOnset = 0;
+
+      function _poll() {
+        if (!_vadActive) return;
+        _vadAnalyser.getByteTimeDomainData(buf);
+        var sum = 0;
+        for (var i = 0; i < buf.length; i++) {
+          var v = (buf[i] - 128);
+          sum += v * v;
+        }
+        var rms = Math.sqrt(sum / buf.length);
+
+        if (rms > THRESHOLD) {
+          // Sound detected — fire callback (once per onset)
+          if (!_speechOnset) {
+            _speechOnset = Date.now();
+            onSoundDetected();
+          }
+        } else {
+          _speechOnset = 0;
+        }
+        _vadTimer = setTimeout(_poll, 80); // poll every 80ms
+      }
+      _poll();
+    })
+    .catch(function(err) {
+      _vadActive = false;
+      toast('Microphone access denied. Enable mic in browser settings.', 'error');
+      stopWakeWordListener();
+    });
+}
+
+function _stopVAD() {
+  _vadActive = false;
+  clearTimeout(_vadTimer);
+  _vadTimer = null;
+  if (_vadAnalyser) { try { _vadAnalyser.disconnect(); } catch(e){} _vadAnalyser = null; }
+  if (_vadStream)   { _vadStream.getTracks().forEach(function(t){ t.stop(); }); _vadStream = null; }
+  if (_vadContext)  { try { _vadContext.close(); } catch(e){} _vadContext = null; }
+}
+
 function listenForWakeWord() {
   if (!wakeWordActive) return;
   if (_wakeRunning) return; // already have an active instance — do not create another
@@ -4877,89 +4948,105 @@ function listenForWakeWord() {
   }
 
   _wakeRunning = true;
-  var wr = new SR();
-  wakeRecognition = wr;
-  wr.lang = VOICE_LANG;
-  wr.continuous = false;
-  wr.interimResults = false;
-  wr.maxAlternatives = 5;
 
-  // Helper: schedule one restart; guards against double-fire from onerror+onend
-  function _restart(delay) {
-    _wakeRunning = false;
-    wakeRecognition = null;
-    _scheduleWakeRestart(delay || 300);
+  // ── VAD-gated recognition ─────────────────────────────────────────────
+  // We use Web Audio to monitor mic volume. SpeechRecognition.start() (which
+  // triggers Chrome's mic-activation beep) is called ONLY when sound is
+  // detected, so the beep never fires during silence.
+
+  var _srActive = false; // true while SpeechRecognition is running
+
+  function _startSR() {
+    if (!wakeWordActive || !_wakeRunning) return;
+    if (_srActive) return; // already running
+    _srActive = true;
+
+    var wr = new SR();
+    wakeRecognition = wr;
+    wr.lang = VOICE_LANG;
+    wr.continuous = false;
+    wr.interimResults = false;
+    wr.maxAlternatives = 5;
+
+    wr.onresult = function(e) {
+      var alternatives = [];
+      for (var i = 0; i < e.results[0].length; i++) {
+        alternatives.push(e.results[0][i].transcript.toLowerCase().trim());
+      }
+      var heard = alternatives.join(' ');
+      var _wakeStatus = document.getElementById('wake-word-status');
+      if (_wakeStatus) _wakeStatus.textContent = 'Heard: "' + heard + '"';
+      var ww = (settings.wakeWord || 'hey pro').toLowerCase();
+
+      var matched = false;
+      if (wakeSensitivity === 'high') {
+        matched = alternatives.some(function(a){ return a.includes(ww) || levenshtein(a, ww) <= 2; });
+      } else if (wakeSensitivity === 'medium') {
+        matched = alternatives.some(function(a){ return a.includes(ww); });
+      } else {
+        matched = alternatives.some(function(a){ return a === ww || a.startsWith(ww + ' '); });
+      }
+
+      if (matched) {
+        wr.onend = null; wr.onerror = null;
+        _srActive = false;
+        _wakeRunning = false; wakeRecognition = null;
+        _wakeRetries = 0;
+        try { wr.stop(); } catch(ex){}
+        _stopVAD();
+        onWakeWordHeard();
+      }
+      // Not matched — onend fires, _srActive resets, VAD resumes watching
+    };
+
+    wr.onerror = function(e) {
+      if (e.error === 'not-allowed') {
+        wr.onend = null; _srActive = false;
+        _wakeRunning = false; wakeRecognition = null;
+        _stopVAD();
+        toast('Microphone access denied. Enable mic in browser settings.','error');
+        stopWakeWordListener(); return;
+      }
+      // aborted / no-speech — onend will fire, _srActive will reset
+      if (e.error === 'aborted' || e.error === 'no-speech') return;
+      logError('wakeRec error', new Error(e.error));
+    };
+
+    wr.onend = function() {
+      if (wakeRecognition !== wr) return;
+      _srActive = false;
+      wakeRecognition = null;
+      _wakeRetries = (_wakeRetries || 0) + 1;
+      if (_wakeRetries > 15) {
+        _wakeRetries = 0;
+        _wakeRunning = false;
+        _stopVAD();
+        stopWakeWordListener();
+        toast('🎤 Voice catcher stopped — mic unavailable. Tap mic button to restart.', 'error');
+      }
+      // VAD is still running — it will call _startSR() again next time sound is heard
+    };
+
+    try {
+      wr.start(); // beep happens here — but only when sound was actually detected
+    } catch(e) {
+      logError('wakeRec start', e);
+      _srActive = false;
+      wakeRecognition = null;
+      _wakeRetries = (_wakeRetries||0) + 1;
+      if (_wakeRetries > 5) {
+        _wakeRunning = false;
+        _stopVAD();
+        stopWakeWordListener();
+      }
+    }
   }
 
-  wr.onresult = function(e) {
-    var alternatives = [];
-    for (var i = 0; i < e.results[0].length; i++) {
-      alternatives.push(e.results[0][i].transcript.toLowerCase().trim());
-    }
-    var heard = alternatives.join(' ');
-    var _wakeStatus = document.getElementById('wake-word-status');
-    if (_wakeStatus) _wakeStatus.textContent = 'Heard: "' + heard + '"';
-    var ww = (settings.wakeWord || 'hey pro').toLowerCase();
-
-    var matched = false;
-    if (wakeSensitivity === 'high') {
-      matched = alternatives.some(function(a){ return a.includes(ww) || levenshtein(a, ww) <= 2; });
-    } else if (wakeSensitivity === 'medium') {
-      matched = alternatives.some(function(a){ return a.includes(ww); });
-    } else {
-      matched = alternatives.some(function(a){ return a === ww || a.startsWith(ww + ' '); });
-    }
-
-    if (matched) {
-      // Null handlers before stopping so onend doesn't trigger a restart
-      wr.onend = null; wr.onerror = null;
-      _wakeRunning = false; wakeRecognition = null;
-      _wakeRetries = 0; // successful recognition — reset backoff
-      try { wr.stop(); } catch(ex){}
-      onWakeWordHeard();
-    }
-    // If not matched, onend will fire next and schedule the restart
-  };
-
-  wr.onerror = function(e) {
-    if (e.error === 'not-allowed') {
-      wr.onend = null; _wakeRunning = false; wakeRecognition = null;
-      toast('Microphone access denied. Enable mic in browser settings.','error');
-      stopWakeWordListener(); return;
-    }
-    // aborted / no-speech are normal — onend will fire right after, do nothing here
-    if (e.error === 'aborted' || e.error === 'no-speech') return;
-    // Other errors — let onend handle the restart
-    logError('wakeRec error', new Error(e.error));
-  };
-
-  wr.onend = function() {
-    if (wakeRecognition !== wr) return; // a newer instance took over — ignore
-    _wakeRetries = (_wakeRetries || 0) + 1;
-    if (_wakeRetries > 12) {
-      // Too many restarts — mic likely unavailable. Stop to prevent beep loop.
-      _wakeRetries = 0;
-      stopWakeWordListener();
-      toast('🎤 Voice catcher stopped — mic unavailable. Tap mic button to restart.', 'error');
-      return;
-    }
-    // Fixed 8-second delay between restarts.
-    // Chrome plays a mic-activation beep on every recognition.start().
-    // Chrome's SpeechRecognition times out after ~5s of silence, so the natural
-    // cycle is: run 5s → stop → wait 8s → start (beep) → run 5s → ...
-    // This keeps the beep to at most once every ~13 seconds instead of every ~5s.
-    _restart(8000);
-  };
-
-  try {
-    wr.start();
-  } catch(e) {
-    logError('wakeRec start', e);
-    _wakeRunning = false; wakeRecognition = null;
-    _wakeRetries = (_wakeRetries||0) + 1;
-    if (_wakeRetries > 5) { stopWakeWordListener(); return; }
-    _scheduleWakeRestart(1000 * _wakeRetries);
-  }
+  // Start VAD — it watches mic volume and only fires _startSR on sound onset
+  _startVAD(function onSoundDetected() {
+    // Small debounce: start SR 100ms after sound onset so we don't miss the start
+    setTimeout(_startSR, 100);
+  });
 }
 
 // ── TTS helper — speak text aloud (driving-safe audio feedback) ───────────
