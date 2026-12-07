@@ -2408,7 +2408,7 @@ document.addEventListener('DOMContentLoaded', function() {
               • Speak clearly 20–40 cm from phone · avoid background noise<br>
               • <strong>⚠️ Screen-lock limitation:</strong> Chrome stops the microphone when the screen locks — this is an Android/Chrome security restriction and cannot be bypassed. Keep the screen on while using voice (use "Stay Awake" in Developer Options).
             </div>
-            <div id="wake-word-status" style="margin-top:10px;font-size:12px;color:var(--muted)"></div>
+            <div id="wake-word-status" style="margin-top:10px;font-size:11px;color:var(--muted);font-family:monospace;background:rgba(0,0,0,0.15);border-radius:8px;padding:8px;max-height:180px;overflow-y:auto;line-height:1.5"></div>
 
             <!-- Mic permission card — shown/hidden dynamically -->
             <div id="mic-fix-card" style="display:none;margin-top:12px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);border-radius:12px;padding:14px 16px">
@@ -4928,32 +4928,47 @@ function listenForWakeWord() {
     _startWakeRecognition();
   });
 
+  // ── Debug log — visible on-screen so we can diagnose on device ──────────
+  var _dbgEl = null;
+  var _dbgLines = [];
+  function _dbg(msg) {
+    var t = new Date().toTimeString().slice(0,8);
+    var line = t + ' ' + msg;
+    _dbgLines.push(line);
+    if (_dbgLines.length > 30) _dbgLines.shift();
+    if (!_dbgEl) _dbgEl = document.getElementById('wake-word-status');
+    if (_dbgEl) _dbgEl.innerHTML = _dbgLines.map(function(l){ return '<div>' + l + '</div>'; }).join('');
+    console.log('[WW]', msg);
+  }
+
   function _startWakeRecognition() {
     if (!wakeWordActive || !_wakeRunning) return;
 
     var wr = new SR();
     wakeRecognition = wr;
     wr.lang = VOICE_LANG;
-    wr.continuous = true;   // ask for continuous (Chrome ignores on Android but try)
-    wr.interimResults = true; // interim keeps session alive longer on some devices
+    wr.continuous = true;
+    wr.interimResults = true;
     wr.maxAlternatives = 5;
 
     var ww = (settings.wakeWord || 'hey pro').toLowerCase();
+    _dbg('START lang=' + VOICE_LANG + ' ww="' + ww + '" sens=' + wakeSensitivity);
+
+    wr.onstart = function() { _dbg('▶ onstart — mic active'); };
+    wr.onsoundstart = function() { _dbg('🔊 sound detected'); };
+    wr.onspeechstart = function() { _dbg('🗣 speech started'); };
+    wr.onspeechend = function() { _dbg('🤫 speech ended'); };
+    wr.onsoundend = function() { _dbg('🔇 sound ended'); };
 
     wr.onresult = function(e) {
-      // Check all results since last index for wake word.
-      // Android Chrome often never marks results as isFinal before session ends,
-      // so we accept both final AND interim — interim results are accurate enough
-      // for a known short phrase and ensure the wake word is never missed.
       for (var r = e.resultIndex; r < e.results.length; r++) {
         var isFinal = e.results[r].isFinal;
         var alternatives = [];
         for (var i = 0; i < e.results[r].length; i++) {
           alternatives.push(e.results[r][i].transcript.toLowerCase().trim());
         }
-        var heard = alternatives.join(' ');
-        var _wakeStatus = document.getElementById('wake-word-status');
-        if (_wakeStatus) _wakeStatus.textContent = (isFinal ? '✓ ' : '… ') + '"' + heard + '"';
+        var heard = alternatives[0] || '';
+        _dbg((isFinal ? '✓FINAL' : '…interim') + ': "' + heard + '"');
 
         var matched = false;
         if (wakeSensitivity === 'high') {
@@ -4961,8 +4976,6 @@ function listenForWakeWord() {
         } else if (wakeSensitivity === 'medium') {
           matched = alternatives.some(function(a){ return a.includes(ww); });
         } else {
-          // Strict: require the wake word at start, final results only to avoid
-          // false triggers mid-sentence when user is speaking to someone else
           if (isFinal) {
             matched = alternatives.some(function(a){ return a === ww || a.startsWith(ww + ' '); });
           } else {
@@ -4971,6 +4984,7 @@ function listenForWakeWord() {
         }
 
         if (matched) {
+          _dbg('✅ MATCHED — triggering wake');
           wr.onend = null; wr.onerror = null; wr.onresult = null;
           _wakeRunning = false; wakeRecognition = null;
           _wakeRetries = 0;
@@ -4982,6 +4996,7 @@ function listenForWakeWord() {
     };
 
     wr.onerror = function(e) {
+      _dbg('❌ error: ' + e.error);
       if (e.error === 'not-allowed') {
         wr.onend = null; _wakeRunning = false; wakeRecognition = null;
         _stopVAD();
@@ -4994,11 +5009,9 @@ function listenForWakeWord() {
 
     wr.onend = function() {
       if (wakeRecognition !== wr) return;
+      _dbg('⏹ onend retry=' + _wakeRetries);
       wakeRecognition = null;
       if (!wakeWordActive || !_wakeRunning) return;
-      // Chrome ended the session (ignored continuous:true on Android).
-      // Restart immediately — mic is already warm via AudioContext so
-      // Chrome will NOT play the OS beep for this restart.
       _wakeRetries = (_wakeRetries || 0) + 1;
       if (_wakeRetries > 20) {
         _wakeRetries = 0; _wakeRunning = false;
@@ -5007,17 +5020,16 @@ function listenForWakeWord() {
         toast('🎤 Voice catcher stopped — mic unavailable. Tap mic button to restart.', 'error');
         return;
       }
-      // Brief pause then restart — no beep because AudioContext holds mic open
       setTimeout(_startWakeRecognition, 150);
     };
 
     try {
       wr.start();
-      // After a successful session (3s+), reset retry counter
       setTimeout(function() {
         if (wakeRecognition === wr) _wakeRetries = 0;
       }, 3000);
     } catch(e) {
+      _dbg('❌ start threw: ' + e.message);
       logError('wakeRec start', e);
       wakeRecognition = null;
       _wakeRetries = (_wakeRetries||0) + 1;
