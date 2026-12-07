@@ -4912,7 +4912,6 @@ function listenForWakeWord() {
 
     if (matched) {
       // Null handlers before stopping so onend doesn't trigger a restart
-      clearTimeout(_stableTimer);
       wr.onend = null; wr.onerror = null;
       _wakeRunning = false; wakeRecognition = null;
       _wakeRetries = 0; // successful recognition — reset backoff
@@ -4934,28 +4933,26 @@ function listenForWakeWord() {
     logError('wakeRec error', new Error(e.error));
   };
 
-  // Reset stable-run timer: if mic runs >3s without dying, retries reset
-  var _stableTimer = null;
   wr.onend = function() {
-    clearTimeout(_stableTimer);
     if (wakeRecognition !== wr) return; // a newer instance took over — ignore
     _wakeRetries = (_wakeRetries || 0) + 1;
-    if (_wakeRetries > 8) {
-      // Too many rapid restarts — mic likely unavailable. Stop to prevent beep loop.
+    if (_wakeRetries > 12) {
+      // Too many restarts — mic likely unavailable. Stop to prevent beep loop.
       _wakeRetries = 0;
       stopWakeWordListener();
       toast('🎤 Voice catcher stopped — mic unavailable. Tap mic button to restart.', 'error');
       return;
     }
-    // Backoff: 300ms, 600ms, 900ms … up to 5s
-    var delay = Math.min(300 * _wakeRetries, 5000);
-    _restart(delay);
+    // Fixed 8-second delay between restarts.
+    // Chrome plays a mic-activation beep on every recognition.start().
+    // Chrome's SpeechRecognition times out after ~5s of silence, so the natural
+    // cycle is: run 5s → stop → wait 8s → start (beep) → run 5s → ...
+    // This keeps the beep to at most once every ~13 seconds instead of every ~5s.
+    _restart(8000);
   };
 
   try {
     wr.start();
-    // After 3 stable seconds reset the retry counter
-    _stableTimer = setTimeout(function() { _wakeRetries = 0; }, 3000);
   } catch(e) {
     logError('wakeRec start', e);
     _wakeRunning = false; wakeRecognition = null;
