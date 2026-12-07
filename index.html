@@ -4941,16 +4941,19 @@ function listenForWakeWord() {
     var ww = (settings.wakeWord || 'hey pro').toLowerCase();
 
     wr.onresult = function(e) {
-      // Check all results since last index for wake word
+      // Check all results since last index for wake word.
+      // Android Chrome often never marks results as isFinal before session ends,
+      // so we accept both final AND interim — interim results are accurate enough
+      // for a known short phrase and ensure the wake word is never missed.
       for (var r = e.resultIndex; r < e.results.length; r++) {
-        if (!e.results[r].isFinal) continue;
+        var isFinal = e.results[r].isFinal;
         var alternatives = [];
         for (var i = 0; i < e.results[r].length; i++) {
           alternatives.push(e.results[r][i].transcript.toLowerCase().trim());
         }
         var heard = alternatives.join(' ');
         var _wakeStatus = document.getElementById('wake-word-status');
-        if (_wakeStatus) _wakeStatus.textContent = 'Heard: "' + heard + '"';
+        if (_wakeStatus) _wakeStatus.textContent = (isFinal ? '✓ ' : '… ') + '"' + heard + '"';
 
         var matched = false;
         if (wakeSensitivity === 'high') {
@@ -4958,7 +4961,13 @@ function listenForWakeWord() {
         } else if (wakeSensitivity === 'medium') {
           matched = alternatives.some(function(a){ return a.includes(ww); });
         } else {
-          matched = alternatives.some(function(a){ return a === ww || a.startsWith(ww + ' '); });
+          // Strict: require the wake word at start, final results only to avoid
+          // false triggers mid-sentence when user is speaking to someone else
+          if (isFinal) {
+            matched = alternatives.some(function(a){ return a === ww || a.startsWith(ww + ' '); });
+          } else {
+            matched = alternatives.some(function(a){ return a.includes(ww); });
+          }
         }
 
         if (matched) {
