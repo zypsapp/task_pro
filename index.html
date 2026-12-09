@@ -471,6 +471,29 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
   .btn-sm { padding: 6px 12px; font-size: 12px; }
 
   /* ── TASK TABLE ── */
+
+  /* ── Vertical task cards (replaces horizontal tables) ── */
+  .tcard-list { display:flex; flex-direction:column; gap:10px; padding-bottom:90px; }
+  .tcard-day { font-size:11px; font-weight:700; letter-spacing:.5px; color:var(--muted); text-transform:uppercase; padding:10px 4px 2px; display:flex; justify-content:space-between; align-items:center; }
+  .tcard-day.overdue { color:var(--danger); }
+  .tcard { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:12px 12px 10px; display:flex; gap:12px; position:relative; overflow:hidden; }
+  .tcard::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--accent); }
+  .tcard.personal::before { background:var(--success); }
+  .tcard.late::before { background:var(--danger); }
+  .tcard.done { opacity:.5; }
+  .tcard-time { min-width:48px; text-align:center; padding-top:2px; }
+  .tcard-time b { display:block; font-size:14px; font-family:'JetBrains Mono',monospace; color:var(--accent2); }
+  .tcard-time span { font-size:10px; color:var(--muted); }
+  .tcard-body { flex:1; min-width:0; }
+  .tcard-title { font-weight:600; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tcard.done .tcard-title { text-decoration:line-through; }
+  .tcard-sub { font-size:11px; color:var(--muted); margin-top:1px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tcard-agenda { font-size:12px; margin-top:6px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .tcard-meta { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; align-items:center; }
+  .tcard-actions { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+  .tcard-actions .btn { padding:6px 10px; font-size:13px; }
+  .tcard-check { width:26px; height:26px; border-radius:50%; border:2px solid var(--border); background:transparent; cursor:pointer; flex-shrink:0; color:#fff; font-size:13px; display:flex; align-items:center; justify-content:center; }
+  .tcard-check.on { background:var(--success); border-color:var(--success); }
   .table-wrap { overflow-x: auto; overflow-y: auto; border-radius: var(--radius); border: 1px solid var(--border); -webkit-overflow-scrolling: touch; }
   #page-all .table-wrap { max-height: calc(100vh - 220px); }
   table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 1200px; }
@@ -1959,25 +1982,7 @@ document.addEventListener('DOMContentLoaded', function() {
           <button class="btn btn-primary" onclick="openAddModal()">＋ Add Task</button>
         </div>
       </div>
-      <div class="table-wrap">
-        <table id="today-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Contact</th>
-              <th>Organisation</th>
-              <th>Mobile</th>
-              <th>Purpose</th>
-              <th>Meeting</th>
-              <th>Next Action</th>
-              <th>Follow-up</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="today-tbody"></tbody>
-        </table>
-      </div>
+      <div class="tcard-list" id="today-list"></div>
       <div class="empty-state" id="today-empty" style="display:none">
         <div class="empty-icon">✨</div>
         <p style="font-size:16px;font-weight:600;color:var(--text);margin-bottom:6px">Your day is clear!</p>
@@ -2013,27 +2018,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <button class="btn btn-primary" onclick="openAddModal()">＋ Add Task</button>
         <button class="btn btn-secondary" onclick="showDoneLog()" title="View completed task log" style="font-size:12px">📋 Done Log</button>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Contact</th>
-              <th>Organisation</th>
-              <th>Mobile / Email</th>
-              <th>LinkedIn</th>
-              <th>Purpose</th>
-              <th>Meeting @</th>
-              <th>Next Action</th>
-              <th>Follow-up</th>
-              <th>Status</th>
-              <th>Comments</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="all-tbody"></tbody>
-        </table>
-      </div>
+      <div class="tcard-list" id="all-list"></div>
       <div class="empty-state" id="all-empty" style="display:none">
         <div class="empty-icon">📭</div>
         <p>No tasks found.</p>
@@ -3107,6 +3092,7 @@ document.addEventListener('DOMContentLoaded', function() {
     </div>
     <div class="modal-footer">
       </div><!-- /crm-form-fields -->
+      <button class="btn btn-danger" id="task-delete-btn" style="display:none;margin-right:auto" onclick="closeModal('task-modal');deleteTask(editIdx)">🗑️ Delete</button>
       <button class="btn btn-secondary" onclick="closeModal('task-modal')">Cancel</button>
       <button class="btn btn-primary" onclick="saveTask()">💾 Save Task</button>
     </div>
@@ -4169,184 +4155,100 @@ function avatarCell(t) {
   return `<div class="contact-avatar-placeholder" onclick="editTask(${tasks.indexOf(t)})" title="Add photo">👤</div>`;
 }
 
-// ── TODAY TABLE ──────────────────────────────────────────────────────────────
+// ── TASK CARDS (vertical, chronological) ─────────────────────────────────────
+function _taskKey(t) { return (t.date || '9999-12-31') + 'T' + (t.time || '23:59'); }
+function _fmtTime(t) {
+  if (!t.time) return '--:--';
+  const [h, m] = t.time.split(':').map(Number);
+  return ((h % 12) || 12) + ':' + String(m).padStart(2,'0');
+}
+function _fmtAmPm(t) { return t.time ? (parseInt(t.time) >= 12 ? 'PM' : 'AM') : ''; }
+
+function taskCard(t, showDate) {
+  const realIdx = tasks.indexOf(t);
+  const isDone  = t.status === 'Done';
+  const now     = new Date();
+  const nowKey  = todayStr() + 'T' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+  const late    = !isDone && t.date && _taskKey(t) < nowKey;
+  const title   = t.isPersonal ? t.contact : t.contact;
+  const sub     = t.isPersonal ? 'Personal' : [t.designation, t.org].filter(Boolean).join(' · ');
+  const dateTxt = showDate && t.date ? new Date(t.date + 'T12:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short'}) : '';
+  const actions = t.isPersonal ? '' : `
+      ${t.mobile ? `<a href="tel:${safeTel(t.mobile)}" class="btn btn-secondary btn-sm" onclick="logActivity('call',${realIdx})">📞</a>` : ''}
+      ${t.mobile ? `<a href="${getTwilioLink(t.mobile)}" target="_blank" class="btn btn-secondary btn-sm" onclick="logActivity('whatsapp',${realIdx})">💬</a>` : ''}
+      ${t.email ? `<a href="mailto:${safeMail(t.email)}?subject=Re:${encodeURIComponent(t.agenda||'')}" class="btn btn-secondary btn-sm" onclick="logActivity('email',${realIdx})">📧</a>` : ''}
+      <button class="btn btn-secondary btn-sm" onclick="showTouchLog(${realIdx})">📌</button>
+      <button class="btn btn-secondary btn-sm" onclick="showQRCard(${realIdx})">📇</button>`;
+  return `<div class="tcard ${t.isPersonal ? 'personal' : ''} ${late ? 'late' : ''} ${isDone ? 'done' : ''}">
+    <div class="tcard-time"><b>${_fmtTime(t)}</b><span>${_fmtAmPm(t)}${dateTxt ? (t.time ? '<br>' : '') + dateTxt : ''}</span></div>
+    <div class="tcard-body">
+      <div class="tcard-title">${esc(title)}</div>
+      ${sub ? `<div class="tcard-sub">${esc(sub)}</div>` : ''}
+      ${t.agenda ? `<div class="tcard-agenda">${esc(t.agenda)}</div>` : ''}
+      <div class="tcard-meta">
+        ${t.isPersonal ? '' : meetBadge(t.meeting)}
+        ${statusBadge(t.status)}
+        ${t.priority === 'High' ? '<span style="font-size:10px;background:rgba(239,68,68,.15);color:var(--danger);padding:2px 7px;border-radius:20px;font-weight:700">HIGH</span>' : ''}
+        ${late ? '<span style="font-size:10px;color:var(--danger);font-weight:700">OVERDUE</span>' : ''}
+      </div>
+      <div class="tcard-actions">${actions}
+        <button class="btn btn-secondary btn-sm" onclick="editTask(${realIdx})">✏️ Edit</button>
+      </div>
+    </div>
+    <button class="tcard-check ${isDone ? 'on' : ''}" onclick="quickDone(${realIdx})" aria-label="Toggle done">${isDone ? '✓' : ''}</button>
+  </div>`;
+}
+
+function _groupedCards(list, showDate) {
+  const today = todayStr();
+  let html = '', lastDay = null;
+  list.forEach(t => {
+    const day = t.date || '';
+    if (day !== lastDay) {
+      lastDay = day;
+      const label = !day ? 'No date'
+        : day === today ? 'Today'
+        : new Date(day + 'T12:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short'});
+      html += `<div class="tcard-day ${day && day < today ? 'overdue' : ''}">${esc(label)}</div>`;
+    }
+    html += taskCard(t, showDate);
+  });
+  return html;
+}
+
+// ── TODAY ───────────────────────────────────────────────────────────────────
 function renderToday() {
-  const today      = todayStr();
-  const todayAll   = tasks.filter(t => {
+  const today    = todayStr();
+  const todayAll = tasks.filter(t => {
     if (t.isPersonal) return t.date === today;
     const fu = t.followup || '';
     if (fu) return fu <= today;
     return t.date === today;
   });
-  const crmTasks   = todayAll.filter(t => !t.isPersonal);
-  const persTasks  = todayAll.filter(t =>  t.isPersonal);
-  const empty      = document.getElementById('today-empty');
-  const tbody      = document.getElementById('today-tbody');
-
-  if (!todayAll.length) { tbody.innerHTML=''; empty.style.display='block'; return; }
-  empty.style.display='none';
-
-  // ── CRM row builder ──────────────────────────────────────────────────────
-  function crmRow(t, i) {
-    const realIdx = tasks.indexOf(t);
-    return `<tr>
-      <td><span style="color:var(--muted);font-family:JetBrains Mono,monospace">${i+1}</span></td>
-      <td>
-        <div class="contact-cell">
-          ${t.personPhoto
-            ? `<img src="${safeSrc(t.personPhoto)}" class="contact-avatar" onclick="showQRCard(${realIdx})" title="View card">`
-            : `<div class="contact-avatar-placeholder" onclick="editTask(${realIdx})" title="Add photo">👤</div>`}
-          <div>
-            <div class="cell-main">${esc(t.contact)}</div>
-            <div class="cell-sub">${esc(t.designation)}</div>
-          </div>
-        </div>
-      </td>
-      <td><div class="cell-main">${esc(t.org)}</div></td>
-      <td>${t.mobile ? `<a href="tel:${safeTel(t.mobile)}" style="color:var(--accent2);text-decoration:none">📞 ${esc(t.mobile)}</a>` : '—'}</td>
-      <td style="max-width:200px"><div class="cell-main" style="white-space:normal">${esc(t.agenda)}</div></td>
-      <td>${meetBadge(t.meeting)}</td>
-      <td style="max-width:150px;font-size:12px;color:var(--muted)">${esc(t.nextAction)}</td>
-      <td style="font-family:JetBrains Mono,monospace;font-size:12px;color:${t.followup===today?'var(--warn)':'var(--muted)'}">${esc(t.followup)||'—'}</td>
-      <td onclick="quickDone(${realIdx})" title="Click to toggle done" style="cursor:pointer">${statusBadge(t.status)}</td>
-      <td>
-        <div class="action-btns">
-          ${t.email ? `<a href="mailto:${safeMail(t.email)}?subject=Re:${encodeURIComponent(t.agenda||'')}" class="btn btn-secondary btn-sm" title="Email" onclick="logActivity('email',${realIdx})">📧</a>` : ''}
-          ${t.mobile ? `<a href="${getTwilioLink(t.mobile)}" target="_blank" class="btn btn-secondary btn-sm" title="WhatsApp" onclick="logActivity('whatsapp',${realIdx})">💬</a>` : ''}
-          ${t.mobile ? `<a href="tel:${safeTel(t.mobile)}" class="btn btn-secondary btn-sm" title="Call" onclick="logActivity('call',${realIdx})">📞</a>` : ''}
-          <button class="btn btn-secondary btn-sm" onclick="showTouchLog(${realIdx})" title="Contact history">📌<span id="touch-badge-${realIdx}" style="font-size:10px;margin-left:3px;${(t.touches&&t.touches.length)?'':'display:none'}">${t.touches&&t.touches.length?t.touches.length+'×':''}</span></button>
-          <button class="btn btn-secondary btn-sm" onclick="showQRCard(${realIdx})" title="Business Card QR">📇</button>
-          <button class="btn btn-secondary btn-sm" onclick="editTask(${realIdx})">✏️</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteTask(${realIdx})">🗑️</button>
-        </div>
-      </td>
-    </tr>`;
-  }
-
-  // ── Personal row builder ─────────────────────────────────────────────────
-  function personalRow(t, i) {
-    const realIdx = tasks.indexOf(t);
-    const isDone  = t.status === 'Done';
-    return `<tr style="${isDone ? 'opacity:.55;' : ''}">
-      <td>
-        <button onclick="quickDone(${realIdx})" title="Mark done"
-          style="width:22px;height:22px;border-radius:50%;border:2px solid ${isDone ? 'var(--success)' : 'var(--border)'};
-          background:${isDone ? 'var(--success)' : 'transparent'};cursor:pointer;font-size:12px;line-height:1;
-          display:flex;align-items:center;justify-content:center;transition:all .2s">
-          ${isDone ? '✓' : ''}
-        </button>
-      </td>
-      <td colspan="6">
-        <div style="display:flex;align-items:center;gap:10px">
-          <div>
-            <div style="font-weight:600;font-size:13px;${isDone ? 'text-decoration:line-through;color:var(--muted)' : ''}">${esc(t.contact)}</div>
-            ${t.agenda ? `<div style="font-size:11px;color:var(--muted)">${esc(t.agenda)}</div>` : ''}
-          </div>
-          ${t.priority === 'High' ? `<span style="font-size:10px;background:rgba(239,68,68,.15);color:var(--danger);padding:2px 7px;border-radius:20px;font-weight:700">HIGH</span>` : ''}
-        </div>
-      </td>
-      <td style="font-size:11px;color:var(--muted);text-align:right">
-        ${t.followup ? new Date(t.followup+'T12:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short'}) : ''}
-      </td>
-      <td colspan="2">
-        <div class="action-btns">
-          <button class="btn btn-secondary btn-sm" onclick="editTask(${realIdx})">✏️</button>
-          <button class="btn btn-danger btn-sm"    onclick="deleteTask(${realIdx})">🗑️</button>
-        </div>
-      </td>
-    </tr>`;
-  }
-
-  // ── Section header builder ───────────────────────────────────────────────
-  function sectionHeader(label, count, addType, colour) {
-    return `<tr style="background:var(--surface)">
-      <td colspan="10" style="padding:8px 12px;font-size:11px;font-weight:700;color:${colour};text-transform:uppercase;letter-spacing:.6px;border-bottom:2px solid ${colour}33">
-        ${label} <span style="opacity:.6;font-weight:400">(${count})</span>
-        <button onclick="openAddModal('${addType}')"
-          style="float:right;background:${colour}22;color:${colour};border:1px solid ${colour}44;
-          border-radius:6px;padding:2px 8px;font-size:10px;cursor:pointer;font-family:inherit;font-weight:700">
-          + Add
-        </button>
-      </td>
-    </tr>`;
-  }
-
-  let html = '';
-
-  // Personal tasks section (shown first — quick daily items)
-  if (persTasks.length) {
-    html += sectionHeader('✅ Personal Tasks', persTasks.length, 'personal', '#10b981');
-    html += persTasks.map((t,i) => personalRow(t,i)).join('');
-  }
-
-  // CRM tasks section
-  if (crmTasks.length) {
-    html += sectionHeader('🤝 CRM / Sales Tasks', crmTasks.length, 'crm', 'var(--accent)');
-    html += crmTasks.map((t,i) => crmRow(t,i)).join('');
-  }
-
-  tbody.innerHTML = html;
+  const empty = document.getElementById('today-empty');
+  const list  = document.getElementById('today-list');
+  if (!todayAll.length) { list.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display = 'none';
+  // One chronological list: personal + CRM together, by date then time
+  const sorted = todayAll.slice().sort((a, b) => _taskKey(a) < _taskKey(b) ? -1 : _taskKey(a) > _taskKey(b) ? 1 : 0);
+  list.innerHTML = _groupedCards(sorted, false);
   renderStats();
 }
 
-// ── ALL TASKS TABLE ──────────────────────────────────────────────────────────
+// ── ALL TASKS ───────────────────────────────────────────────────────────────
 function renderAll() {
   const q     = (document.getElementById('search-input')?.value||'').toLowerCase();
   const fStat = document.getElementById('filter-status')?.value||'';
   const fType = document.getElementById('filter-type')?.value||'';
-  let filtered = tasks.filter(t => {
+  const filtered = tasks.filter(t => {
     const match = !q || [t.org,t.contact,t.agenda,t.designation].join(' ').toLowerCase().includes(q);
-    const sStat = !fStat || t.status===fStat;
-    const sType = !fType || t.meeting===fType;
-    return match && sStat && sType;
-  });
-  // Sort by date asc, then time asc (no date/time sorts to end)
-  filtered.sort((a, b) => {
-    const ad = (a.date || '9999-12-31') + 'T' + (a.time || '23:59');
-    const bd = (b.date || '9999-12-31') + 'T' + (b.time || '23:59');
-    return ad < bd ? -1 : ad > bd ? 1 : 0;
-  });
-  const tbody = document.getElementById('all-tbody');
+    return match && (!fStat || t.status===fStat) && (!fType || t.meeting===fType);
+  }).sort((a, b) => _taskKey(a) < _taskKey(b) ? -1 : _taskKey(a) > _taskKey(b) ? 1 : 0);
+  const list  = document.getElementById('all-list');
   const empty = document.getElementById('all-empty');
-  if (!filtered.length) { tbody.innerHTML=''; empty.style.display='block'; return; }
+  if (!filtered.length) { list.innerHTML=''; empty.style.display='block'; return; }
   empty.style.display = 'none';
-  tbody.innerHTML = filtered.map((t) => {
-    const realIdx = tasks.indexOf(t);
-    return `<tr>
-      <td style="font-family:JetBrains Mono,monospace;font-size:11px;color:var(--muted)">${esc(t.date)}</td>
-      <td>
-        <div class="contact-cell">
-          ${t.personPhoto
-            ? `<img src="${safeSrc(t.personPhoto)}" class="contact-avatar" onclick="showQRCard(${realIdx})" title="View card">`
-            : `<div class="contact-avatar-placeholder" onclick="editTask(${realIdx})" title="Add photo">👤</div>`}
-          <div>
-            <div class="cell-main">${esc(t.contact)}</div>
-            <div class="cell-sub">${esc(t.designation)}</div>
-          </div>
-        </div>
-      </td>
-      <td><div class="cell-main">${esc(t.org)}</div></td>
-      <td>
-        <div class="cell-main"><a href="tel:${safeTel(t.mobile)}" style="color:var(--accent2);text-decoration:none">${esc(t.mobile)||'—'}</a></div>
-        <div class="cell-sub"><a href="mailto:${esc(t.email||'')}" style="color:var(--muted);text-decoration:none">${esc(t.email)||'—'}</a></div>
-      </td>
-      <td>${renderLinkedIn(t.linkedin)}</td>
-      <td style="max-width:180px;font-size:12px">${esc(t.agenda)}</td>
-      <td>${meetBadge(t.meeting)}</td>
-      <td style="max-width:140px;font-size:11px;color:var(--muted)">${esc(t.nextAction)}</td>
-      <td style="font-family:JetBrains Mono,monospace;font-size:11px;color:var(--muted)">${esc(t.followup)||'—'}</td>
-      <td>${statusBadge(t.status)}</td>
-      <td style="max-width:140px;font-size:11px;color:var(--muted)">${esc(t.comments)}</td>
-      <td>
-        <div class="action-btns" style="flex-wrap:wrap;gap:4px">
-          <button class="btn btn-sm" onclick="markTaskDone(${realIdx})" title="Mark Done" style="background:#22c55e;color:#fff;font-size:11px;padding:4px 8px">✅ Done</button>
-          <button class="btn btn-secondary btn-sm" onclick="editTask(${realIdx})" title="Edit" style="font-size:11px;padding:4px 8px">✏️</button>
-          <button class="btn btn-secondary btn-sm" onclick="showQRCard(${realIdx})" title="QR Card" style="font-size:11px;padding:4px 8px">📇</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteTask(${realIdx})" title="Delete" style="font-size:11px;padding:4px 8px">🗑️</button>
-        </div>
-      </td>
-    </tr>`;
-  }).join('');
+  list.innerHTML = _groupedCards(filtered, true);
 }
 
 function _showLateTasksPopup() {
@@ -4548,6 +4450,7 @@ function setTaskType(type) {
 // ─────────────────────────────────────────────────────────────────────────────
 function openAddModal(type) {
   editIdx = -1;
+  const _db = document.getElementById('task-delete-btn'); if (_db) _db.style.display = 'none';
   _taskType = type || 'crm';
   setTaskType(_taskType);
   document.getElementById('modal-title').textContent = _taskType === 'personal' ? 'Add Personal Task' : 'Add New Task';
@@ -4573,6 +4476,7 @@ function openAddModal(type) {
 
 function editTask(idx) {
   editIdx = idx;
+  const _db = document.getElementById('task-delete-btn'); if (_db) _db.style.display = '';
   const t = tasks[idx];
   _taskType = t.isPersonal ? 'personal' : 'crm';
   setTaskType(_taskType);
@@ -4923,10 +4827,9 @@ function listenForWakeWord() {
   _wakeRunning = true;
 
   // Warm the mic first (holds AudioContext open → subsequent SR starts are beep-free)
-  _warmMic(function() {
-    if (!wakeWordActive || !_wakeRunning) return;
-    _startWakeRecognition();
-  });
+  // NOTE: warm-mic (separate getUserMedia stream) removed — on Android Chrome it
+  // starves SpeechRecognition of audio, so the wake word is never heard.
+  _startWakeRecognition();
 
   // ── Debug log — visible on-screen so we can diagnose on device ──────────
   var _dbgEl = null;
