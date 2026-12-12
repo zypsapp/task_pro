@@ -4620,7 +4620,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 12Dec-B';
+var WW_BUILD = 'build 12Dec-C';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -4908,6 +4908,18 @@ function listenForWakeWord() {
 
         if (matched) {
           _dbg('✅ MATCHED — triggering wake');
+          // One-breath command: "hey connect, remind me to call Ravi tomorrow 10am"
+          var _full = alternatives.find(function(a){ return a.includes(ww); }) || alternatives[0];
+          var _rest = _full.slice(_full.indexOf(ww) + ww.length).replace(/^[\s,.:;-]+/, '');
+          if (_rest.split(/\s+/).filter(Boolean).length >= 3) {
+            wr.onend = null; wr.onerror = null; wr.onresult = null;
+            _wakeRunning = false; wakeRecognition = null; _wakeRetries = 0;
+            try { wr.abort(); } catch(ex){}
+            _dbg('cmd (same breath) → ' + _rest);
+            processVoiceCommand(_rest);
+            _scheduleWakeRestart(900);
+            return;
+          }
           wr.onend = null; wr.onerror = null; wr.onresult = null;
           _wakeRunning = false; wakeRecognition = null;
           _wakeRetries = 0;
@@ -4988,21 +5000,23 @@ function _getIndianVoice() {
   return null;
 }
 
-function _speak(text) {
-  if (!window.speechSynthesis) return;
+function _speak(text, onDone) {
+  var _fired = false;
+  function _done() { if (_fired) return; _fired = true; if (onDone) { try { onDone(); } catch(e){ logError('speak onDone', e); } } }
+  if (!window.speechSynthesis) { _done(); return; }
   try {
     window.speechSynthesis.cancel();
     const _doSpeak = function() {
       const u = new SpeechSynthesisUtterance(text);
       u.lang   = 'en-IN';
-      u.rate   = 0.88;   // slightly slower = more natural, deeper feel
-      u.pitch  = 0.7;    // lower pitch = deeper voice
+      u.rate   = 0.88;
+      u.pitch  = 0.7;
       u.volume = 1.0;
       const indianVoice = _getIndianVoice();
       if (indianVoice) u.voice = indianVoice;
+      u.onend = _done; u.onerror = _done;
       window.speechSynthesis.speak(u);
     };
-    // If voices not loaded yet, wait for them (Android Chrome loads async)
     if (window.speechSynthesis.getVoices().length) {
       _doSpeak();
     } else {
@@ -5010,17 +5024,21 @@ function _speak(text) {
         _cachedIndianVoice = null;
         _doSpeak();
       };
+      setTimeout(function(){ if (!window.speechSynthesis.speaking) _doSpeak(); }, 400);
     }
-  } catch(e) { /* silent fail */ }
+    // Safety net: never leave the caller waiting if TTS events don't fire
+    setTimeout(_done, 3000);
+  } catch(e) { _done(); }
 }
 // Voices load async on Chrome — reset cache when list updates
 if (window.speechSynthesis) {
   window.speechSynthesis.onvoiceschanged = () => { _cachedIndianVoice = null; };
 }
 
+var _speakThen = false;
 function onWakeWordHeard() {
-  // Audio feedback — tell the driver we heard them (no need to look at screen)
-  _speak("Yes?");
+  _wwLog('✅ wake word → saying Yes?');
+  var _wtRef = null;
 
   // Visual feedback
   const indicator = document.getElementById('wake-indicator');
@@ -5043,9 +5061,13 @@ function onWakeWordHeard() {
     <span>I'm listening… say your command</span>
   `;
   document.body.appendChild(wt);
+  _wtRef = wt;
+  _speak("Yes?", function() {
+    setTimeout(function() { _wwLog('listening for command…'); listenForCommand(_wtRef); }, 250);
+  });
 
-  // Now listen for the command
-  listenForCommand(wt);
+  // Listen for the command only AFTER "Yes?" has finished playing, otherwise the
+  // mic starts while the speaker is talking and the command is never captured.
 }
 
 function listenForCommand(toastEl) {
@@ -5079,12 +5101,16 @@ function listenForCommand(toastEl) {
     if (_cmdDone) return;
     _cmdDone = true;
     _cleanupCmd();
+    _wwLog('cmd → processing: ' + transcript);
     _showVoiceResult('🎤 Heard: "' + transcript + '"');
     processVoiceCommand(transcript);
     _scheduleWakeRestart(600);
   }
 
+  cr.onstart = function(){ _wwLog('cmd ▶ listening'); };
+  cr.onspeechstart = function(){ _wwLog('cmd 🗣 speech'); };
   cr.onresult = function(e) {
+    _wwLog('cmd result: ' + (e.results[e.results.length-1][0].transcript));
     var full = '';
     for (var i = 0; i < e.results.length; i++) {
       if (e.results[i].isFinal) full += e.results[i][0].transcript + ' ';
@@ -5097,6 +5123,7 @@ function listenForCommand(toastEl) {
   };
 
   cr.onerror = function(evt) {
+    _wwLog('cmd ❌ ' + evt.error);
     if (_cmdDone) return;
     if (evt.error !== 'no-speech' && evt.error !== 'aborted') {
       _showVoiceResult('❌ Mic error: ' + (evt.error || 'unknown') + '. Try speaking closer to mic.');
