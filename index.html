@@ -4619,7 +4619,32 @@ function _cancelWakeRestart() {
   _wakeRunning = false;
 }
 
+// ── Voice debug log (global, shown as floating panel) ──
+var WW_BUILD = 'build 12Dec-B';
+var _wwLines = [];
+function _wwLog(msg) {
+  try {
+    var t = new Date().toTimeString().slice(0,8);
+    _wwLines.push(t + ' ' + msg); if (_wwLines.length > 40) _wwLines.shift();
+    var fl = document.getElementById('ww-float');
+    if (!fl) {
+      fl = document.createElement('div');
+      fl.id = 'ww-float';
+      fl.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;max-height:38vh;overflow:auto;background:rgba(0,0,0,.9);color:#7CFC9A;font:11px/1.45 monospace;padding:8px 10px;border-radius:10px';
+      fl.onclick = function(){ fl.style.display = 'none'; };
+      document.body.appendChild(fl);
+    }
+    fl.style.display = 'block';
+    fl.innerHTML = '<div style="color:#fff;margin-bottom:4px">Voice log · ' + WW_BUILD + ' (tap to hide)</div>' +
+      _wwLines.slice().reverse().map(function(l){ return '<div>' + l + '</div>'; }).join('');
+    var st = document.getElementById('wake-word-status');
+    if (st) st.innerHTML = _wwLines.slice().reverse().map(function(l){ return '<div>' + l + '</div>'; }).join('');
+  } catch(e) {}
+  try { console.log('[WW]', msg); } catch(e) {}
+}
+
 function toggleWakeWord() {
+  _wwLog('mic button tapped; active=' + wakeWordActive + ' supported=' + _VOICE_SUPPORTED);
   if (!_VOICE_SUPPORTED) {
     const isChrome = /Chrome/.test(navigator.userAgent) && !/Edg/.test(navigator.userAgent);
     const isEdge   = /Edg/.test(navigator.userAgent);
@@ -4642,6 +4667,7 @@ function toggleWakeWord() {
 }
 
 async function startWakeWordListener() {
+  _wwLog('startWakeWordListener micGranted=' + _micGranted);
   if (!_VOICE_SUPPORTED) {
     toast('Voice assistant requires Chrome or Edge browser.','error'); return;
   }
@@ -4679,6 +4705,7 @@ async function startWakeWordListener() {
   safeSave('dcp_settings', JSON.stringify(settings));
   _acquireWakeLock(); // keep screen on so mic stays alive
   updateWakeUI(true);
+  _wwLog('calling listenForWakeWord running=' + _wakeRunning);
   listenForWakeWord();
 }
 
@@ -4812,8 +4839,8 @@ function _stopVAD() {
 }
 
 function listenForWakeWord() {
-  if (!wakeWordActive) return;
-  if (_wakeRunning) return;
+  if (!wakeWordActive) { _wwLog('listen: not active, abort'); return; }
+  if (_wakeRunning) { _wwLog('listen: already running, skipped'); return; }
 
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -4832,28 +4859,7 @@ function listenForWakeWord() {
   _startWakeRecognition();
 
   // ── Debug log — visible on-screen so we can diagnose on device ──────────
-  var _dbgEl = null;
-  var _dbgLines = [];
-  function _dbg(msg) {
-    var t = new Date().toTimeString().slice(0,8);
-    var line = t + ' ' + msg;
-    _dbgLines.push(line);
-    if (_dbgLines.length > 30) _dbgLines.shift();
-    var html = _dbgLines.slice().reverse().map(function(l){ return '<div>' + l + '</div>'; }).join('');
-    if (!_dbgEl) _dbgEl = document.getElementById('wake-word-status');
-    if (_dbgEl) _dbgEl.innerHTML = html;
-    // Floating log on the main screen (tap to dismiss) — newest line first
-    var fl = document.getElementById('ww-float');
-    if (!fl) {
-      fl = document.createElement('div');
-      fl.id = 'ww-float';
-      fl.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;max-height:38vh;overflow:auto;background:rgba(0,0,0,.88);color:#7CFC9A;font:11px/1.45 monospace;padding:8px 10px;border-radius:10px';
-      fl.onclick = function(){ fl.style.display = 'none'; };
-      document.body.appendChild(fl);
-    }
-    if (wakeWordActive) { fl.style.display = 'block'; fl.innerHTML = '<div style="color:#fff;margin-bottom:4px">Voice log (tap to hide)</div>' + html; }
-    console.log('[WW]', msg);
-  }
+  function _dbg(msg) { _wwLog(msg); }
 
   function _startWakeRecognition() {
     if (!wakeWordActive || !_wakeRunning) return;
