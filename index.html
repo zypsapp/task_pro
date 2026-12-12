@@ -3701,7 +3701,7 @@ function _validateSettings(obj) {
   const STR_FIELDS = ['name','email','mobile','company','desig','website','digestTime','wakeWord','wakeSensitivity','gcalId','theme'];
   STR_FIELDS.forEach(k => { if (obj[k] !== undefined) safe[k] = _vs(obj[k], 300); });
   // Boolean
-  ['notif','wakeWordEnabled'].forEach(k => { if (obj[k] !== undefined) safe[k] = !!obj[k]; });
+  ['notif','wakeWordEnabled','quietMode'].forEach(k => { if (obj[k] !== undefined) safe[k] = !!obj[k]; });
   // Never copy sbKey, gcalKey, twilioSid, twilioToken from cloud — credentials stay local
   return safe;
 }
@@ -4620,7 +4620,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 12Dec-C';
+var WW_BUILD = 'build 12Dec-D';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -4635,12 +4635,23 @@ function _wwLog(msg) {
       document.body.appendChild(fl);
     }
     fl.style.display = 'block';
-    fl.innerHTML = '<div style="color:#fff;margin-bottom:4px">Voice log · ' + WW_BUILD + ' (tap to hide)</div>' +
+    fl.innerHTML = '<div style="color:#fff;margin-bottom:6px">Voice log · ' + WW_BUILD + ' (tap to hide) ' +
+      '<button onclick="event.stopPropagation();toggleQuietMode()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #7CFC9A;background:' + (settings.quietMode ? '#7CFC9A' : 'transparent') + ';color:' + (settings.quietMode ? '#000' : '#7CFC9A') + ';font:11px monospace">Quiet mode: ' + (settings.quietMode ? 'ON' : 'OFF') + '</button></div>' +
       _wwLines.slice().reverse().map(function(l){ return '<div>' + l + '</div>'; }).join('');
     var st = document.getElementById('wake-word-status');
     if (st) st.innerHTML = _wwLines.slice().reverse().map(function(l){ return '<div>' + l + '</div>'; }).join('');
   } catch(e) {}
   try { console.log('[WW]', msg); } catch(e) {}
+}
+
+function toggleQuietMode() {
+  settings.quietMode = !settings.quietMode;
+  safeSave('dcp_settings', JSON.stringify(settings));
+  _wwLog('Quiet mode ' + (settings.quietMode ? 'ON' : 'OFF') + ' — restarting listener');
+  if (wakeWordActive) {
+    stopWakeWordListener();
+    setTimeout(function(){ startWakeWordListener(); }, 500);
+  }
 }
 
 function toggleWakeWord() {
@@ -4854,9 +4865,19 @@ function listenForWakeWord() {
   _wakeRunning = true;
 
   // Warm the mic first (holds AudioContext open → subsequent SR starts are beep-free)
-  // NOTE: warm-mic (separate getUserMedia stream) removed — on Android Chrome it
-  // starves SpeechRecognition of audio, so the wake word is never heard.
-  _startWakeRecognition();
+  // Quiet mode (experimental): hold the mic open so Chrome doesn't play its start
+  // beep on every restart. Off by default because on some phones it starves recognition.
+  if (settings.quietMode) {
+    _wwLog('quiet mode ON — warming mic');
+    _warmMic(function() {
+      if (!wakeWordActive || !_wakeRunning) return;
+      _wwLog('mic warm — starting recognition');
+      _startWakeRecognition();
+    });
+  } else {
+    _stopVAD();
+    _startWakeRecognition();
+  }
 
   // ── Debug log — visible on-screen so we can diagnose on device ──────────
   function _dbg(msg) { _wwLog(msg); }
