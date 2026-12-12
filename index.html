@@ -4850,9 +4850,12 @@ function listenForWakeWord() {
     var wr = new SR();
     wakeRecognition = wr;
     wr.lang = VOICE_LANG;
-    wr.continuous = true;
-    wr.interimResults = true;
+    // Same single-shot config as the Test button (known to work on Android Chrome).
+    // continuous:true + interimResults:true is unreliable there; we restart on end instead.
+    wr.continuous = false;
+    wr.interimResults = false;
     wr.maxAlternatives = 5;
+    var _startedAt = Date.now();
 
     var ww = (settings.wakeWord || 'hey pro').toLowerCase();
     _dbg('START lang=' + VOICE_LANG + ' ww="' + ww + '" sens=' + wakeSensitivity);
@@ -4912,25 +4915,25 @@ function listenForWakeWord() {
 
     wr.onend = function() {
       if (wakeRecognition !== wr) return;
-      _dbg('⏹ onend retry=' + _wakeRetries);
+      var ran = Date.now() - _startedAt;
+      _dbg('⏹ onend after ' + ran + 'ms');
       wakeRecognition = null;
       if (!wakeWordActive || !_wakeRunning) return;
-      _wakeRetries = (_wakeRetries || 0) + 1;
-      if (_wakeRetries > 20) {
+      // Only sessions that die almost instantly count as failures; normal
+      // end-of-silence sessions (several seconds) restart forever.
+      if (ran < 700) _wakeRetries = (_wakeRetries || 0) + 1; else _wakeRetries = 0;
+      if (_wakeRetries > 15) {
         _wakeRetries = 0; _wakeRunning = false;
         _stopVAD();
         stopWakeWordListener();
         toast('🎤 Voice catcher stopped — mic unavailable. Tap mic button to restart.', 'error');
         return;
       }
-      setTimeout(_startWakeRecognition, 150);
+      setTimeout(_startWakeRecognition, _wakeRetries > 3 ? 800 : 120);
     };
 
     try {
       wr.start();
-      setTimeout(function() {
-        if (wakeRecognition === wr) _wakeRetries = 0;
-      }, 3000);
     } catch(e) {
       _dbg('❌ start threw: ' + e.message);
       logError('wakeRec start', e);
