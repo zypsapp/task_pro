@@ -4839,8 +4839,19 @@ function listenForWakeWord() {
     var line = t + ' ' + msg;
     _dbgLines.push(line);
     if (_dbgLines.length > 30) _dbgLines.shift();
+    var html = _dbgLines.slice().reverse().map(function(l){ return '<div>' + l + '</div>'; }).join('');
     if (!_dbgEl) _dbgEl = document.getElementById('wake-word-status');
-    if (_dbgEl) _dbgEl.innerHTML = _dbgLines.map(function(l){ return '<div>' + l + '</div>'; }).join('');
+    if (_dbgEl) _dbgEl.innerHTML = html;
+    // Floating log on the main screen (tap to dismiss) — newest line first
+    var fl = document.getElementById('ww-float');
+    if (!fl) {
+      fl = document.createElement('div');
+      fl.id = 'ww-float';
+      fl.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;max-height:38vh;overflow:auto;background:rgba(0,0,0,.88);color:#7CFC9A;font:11px/1.45 monospace;padding:8px 10px;border-radius:10px';
+      fl.onclick = function(){ fl.style.display = 'none'; };
+      document.body.appendChild(fl);
+    }
+    if (wakeWordActive) { fl.style.display = 'block'; fl.innerHTML = '<div style="color:#fff;margin-bottom:4px">Voice log (tap to hide)</div>' + html; }
     console.log('[WW]', msg);
   }
 
