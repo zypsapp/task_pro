@@ -4641,7 +4641,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 13Dec-H';
+var WW_BUILD = 'build 13Dec-I';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -10803,6 +10803,33 @@ function acceptDPDPConsent() {
     cloudRender();
     if (sess() && lg(LK) === '1') cloudPull();
     if (window.__cloudJustSignedIn) { note('Signed in. Now tap "Link my licence".', 'success'); }
+  });
+})();
+
+// ═══ TAP-TO-TALK (no wake word, no beep when cloud voice is on) ═══
+(function () {
+  var busy = false;
+  var css = document.createElement('style');
+  css.textContent = '#mic-fab{position:fixed;right:16px;bottom:20px;width:60px;height:60px;border-radius:50%;border:none;background:var(--accent);color:#fff;font-size:26px;z-index:9996;box-shadow:0 6px 22px rgba(0,0,0,.45);cursor:pointer}#mic-fab.on{background:#ef4444;animation:micPulse 1s infinite}@keyframes micPulse{50%{transform:scale(1.1)}}.toast-container{bottom:96px!important}';
+  document.head.appendChild(css);
+  var b = document.createElement('button');
+  b.id = 'mic-fab'; b.type = 'button'; b.setAttribute('aria-label', 'Tap to talk'); b.textContent = '🎤';
+  document.body.appendChild(b);
+  function release() { busy = false; b.classList.remove('on'); b.textContent = '🎤'; }
+  b.addEventListener('click', function () {
+    if (busy) { window.__cloudAbort = true; try { _wwLog('tap → cancel'); } catch (e) {} return; }
+    var resume = false; try { if (wakeWordActive) { resume = true; stopWakeWordListener(); } } catch (e) {}
+    busy = true; b.classList.add('on'); b.textContent = '⏹';
+    var old = document.getElementById('wake-active-toast'); if (old) old.remove();
+    var t = document.createElement('div');
+    t.id = 'wake-active-toast'; t.className = 'wake-toast';
+    t.innerHTML = '<div class="wake-toast-bars"><div class="wake-toast-bar"></div><div class="wake-toast-bar"></div><div class="wake-toast-bar"></div><div class="wake-toast-bar"></div></div><span>Listening… tap to cancel</span>';
+    document.body.appendChild(t);
+    var go = (window.cloudReady && cloudReady()) ? cloudListen(t) : Promise.resolve(listenForCommand(t));
+    var ended = function () { setTimeout(function () { release(); if (resume) { try { startWakeWordListener(); } catch (e) {} } }, 600); };
+    go.then(ended, ended);
+    // phone-voice fallback has no promise to wait on: release when the toast goes away
+    var iv = setInterval(function () { if (!document.getElementById('wake-active-toast')) { clearInterval(iv); ended(); } }, 500);
   });
 })();
 </script>
