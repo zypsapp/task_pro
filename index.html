@@ -2384,6 +2384,7 @@ document.addEventListener('DOMContentLoaded', function() {
               <button class="btn btn-primary btn-sm" onclick="saveWakeWordSettings()">💾 Save Wake Word</button>
               <button class="btn btn-secondary btn-sm" onclick="testWakeWord()">🎤 Test It Now</button>
               <button class="btn btn-secondary btn-sm" onclick="cycleVoice()">🔊 Change Voice</button>
+              <button class="btn btn-secondary btn-sm" onclick="cycleTone()">🎚️ Tone</button>
             </div>
             <!-- Mic volume tip -->
             <div style="margin-top:12px;background:rgba(59,130,246,.07);border:1px solid rgba(59,130,246,.2);border-radius:10px;padding:11px 13px;font-size:11px;color:var(--muted);line-height:1.7">
@@ -4621,7 +4622,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 13Dec-C';
+var WW_BUILD = 'build 13Dec-D';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -4639,7 +4640,8 @@ function _wwLog(msg) {
     fl.innerHTML = '<div style="color:#fff;margin-bottom:6px">Voice log · ' + WW_BUILD + ' (tap to hide) ' +
       '<button onclick="event.stopPropagation();toggleQuietMode()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #7CFC9A;background:' + (_quietOn() ? '#7CFC9A' : 'transparent') + ';color:' + (_quietOn() ? '#000' : '#7CFC9A') + ';font:11px monospace">No-beep mode: ' + (_quietOn() ? 'ON' : 'OFF') + '</button>' +
       '<button onclick="event.stopPropagation();cycleBeepGap()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #7CFC9A;background:transparent;color:#7CFC9A;font:11px monospace">Gap: ' + (settings.beepGap || 30) + 's</button>' +
-      '<button onclick="event.stopPropagation();cycleVoice()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #fff;background:transparent;color:#fff;font:11px monospace">Change voice</button></div>' +
+      '<button onclick="event.stopPropagation();cycleVoice()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #fff;background:transparent;color:#fff;font:11px monospace">Change voice</button>' +
+      '<button onclick="event.stopPropagation();cycleTone()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #fff;background:transparent;color:#fff;font:11px monospace">Tone</button></div>' +
       _wwLines.slice().reverse().map(function(l){ return '<div>' + l + '</div>'; }).join('');
     var st = document.getElementById('wake-word-status');
     if (st) st.innerHTML = _wwLines.slice().reverse().map(function(l){ return '<div>' + l + '</div>'; }).join('');
@@ -5049,7 +5051,19 @@ function listenForWakeWord() {
 var _cachedIndianVoice = null;
 function _indianVoices() {
   if (!window.speechSynthesis) return [];
-  return window.speechSynthesis.getVoices().filter(function(v){ return /^(en|hi)[-_]IN/i.test(v.lang); });
+  var all = window.speechSynthesis.getVoices();
+  var rank = function(v){ return /^(en|hi)[-_]IN/i.test(v.lang) ? 0 : /^en/i.test(v.lang) ? 1 : 2; };
+  return all.filter(function(v){ return rank(v) < 2; })
+            .sort(function(a, b){ return rank(a) - rank(b) || a.name.localeCompare(b.name); });
+}
+var _TONES = [ {n:'Deep', p:0.65, r:0.92}, {n:'Normal', p:0.9, r:0.95}, {n:'Bright', p:1.15, r:1.0} ];
+function _tone() { return _TONES[settings.ttsTone != null ? settings.ttsTone : 1] || _TONES[1]; }
+function cycleTone() {
+  settings.ttsTone = ((settings.ttsTone != null ? settings.ttsTone : 1) + 1) % _TONES.length;
+  safeSave('dcp_settings', JSON.stringify(settings));
+  _wwLog('tone → ' + _tone().n);
+  toast('Tone: ' + _tone().n, 'info');
+  _speak('Yes? This is the ' + _tone().n + ' tone.');
 }
 function _getIndianVoice() {
   const voices = window.speechSynthesis.getVoices();
@@ -5074,6 +5088,7 @@ function cycleVoice() {
   settings.ttsVoice = next.name;
   safeSave('dcp_settings', JSON.stringify(settings));
   _wwLog('voice → ' + next.name + ' (' + next.lang + ') [' + ((cur + 1) % list.length + 1) + '/' + list.length + ']');
+  toast('Voice ' + ((cur + 1) % list.length + 1) + '/' + list.length + ': ' + next.name + ' (' + next.lang + ')', 'info');
   _speak('Yes? This is how I sound.');
 }
 
@@ -5086,8 +5101,8 @@ function _speak(text, onDone) {
     const _doSpeak = function() {
       const u = new SpeechSynthesisUtterance(text);
       u.lang   = 'en-IN';
-      u.rate   = 0.95;
-      u.pitch  = 0.9;
+      u.rate   = _tone().r;
+      u.pitch  = _tone().p;
       u.volume = 1.0;
       const indianVoice = _getIndianVoice();
       if (indianVoice) u.voice = indianVoice;
