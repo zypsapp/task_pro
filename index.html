@@ -494,6 +494,11 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
   .tcard-actions .btn { padding:6px 10px; font-size:13px; }
   .tcard-check { width:26px; height:26px; border-radius:50%; border:2px solid var(--border); background:transparent; cursor:pointer; flex-shrink:0; color:#fff; font-size:13px; display:flex; align-items:center; justify-content:center; }
   .tcard-check.on { background:var(--success); border-color:var(--success); }
+
+  /* ── Lean mode (default): hide the advanced stuff, keep the essentials ── */
+  body.lean .adv-only, body.lean #stats-row, body.lean #dashboard-ref-banner, body.lean #ww-float { display:none !important; }
+  .nav-tab.adv-tab { }
+  body.lean .nav-tab.adv-tab { display:none !important; }
   .table-wrap { overflow-x: auto; overflow-y: auto; border-radius: var(--radius); border: 1px solid var(--border); -webkit-overflow-scrolling: touch; }
   #page-all .table-wrap { max-height: calc(100vh - 220px); }
   table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 1200px; }
@@ -1921,12 +1926,13 @@ document.addEventListener('DOMContentLoaded', function() {
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="showPage('today',this)"><span data-hi="📅 आज">📅 Today</span></button>
     <button class="nav-tab" onclick="showPage('all',this)"><span data-hi="📋 सभी संपर्क">📋 All Tasks</span></button>
-    <button class="nav-tab" onclick="showPage('kanban',this)"><span data-hi="🗂️ डील्स">🗂️ Deals</span></button>
-    <button class="nav-tab" onclick="showPage('analytics',this)"><span data-hi="📈 विश्लेषण">📈 Analytics</span></button>
+    <button class="nav-tab adv-tab" onclick="showPage('kanban',this)"><span data-hi="🗂️ डील्स">🗂️ Deals</span></button>
+    <button class="nav-tab adv-tab" onclick="showPage('analytics',this)"><span data-hi="📈 विश्लेषण">📈 Analytics</span></button>
     <button class="nav-tab" onclick="showPage('reminders',this)"><span data-hi="⏰ अनुस्मारक">⏰ Reminders</span></button>
-    <button class="nav-tab" onclick="showPage('ai-draft',this)"><span data-hi="✍️ AI ड्राफ्ट">✍️ AI Draft</span></button>
+    <button class="nav-tab adv-tab" onclick="showPage('ai-draft',this)"><span data-hi="✍️ AI ड्राफ्ट">✍️ AI Draft</span></button>
     <button class="nav-tab" onclick="showPage('settings',this)"><span data-hi="⚙️ सेटिंग">⚙️ Settings</span></button>
-    <button class="nav-tab" id="team-nav-tab" onclick="showPage('team',this)" style="display:none"><span data-hi="👥 टीम">👥 Team</span></button>
+    <button class="nav-tab adv-tab" id="team-nav-tab" onclick="showPage('team',this)" style="display:none"><span data-hi="👥 टीम">👥 Team</span></button>
+    <button class="nav-tab" id="lean-toggle" onclick="toggleLean()" style="margin-left:auto">⋯ More</button>
   </nav>
 
   <!-- Main -->
@@ -1976,9 +1982,9 @@ document.addEventListener('DOMContentLoaded', function() {
       <div class="section-header">
         <span class="section-title">Today's Tasks</span>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-secondary btn-sm" onclick="sendMorningDigest('email')" title="Opens your email app (Gmail, Outlook, etc) with">📧 Email My Day</button>
-          <button class="btn btn-secondary btn-sm" onclick="sendMorningDigest('whatsapp')" title="Send yourself a WhatsApp summary">💬 WhatsApp My Day</button>
-          <button class="btn btn-secondary btn-sm" onclick="localStorage.getItem('gdrive_signed_in')==='1'?pushToGoogleCalendar('today'):exportCalendarICS('today')">📆 Sync to GCal</button>
+          <button class="btn btn-secondary btn-sm adv-only" onclick="sendMorningDigest('email')" title="Opens your email app (Gmail, Outlook, etc) with">📧 Email My Day</button>
+          <button class="btn btn-secondary btn-sm adv-only" onclick="sendMorningDigest('whatsapp')" title="Send yourself a WhatsApp summary">💬 WhatsApp My Day</button>
+          <button class="btn btn-secondary btn-sm adv-only" onclick="localStorage.getItem('gdrive_signed_in')==='1'?pushToGoogleCalendar('today'):exportCalendarICS('today')">📆 Sync to GCal</button>
           <button class="btn btn-primary" onclick="openAddModal()">＋ Add Task</button>
         </div>
       </div>
@@ -2014,9 +2020,9 @@ document.addEventListener('DOMContentLoaded', function() {
           <option value="Meeting">Meeting</option>
           <option value="Online">Online</option>
         </select>
-        <button class="btn btn-secondary" onclick="showModal('csv-modal')">📥 Import CSV</button>
+        <button class="btn btn-secondary adv-only" onclick="showModal('csv-modal')">📥 Import CSV</button>
         <button class="btn btn-primary" onclick="openAddModal()">＋ Add Task</button>
-        <button class="btn btn-secondary" onclick="showDoneLog()" title="View completed task log" style="font-size:12px">📋 Done Log</button>
+        <button class="btn btn-secondary adv-only" onclick="showDoneLog()" title="View completed task log" style="font-size:12px">📋 Done Log</button>
       </div>
       <div class="tcard-list" id="all-list"></div>
       <div class="empty-state" id="all-empty" style="display:none">
@@ -2395,7 +2401,7 @@ document.addEventListener('DOMContentLoaded', function() {
               • Speak clearly 20–40 cm from phone · avoid background noise<br>
               • <strong>⚠️ Screen-lock limitation:</strong> Chrome stops the microphone when the screen locks — this is an Android/Chrome security restriction and cannot be bypassed. Keep the screen on while using voice (use "Stay Awake" in Developer Options).
             </div>
-            <div id="wake-word-status" style="margin-top:10px;font-size:11px;color:var(--muted);font-family:monospace;background:rgba(0,0,0,0.15);border-radius:8px;padding:8px;max-height:180px;overflow-y:auto;line-height:1.5"></div>
+            <div id="wake-word-status" style="margin-top:10px;font-size:11px;color:var(--muted);font-family:monospace;background:rgba(0,0,0,0.15);border-radius:8px;padding:8px;max-height:180px;overflow-y:auto;line-height:1.5;white-space:normal;word-break:break-word"></div>
 
             <!-- Mic permission card — shown/hidden dynamically -->
             <div id="mic-fix-card" style="display:none;margin-top:12px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);border-radius:12px;padding:14px 16px">
@@ -4179,8 +4185,8 @@ function taskCard(t, showDate) {
       ${t.mobile ? `<a href="tel:${safeTel(t.mobile)}" class="btn btn-secondary btn-sm" onclick="logActivity('call',${realIdx})">📞</a>` : ''}
       ${t.mobile ? `<a href="${getTwilioLink(t.mobile)}" target="_blank" class="btn btn-secondary btn-sm" onclick="logActivity('whatsapp',${realIdx})">💬</a>` : ''}
       ${t.email ? `<a href="mailto:${safeMail(t.email)}?subject=Re:${encodeURIComponent(t.agenda||'')}" class="btn btn-secondary btn-sm" onclick="logActivity('email',${realIdx})">📧</a>` : ''}
-      <button class="btn btn-secondary btn-sm" onclick="showTouchLog(${realIdx})">📌</button>
-      <button class="btn btn-secondary btn-sm" onclick="showQRCard(${realIdx})">📇</button>`;
+      <button class="btn btn-secondary btn-sm adv-only" onclick="showTouchLog(${realIdx})">📌</button>
+      <button class="btn btn-secondary btn-sm adv-only" onclick="showQRCard(${realIdx})">📇</button>`;
   return `<div class="tcard ${t.isPersonal ? 'personal' : ''} ${late ? 'late' : ''} ${isDone ? 'done' : ''}">
     <div class="tcard-time"><b>${_fmtTime(t)}</b><span>${_fmtAmPm(t)}${dateTxt ? (t.time ? '<br>' : '') + dateTxt : ''}</span></div>
     <div class="tcard-body">
@@ -4622,21 +4628,22 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 13Dec-F';
+var WW_BUILD = 'build 13Dec-G';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
     var t = new Date().toTimeString().slice(0,8);
     _wwLines.push(t + ' ' + msg); if (_wwLines.length > 40) _wwLines.shift();
     var fl = document.getElementById('ww-float');
+    if (!wakeWordActive && fl) { fl.style.display = 'none'; }
     if (!fl) {
       fl = document.createElement('div');
       fl.id = 'ww-float';
-      fl.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;max-height:38vh;overflow:auto;background:rgba(0,0,0,.9);color:#7CFC9A;font:11px/1.45 monospace;padding:8px 10px;border-radius:10px';
+      fl.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;max-height:24vh;overflow:auto;background:rgba(0,0,0,.9);color:#7CFC9A;font:11px/1.45 monospace;padding:8px 10px;border-radius:10px';
       fl.onclick = function(){ fl.style.display = 'none'; };
       document.body.appendChild(fl);
     }
-    fl.style.display = 'block';
+    if (wakeWordActive) fl.style.display = 'block';
     fl.innerHTML = '<div style="color:#fff;margin-bottom:6px">Voice log · ' + WW_BUILD + ' (tap to hide) ' +
       '<button onclick="event.stopPropagation();toggleQuietMode()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #7CFC9A;background:' + (_quietOn() ? '#7CFC9A' : 'transparent') + ';color:' + (_quietOn() ? '#000' : '#7CFC9A') + ';font:11px monospace">No-beep mode: ' + (_quietOn() ? 'ON' : 'OFF') + '</button>' +
       '<button onclick="event.stopPropagation();cycleBeepGap()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #7CFC9A;background:transparent;color:#7CFC9A;font:11px monospace">Gap: ' + (settings.beepGap || 5) + 's</button>' +
@@ -4655,6 +4662,21 @@ function cycleBeepGap() {
   safeSave('dcp_settings', JSON.stringify(settings));
   _wwLog('Listening gap set to ' + settings.beepGap + 's');
 }
+
+function applyLean() {
+  var lean = true;
+  try { lean = localStorage.getItem('dcp_lean') !== '0'; } catch(e){}
+  document.body.classList.toggle('lean', lean);
+  var b = document.getElementById('lean-toggle');
+  if (b) b.textContent = lean ? '⋯ More' : '✕ Less';
+}
+function toggleLean() {
+  var lean = !document.body.classList.contains('lean');
+  try { localStorage.setItem('dcp_lean', lean ? '1' : '0'); } catch(e){}
+  applyLean();
+}
+applyLean();
+document.addEventListener('DOMContentLoaded', applyLean);
 
 function toggleQuietMode() {
   settings.quietMode = !_quietOn();
@@ -5585,13 +5607,14 @@ function processVoiceCommand(cmd) {
       const newTask = {
         id:          Date.now(),
         date:        taskDate,
+        isPersonal:  !contactName,
         org:         orgName || '',
-        contact:     contactName,
+        contact:     contactName || taskAgenda,
         designation: '',
         mobile:      '',
         email:       '',
         linkedin:    '',
-        agenda:      taskAgenda,
+        agenda:      contactName ? taskAgenda : '',
         time:        time || '',
         meeting:     action && ['meet','meeting'].some(v=>action.includes(v)) ? 'In-person'
                    : action && ['call','phone','ring'].some(v=>action.includes(v)) ? 'Phone Call'
