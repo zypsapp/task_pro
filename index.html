@@ -4620,7 +4620,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 13Dec-A';
+var WW_BUILD = 'build 13Dec-B';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -4637,12 +4637,20 @@ function _wwLog(msg) {
     fl.style.display = 'block';
     fl.innerHTML = '<div style="color:#fff;margin-bottom:6px">Voice log · ' + WW_BUILD + ' (tap to hide) ' +
       '<button onclick="event.stopPropagation();toggleQuietMode()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #7CFC9A;background:' + (_quietOn() ? '#7CFC9A' : 'transparent') + ';color:' + (_quietOn() ? '#000' : '#7CFC9A') + ';font:11px monospace">No-beep mode: ' + (_quietOn() ? 'ON' : 'OFF') + '</button>' +
+      '<button onclick="event.stopPropagation();cycleBeepGap()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #7CFC9A;background:transparent;color:#7CFC9A;font:11px monospace">Gap: ' + (settings.beepGap || 30) + 's</button>' +
       '<button onclick="event.stopPropagation();cycleVoice()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #fff;background:transparent;color:#fff;font:11px monospace">Change voice</button></div>' +
       _wwLines.slice().reverse().map(function(l){ return '<div>' + l + '</div>'; }).join('');
     var st = document.getElementById('wake-word-status');
     if (st) st.innerHTML = _wwLines.slice().reverse().map(function(l){ return '<div>' + l + '</div>'; }).join('');
   } catch(e) {}
   try { console.log('[WW]', msg); } catch(e) {}
+}
+
+function cycleBeepGap() {
+  var opts = [5, 15, 30, 60], cur = settings.beepGap || 30;
+  settings.beepGap = opts[(opts.indexOf(cur) + 1) % opts.length];
+  safeSave('dcp_settings', JSON.stringify(settings));
+  _wwLog('Listening gap set to ' + settings.beepGap + 's');
 }
 
 function toggleQuietMode() {
@@ -5011,11 +5019,15 @@ function listenForWakeWord() {
         toast('🎤 Voice catcher stopped — mic unavailable. Tap mic button to restart.', 'error');
         return;
       }
-      if (_quietOn() && ran >= 700) {
-        setTimeout(function() { _vadWait(function() { if (wakeWordActive && _wakeRunning) _startWakeRecognition(); }); }, 100);
-      } else {
-        setTimeout(_startWakeRecognition, _wakeRetries > 3 ? 800 : 120);
-      }
+      // Space listening sessions out: one Chrome start (= one beep) per "gap" seconds
+      var _gap = (settings.beepGap || 30) * 1000;
+      var _wait = ran >= 700 ? Math.max(150, _gap - ran) : (_wakeRetries > 3 ? 800 : 120);
+      _wwLog('next listen in ' + Math.round(_wait / 1000) + 's');
+      setTimeout(function() {
+        if (!wakeWordActive || !_wakeRunning) return;
+        if (_quietOn() && ran >= 700) _vadWait(function() { if (wakeWordActive && _wakeRunning) _startWakeRecognition(); });
+        else _startWakeRecognition();
+      }, _wait);
     };
 
     try {
