@@ -9,7 +9,7 @@
      would require a full refactor to external JS files.
      OPERATOR: add your GAS deployment URL to connect-src, e.g.:
        https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://cdn.sheetjs.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://www.googleapis.com https://accounts.google.com https://api.anthropic.com https://www.googleapis.com/calendar; img-src 'self' data: blob:; object-src 'none'; base-uri 'self';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://cdn.sheetjs.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://wbcerrfhtoxrfocrimju.supabase.co https://script.google.com https://script.googleusercontent.com https://www.googleapis.com https://accounts.google.com https://api.anthropic.com https://www.googleapis.com/calendar; img-src 'self' data: blob:; object-src 'none'; base-uri 'self';">
 <link rel="icon" type="image/png" href="data:image/png;base64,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">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="manifest" href="manifest.json">
@@ -2154,6 +2154,19 @@ document.addEventListener('DOMContentLoaded', function() {
     <!-- ── SETTINGS PAGE ── -->
     <div class="page" id="page-settings">
       <div style="max-width:640px;margin:0 auto;">
+
+        <!-- CLOUD ACCOUNT -->
+        <div class="settings-section">
+          <h3>☁️ Cloud account</h3>
+          <div id="cloud-status-box" style="font-size:12px;color:var(--muted);margin-bottom:10px;">Not signed in.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="cloud-btn-in" class="btn btn-primary btn-sm" onclick="cloudSignIn()">Sign in with Google</button>
+            <button id="cloud-btn-act" class="btn btn-primary btn-sm" style="display:none" onclick="cloudActivate()">Link my licence</button>
+            <button id="cloud-btn-push" class="btn btn-secondary btn-sm" style="display:none" onclick="cloudEnablePush()">🔔 Reminders when app is closed</button>
+            <button id="cloud-btn-out" class="btn btn-secondary btn-sm" style="display:none" onclick="cloudSignOut()">Sign out</button>
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:8px;">Adds clearer voice understanding, sync across devices, and reminders when the app is closed. If anything fails, the app falls back to the phone's own voice.</div>
+        </div>
 
         <!-- HOW TO USE GUIDE -->
         <div class="settings-section">
@@ -4628,7 +4641,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 13Dec-G';
+var WW_BUILD = 'build 13Dec-H';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -5178,7 +5191,7 @@ function onWakeWordHeard() {
   document.body.appendChild(wt);
   _wtRef = wt;
   _speak("Yes?", function() {
-    setTimeout(function() { _wwLog('listening for command…'); listenForCommand(_wtRef); }, 250);
+    setTimeout(function() { _wwLog('listening for command…'); (window.cloudReady && cloudReady()) ? cloudListen(_wtRef) : listenForCommand(_wtRef); }, 250);
   });
 
   // Listen for the command only AFTER "Yes?" has finished playing, otherwise the
@@ -7790,7 +7803,7 @@ document.querySelectorAll('.modal-overlay').forEach(el => {
 
 // ── UTILITIES ─────────────────────────────────────────────────────────────────
 function todayStr() { return new Date().toISOString().slice(0,10); }
-function saveTasks() { safeSave('dcp_tasks', JSON.stringify(tasks)); safeSave('dcp_last_save', String(Date.now())); }
+function saveTasks() { safeSave('dcp_tasks', JSON.stringify(tasks)); safeSave('dcp_last_save', String(Date.now())); if (window.cloudSyncSoon) cloudSyncSoon(); }
 function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/\//g,'&#x2F;'); }
 function safeTel(s) {
   if (!s) return '';
@@ -10605,3 +10618,191 @@ function acceptDPDPConsent() {
   &copy; 2026 Zyps. All rights reserved. Zyps Task Pro is the exclusive property of Zyps.<br>
   Unauthorized copying, modification, or distribution is strictly prohibited.
 </div>
+<script>
+// ═══ CLOUD (Supabase) — sign-in, licence link, server voice, task sync, push ═══
+(function () {
+  var URL_ = 'https://wbcerrfhtoxrfocrimju.supabase.co';
+  var ANON = 'sb_publishable_j2DGdPkIQuhqqsPh5R1Yfg_V-alFCnR';
+  var VAPID_PUB = 'BEt9D8gwXuF3JiQFsRsrNXAr3enu3ZSvRDKKOqQJyjkMghGBI3N9dhSWYLe8At7EV_P3KRwXbJuY6kHsm3SsrWc';
+  var SK = 'dcp_sb_session', LK = 'dcp_cloud_linked', IDS = 'dcp_cloud_ids';
+  function lg(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function ls(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function say(m) { try { _wwLog(m); } catch (e) {} }
+  function note(m, t) { try { toast(m, t || 'info'); } catch (e) {} }
+
+  // ── session ──
+  function sess() { try { return JSON.parse(lg(SK) || 'null'); } catch (e) { return null; } }
+  function setSess(s) { ls(SK, JSON.stringify(s)); }
+  function parseJwt(t) { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) { return {}; } }
+  (function grabHash() {
+    var h = location.hash || '';
+    if (h.indexOf('access_token=') < 0) return;
+    var p = new URLSearchParams(h.slice(1));
+    var at = p.get('access_token'), rt = p.get('refresh_token');
+    if (at) {
+      setSess({ access_token: at, refresh_token: rt, expires_at: Date.now() + (+p.get('expires_in') || 3600) * 1000, uid: parseJwt(at).sub, email: parseJwt(at).email });
+      history.replaceState(null, '', location.pathname + location.search);
+      window.__cloudJustSignedIn = true;
+    }
+  })();
+  async function token() {
+    var s = sess(); if (!s) return null;
+    if (Date.now() < s.expires_at - 60000) return s.access_token;
+    try {
+      var r = await fetch(URL_ + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: ANON, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh_token }) });
+      if (!r.ok) { localStorage.removeItem(SK); return null; }
+      var j = await r.json();
+      setSess({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + (j.expires_in || 3600) * 1000, uid: parseJwt(j.access_token).sub, email: parseJwt(j.access_token).email });
+      return j.access_token;
+    } catch (e) { return s.access_token; }
+  }
+  async function api(path, opt) {
+    var t = await token(); if (!t) throw new Error('sign_in_required');
+    opt = opt || {}; opt.headers = Object.assign({ apikey: ANON, Authorization: 'Bearer ' + t }, opt.headers || {});
+    return fetch(URL_ + path, opt);
+  }
+  window.cloudReady = function () { return !!sess() && lg(LK) === '1' && (settings && settings.serverVoice !== false); };
+
+  // ── sign-in + licence ──
+  window.cloudSignIn = function () {
+    location.href = URL_ + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + '/');
+  };
+  window.cloudSignOut = function () { localStorage.removeItem(SK); localStorage.removeItem(LK); cloudRender(); note('Signed out of cloud'); };
+  window.cloudActivate = async function () {
+    var key = (lg('dcp_license_key') || '').toUpperCase();
+    if (!/^DCP-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(key)) key = (prompt('Enter your licence key (DCP-XXXX-XXXX-XXXX)') || '').trim().toUpperCase();
+    if (!key) return;
+    try {
+      var r = await api('/functions/v1/activate-license', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: key }) });
+      var j = await r.json();
+      if (r.ok && j.ok) { ls(LK, '1'); note('Cloud features activated', 'success'); cloudRender(); cloudPull(); cloudSyncSoon(); }
+      else note('Activation failed: ' + (j.error || r.status), 'error');
+    } catch (e) { note('Activation failed: ' + e.message, 'error'); }
+  };
+  window.cloudRender = function () {
+    var el = document.getElementById('cloud-status-box'); if (!el) return;
+    var s = sess(), linked = lg(LK) === '1';
+    el.innerHTML = !s ? 'Not signed in.' : ('Signed in as <b>' + (s.email || '') + '</b><br>' + (linked ? '✅ Licence linked. Cloud voice, sync and reminders are on.' : '⚠️ Licence not linked yet.'));
+    var b = function (id, show) { var x = document.getElementById(id); if (x) x.style.display = show ? '' : 'none'; };
+    b('cloud-btn-in', !s); b('cloud-btn-act', !!s && !linked); b('cloud-btn-push', !!s && linked); b('cloud-btn-out', !!s);
+  };
+
+  // ── task sync ──
+  function remindAt(t) {
+    if (!t.date || !t.time || /done|complete/i.test(t.status || '')) return null;
+    var d = new Date(t.date + 'T' + t.time + ':00'); return isNaN(d) ? null : d.toISOString();
+  }
+  var timer = null;
+  window.cloudSyncSoon = function () { if (lg(LK) !== '1' || !sess()) return; clearTimeout(timer); timer = setTimeout(cloudPush, 2500); };
+  async function cloudPush() {
+    try {
+      var s = sess(); if (!s) return;
+      var prev = []; try { prev = JSON.parse(lg(IDS) || '[]'); } catch (e) {}
+      var now = tasks.map(function (t) { return String(t.id); });
+      var rows = tasks.map(function (t) {
+        var d = Object.assign({}, t); delete d.personPhoto; delete d.cardPhoto;
+        return { user_id: s.uid, client_id: String(t.id), data: d, remind_at: remindAt(t), reminded: false, deleted: false, updated_at: new Date().toISOString() };
+      });
+      prev.filter(function (id) { return now.indexOf(id) < 0; }).forEach(function (id) {
+        rows.push({ user_id: s.uid, client_id: id, data: {}, remind_at: null, deleted: true, updated_at: new Date().toISOString() });
+      });
+      if (!rows.length) return;
+      var r = await api('/rest/v1/tasks?on_conflict=user_id,client_id', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify(rows) });
+      if (r.ok) ls(IDS, JSON.stringify(now)); else say('☁️ sync failed ' + r.status);
+    } catch (e) { say('☁️ sync error ' + e.message); }
+  }
+  window.cloudPull = async function () {
+    try {
+      var r = await api('/rest/v1/tasks?select=client_id,data,deleted&limit=2000');
+      if (!r.ok) return;
+      var rows = await r.json(), have = {}; tasks.forEach(function (t) { have[String(t.id)] = 1; });
+      var add = rows.filter(function (x) { return !x.deleted && !have[x.client_id] && x.data && x.data.id; }).map(function (x) { return x.data; });
+      if (add.length) {
+        var ok = _validateTaskArray(add);
+        if (ok.length) { tasks = tasks.concat(ok); safeSave('dcp_tasks', JSON.stringify(tasks)); renderToday(); renderAll(); renderStats(); note('Got ' + ok.length + ' task(s) from your cloud'); }
+      }
+      ls(IDS, JSON.stringify(tasks.map(function (t) { return String(t.id); })));
+    } catch (e) { say('☁️ pull error ' + e.message); }
+  };
+
+  // ── push reminders (app closed) ──
+  function u8(b64) { var p = '='.repeat((4 - b64.length % 4) % 4), s = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, function (c) { return c.charCodeAt(0); }); }
+  window.cloudEnablePush = async function () {
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) return note('This browser cannot do push reminders', 'error');
+      if ((await Notification.requestPermission()) !== 'granted') return note('Allow notifications to get reminders', 'error');
+      var reg = await navigator.serviceWorker.ready;
+      var sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(VAPID_PUB) });
+      var j = sub.toJSON(), s = sess();
+      var r = await api('/rest/v1/push_subscriptions?on_conflict=endpoint', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates' }, body: JSON.stringify({ user_id: s.uid, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }) });
+      note(r.ok ? 'Reminders will arrive even when the app is closed' : 'Could not save reminder setup (' + r.status + ')', r.ok ? 'success' : 'error');
+    } catch (e) { note('Reminder setup failed: ' + e.message, 'error'); }
+  };
+
+  // ── server voice: record → /voice → task ──
+  window.cloudListen = async function (toastEl) {
+    var fallback = function (why) { say('☁️ ' + why + ' → phone recogniser'); try { listenForCommand(toastEl); } catch (e) {} };
+    var stream, rec, ctx;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch (e) { return fallback('mic denied'); }
+    try {
+      var mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].filter(function (m) { return window.MediaRecorder && MediaRecorder.isTypeSupported(m); })[0];
+      rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      var chunks = []; rec.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
+      var done = new Promise(function (res) { rec.onstop = res; });
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      var an = ctx.createAnalyser(); an.fftSize = 1024; ctx.createMediaStreamSource(stream).connect(an);
+      var buf = new Uint8Array(an.fftSize), t0 = Date.now(), lastVoice = 0, spoke = false;
+      window.__cloudAbort = false;
+      if (toastEl) { toastEl.onclick = function () { window.__cloudAbort = true; }; }
+      rec.start(250);
+      await new Promise(function (res) {
+        var iv = setInterval(function () {
+          an.getByteTimeDomainData(buf); var m = 0;
+          for (var i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128));
+          var now = Date.now(); if (m > 8) { spoke = true; lastVoice = now; }
+          if (window.__cloudAbort || now - t0 > 14000 || (spoke && now - lastVoice > 1700) || (!spoke && now - t0 > 6000)) { clearInterval(iv); res(); }
+        }, 100);
+      });
+      rec.stop(); await done; stream.getTracks().forEach(function (t) { t.stop(); }); try { ctx.close(); } catch (e) {}
+      if (toastEl) toastEl.remove();
+      document.getElementById('wake-indicator') && document.getElementById('wake-indicator').classList.remove('heard');
+      if (window.__cloudAbort) { say('☁️ cancelled'); return; }
+      if (!spoke) { say('☁️ heard nothing'); return; }
+      var blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+      say('☁️ sending ' + Math.round(blob.size / 1024) + ' KB…');
+      var r = await api('/functions/v1/voice', { method: 'POST', headers: { 'Content-Type': blob.type, 'x-client-now': new Date().toISOString(), 'x-client-tz': Intl.DateTimeFormat().resolvedOptions().timeZone }, body: blob });
+      var j = await r.json();
+      if (!r.ok && !j.transcript) { say('☁️ server ' + r.status + ' ' + (j.error || '')); note('Cloud voice unavailable (' + (j.error || r.status) + '). Using phone voice.', 'error'); return; }
+      say('☁️ heard: "' + (j.transcript || '') + '"');
+      var k = j.task;
+      if (k && k.intent === 'cancel') { note('Cancelled'); return; }
+      if (k && k.intent === 'add_task' && (k.agenda || k.contact)) {
+        var contact = k.kind === 'crm' ? (k.contact || '') : '';
+        var m = (k.action || '').toLowerCase();
+        tasks.push({
+          id: Date.now(), date: k.date || todayStr(), isPersonal: !contact, org: k.org || '',
+          contact: contact || k.agenda, designation: '', mobile: '', email: '', linkedin: '',
+          agenda: contact ? (k.agenda || '') : '', time: k.time || '',
+          meeting: m === 'meet' ? 'In-person' : m === 'email' ? 'Email' : m === 'whatsapp' ? 'WhatsApp' : 'Phone Call',
+          status: 'Pending', nextAction: '', followup: k.date || '', priority: 'High',
+          comments: 'Added by voice: "' + j.transcript + '"', personPhoto: null, cardPhoto: null
+        });
+        saveTasks(); renderToday(); renderAll(); renderStats();
+        say('✅ task saved (' + tasks.length + ' total)'); note('✅ ' + (k.reply || 'Task added'), 'success');
+        try { _speak(k.reply || 'Done'); } catch (e) {}
+      } else if (j.transcript) { _runVoiceCommand(j.transcript); }
+    } catch (e) {
+      try { stream && stream.getTracks().forEach(function (t) { t.stop(); }); } catch (x) {}
+      fallback('error ' + (e && e.message));
+    }
+  };
+
+  // ── start-up ──
+  window.addEventListener('load', function () {
+    cloudRender();
+    if (sess() && lg(LK) === '1') cloudPull();
+    if (window.__cloudJustSignedIn) { note('Signed in. Now tap "Link my licence".', 'success'); }
+  });
+})();
+</script>

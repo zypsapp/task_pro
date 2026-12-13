@@ -40,3 +40,14 @@ self.addEventListener('notificationclick', e => {
     })
   );
 });
+
+// Server push (sent by the reminder timer even when the app is closed)
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) {}
+  e.waitUntil(self.registration.showNotification(d.title || 'Zyps Task Pro', {
+    body: d.body || '', icon: '/icon-192.png', badge: '/icon-192.png',
+    tag: d.tag || 'zyps-push', renotify: true, vibrate: [200, 100, 200],
+    data: { openPage: 'today' }
+  }));
+});
