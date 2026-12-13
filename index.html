@@ -4620,7 +4620,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 12Dec-D';
+var WW_BUILD = 'build 13Dec-A';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -4636,7 +4636,8 @@ function _wwLog(msg) {
     }
     fl.style.display = 'block';
     fl.innerHTML = '<div style="color:#fff;margin-bottom:6px">Voice log · ' + WW_BUILD + ' (tap to hide) ' +
-      '<button onclick="event.stopPropagation();toggleQuietMode()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #7CFC9A;background:' + (settings.quietMode ? '#7CFC9A' : 'transparent') + ';color:' + (settings.quietMode ? '#000' : '#7CFC9A') + ';font:11px monospace">Quiet mode: ' + (settings.quietMode ? 'ON' : 'OFF') + '</button></div>' +
+      '<button onclick="event.stopPropagation();toggleQuietMode()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #7CFC9A;background:' + (_quietOn() ? '#7CFC9A' : 'transparent') + ';color:' + (_quietOn() ? '#000' : '#7CFC9A') + ';font:11px monospace">No-beep mode: ' + (_quietOn() ? 'ON' : 'OFF') + '</button>' +
+      '<button onclick="event.stopPropagation();cycleVoice()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #fff;background:transparent;color:#fff;font:11px monospace">Change voice</button></div>' +
       _wwLines.slice().reverse().map(function(l){ return '<div>' + l + '</div>'; }).join('');
     var st = document.getElementById('wake-word-status');
     if (st) st.innerHTML = _wwLines.slice().reverse().map(function(l){ return '<div>' + l + '</div>'; }).join('');
@@ -4645,9 +4646,9 @@ function _wwLog(msg) {
 }
 
 function toggleQuietMode() {
-  settings.quietMode = !settings.quietMode;
+  settings.quietMode = !_quietOn();
   safeSave('dcp_settings', JSON.stringify(settings));
-  _wwLog('Quiet mode ' + (settings.quietMode ? 'ON' : 'OFF') + ' — restarting listener');
+  _wwLog('No-beep mode ' + (_quietOn() ? 'ON' : 'OFF') + ' — restarting listener');
   if (wakeWordActive) {
     stopWakeWordListener();
     setTimeout(function(){ startWakeWordListener(); }, 500);
@@ -4849,6 +4850,41 @@ function _stopVAD() {
   if (_silentAudioCtx) { try { _silentAudioCtx.close(); } catch(e){} _silentAudioCtx = null; }
 }
 
+// ── Sound-gated listening: Chrome beeps every time recognition starts, so we only
+// start it when the mic actually hears sound. Silence = no starts = no beeps. ──
+var _vadTimer = null;
+function _quietOn() { return settings.quietMode !== false; }
+function _vadWait(callback) {
+  _stopVAD();
+  if (_vadTimer) { clearInterval(_vadTimer); _vadTimer = null; }
+  navigator.mediaDevices.getUserMedia({ audio: true, video: false }).then(function(stream) {
+    if (!wakeWordActive || !_wakeRunning) { stream.getTracks().forEach(function(t){ t.stop(); }); return; }
+    _silentStream = stream;
+    _silentAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    var an = _silentAudioCtx.createAnalyser(); an.fftSize = 1024;
+    _silentAudioCtx.createMediaStreamSource(stream).connect(an);
+    var buf = new Uint8Array(an.fftSize), hits = 0;
+    _wwLog('😴 waiting for sound (no beeps while quiet)');
+    _vadTimer = setInterval(function() {
+      if (!wakeWordActive || !_wakeRunning) { clearInterval(_vadTimer); _vadTimer = null; return; }
+      an.getByteTimeDomainData(buf);
+      var sum = 0; for (var i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; sum += v * v; }
+      var rms = Math.sqrt(sum / buf.length);
+      hits = rms > 0.025 ? hits + 1 : 0;
+      if (hits >= 2) {
+        clearInterval(_vadTimer); _vadTimer = null;
+        _wwLog('🔊 sound heard (level ' + rms.toFixed(3) + ') → listening');
+        _stopVAD();               // release mic so SpeechRecognition can take it
+        callback();
+      }
+    }, 70);
+  }).catch(function(err) {
+    _wwLog('❌ mic error: ' + (err.name || err.message));
+    toast('Microphone access denied. Enable mic in browser settings.', 'error');
+    stopWakeWordListener();
+  });
+}
+
 function listenForWakeWord() {
   if (!wakeWordActive) { _wwLog('listen: not active, abort'); return; }
   if (_wakeRunning) { _wwLog('listen: already running, skipped'); return; }
@@ -4867,13 +4903,8 @@ function listenForWakeWord() {
   // Warm the mic first (holds AudioContext open → subsequent SR starts are beep-free)
   // Quiet mode (experimental): hold the mic open so Chrome doesn't play its start
   // beep on every restart. Off by default because on some phones it starves recognition.
-  if (settings.quietMode) {
-    _wwLog('quiet mode ON — warming mic');
-    _warmMic(function() {
-      if (!wakeWordActive || !_wakeRunning) return;
-      _wwLog('mic warm — starting recognition');
-      _startWakeRecognition();
-    });
+  if (_quietOn()) {
+    _vadWait(function() { if (wakeWordActive && _wakeRunning) _startWakeRecognition(); });
   } else {
     _stopVAD();
     _startWakeRecognition();
@@ -4918,7 +4949,8 @@ function listenForWakeWord() {
         if (wakeSensitivity === 'high') {
           matched = alternatives.some(function(a){ return a.includes(ww) || levenshtein(a, ww) <= 2; });
         } else if (wakeSensitivity === 'medium') {
-          matched = alternatives.some(function(a){ return a.includes(ww); });
+          var _lastW = ww.split(/\s+/).pop();
+          matched = alternatives.some(function(a){ return a.includes(ww) || (_quietOn() && _lastW.length >= 4 && a.includes(_lastW)); });
         } else {
           if (isFinal) {
             matched = alternatives.some(function(a){ return a === ww || a.startsWith(ww + ' '); });
@@ -4931,7 +4963,7 @@ function listenForWakeWord() {
           _dbg('✅ MATCHED — triggering wake');
           // One-breath command: "hey connect, remind me to call Ravi tomorrow 10am"
           var _full = alternatives.find(function(a){ return a.includes(ww); }) || alternatives[0];
-          var _rest = _full.slice(_full.indexOf(ww) + ww.length).replace(/^[\s,.:;-]+/, '');
+          var _rest = _full.indexOf(ww) < 0 ? '' : _full.slice(_full.indexOf(ww) + ww.length).replace(/^[\s,.:;-]+/, '');
           if (_rest.split(/\s+/).filter(Boolean).length >= 3) {
             wr.onend = null; wr.onerror = null; wr.onresult = null;
             _wakeRunning = false; wakeRecognition = null; _wakeRetries = 0;
@@ -4979,7 +5011,11 @@ function listenForWakeWord() {
         toast('🎤 Voice catcher stopped — mic unavailable. Tap mic button to restart.', 'error');
         return;
       }
-      setTimeout(_startWakeRecognition, _wakeRetries > 3 ? 800 : 120);
+      if (_quietOn() && ran >= 700) {
+        setTimeout(function() { _vadWait(function() { if (wakeWordActive && _wakeRunning) _startWakeRecognition(); }); }, 100);
+      } else {
+        setTimeout(_startWakeRecognition, _wakeRetries > 3 ? 800 : 120);
+      }
     };
 
     try {
@@ -4998,27 +5034,34 @@ function listenForWakeWord() {
 // ── TTS helper — speak text aloud (driving-safe audio feedback) ───────────
 // ── Pick the best Indian-English voice available on this device ───────────────
 var _cachedIndianVoice = null;
+function _indianVoices() {
+  if (!window.speechSynthesis) return [];
+  return window.speechSynthesis.getVoices().filter(function(v){ return /^(en|hi)[-_]IN/i.test(v.lang); });
+}
 function _getIndianVoice() {
-  if (_cachedIndianVoice) return _cachedIndianVoice;
   const voices = window.speechSynthesis.getVoices();
   if (!voices.length) return null;
-  // Priority: deep male Indian English voices first, then any en-IN, then English
+  if (settings.ttsVoice) { const chosen = voices.find(v => v.name === settings.ttsVoice); if (chosen) return chosen; }
   const priority = [
-    // Prefer male Google Indian voice (deepest available on Android Chrome)
-    v => v.lang === 'en-IN' && /google/i.test(v.name) && /male/i.test(v.name),
-    v => v.lang === 'en-IN' && /google/i.test(v.name),
+    v => v.lang === 'en-IN' && /male/i.test(v.name) && !/female/i.test(v.name),
     v => v.lang === 'en-IN',
-    v => /india|hindi|indian/i.test(v.name),
-    v => v.lang.startsWith('en-IN'),
-    v => v.lang.startsWith('en') && /google/i.test(v.name) && /male/i.test(v.name),
-    v => v.lang.startsWith('en') && /google/i.test(v.name),
+    v => v.lang === 'en_IN',
+    v => /india|indian/i.test(v.name),
+    v => v.lang.startsWith('hi'),
     v => v.lang.startsWith('en'),
   ];
-  for (const test of priority) {
-    const match = voices.find(test);
-    if (match) { _cachedIndianVoice = match; return match; }
-  }
+  for (const test of priority) { const m = voices.find(test); if (m) return m; }
   return null;
+}
+function cycleVoice() {
+  const list = _indianVoices();
+  if (!list.length) { _wwLog('no Indian voices installed on this phone'); toast('No Indian voices found. Install one in Android Settings → Text-to-speech.', 'error'); return; }
+  const cur = list.findIndex(v => v.name === (settings.ttsVoice || (_getIndianVoice() || {}).name));
+  const next = list[(cur + 1) % list.length];
+  settings.ttsVoice = next.name;
+  safeSave('dcp_settings', JSON.stringify(settings));
+  _wwLog('voice → ' + next.name + ' (' + next.lang + ') [' + ((cur + 1) % list.length + 1) + '/' + list.length + ']');
+  _speak('Yes? This is how I sound.');
 }
 
 function _speak(text, onDone) {
@@ -5030,8 +5073,8 @@ function _speak(text, onDone) {
     const _doSpeak = function() {
       const u = new SpeechSynthesisUtterance(text);
       u.lang   = 'en-IN';
-      u.rate   = 0.88;
-      u.pitch  = 0.7;
+      u.rate   = 0.95;
+      u.pitch  = 0.9;
       u.volume = 1.0;
       const indianVoice = _getIndianVoice();
       if (indianVoice) u.voice = indianVoice;
