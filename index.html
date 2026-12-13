@@ -4622,7 +4622,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 13Dec-E';
+var WW_BUILD = 'build 13Dec-F';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -4690,7 +4690,7 @@ function toggleWakeWord() {
 }
 
 async function startWakeWordListener() {
-  if (settings.voiceCfgV !== 2) { delete settings.quietMode; delete settings.beepGap; settings.voiceCfgV = 2; safeSave('dcp_settings', JSON.stringify(settings)); }
+  if (settings.voiceCfgV !== 3) { delete settings.quietMode; delete settings.beepGap; delete settings.ttsTone; settings.voiceCfgV = 3; safeSave('dcp_settings', JSON.stringify(settings)); }
   _wwLog('startWakeWordListener micGranted=' + _micGranted);
   if (!_VOICE_SUPPORTED) {
     toast('Voice assistant requires Chrome or Edge browser.','error'); return;
@@ -5057,10 +5057,10 @@ function _indianVoices() {
   return all.filter(function(v){ return rank(v) < 2; })
             .sort(function(a, b){ return rank(a) - rank(b) || a.name.localeCompare(b.name); });
 }
-var _TONES = [ {n:'Deep', p:0.65, r:0.92}, {n:'Normal', p:0.9, r:0.95}, {n:'Bright', p:1.15, r:1.0} ];
-function _tone() { return _TONES[settings.ttsTone != null ? settings.ttsTone : 1] || _TONES[1]; }
+var _TONES = [ {n:'Soft', p:1.05, r:0.88, v:0.85}, {n:'Deep', p:0.8, r:0.9, v:0.9}, {n:'Bright', p:1.2, r:0.95, v:0.9} ];
+function _tone() { return _TONES[settings.ttsTone != null ? settings.ttsTone : 0] || _TONES[0]; }
 function cycleTone() {
-  settings.ttsTone = ((settings.ttsTone != null ? settings.ttsTone : 1) + 1) % _TONES.length;
+  settings.ttsTone = ((settings.ttsTone != null ? settings.ttsTone : 0) + 1) % _TONES.length;
   safeSave('dcp_settings', JSON.stringify(settings));
   _wwLog('tone → ' + _tone().n);
   toast('Tone: ' + _tone().n, 'info');
@@ -5104,7 +5104,7 @@ function _speak(text, onDone) {
       u.lang   = 'en-IN';
       u.rate   = _tone().r;
       u.pitch  = _tone().p;
-      u.volume = 1.0;
+      u.volume = _tone().v;
       const indianVoice = _getIndianVoice();
       if (indianVoice) u.voice = indianVoice;
       u.onend = _done; u.onerror = _done;
@@ -5165,82 +5165,103 @@ function onWakeWordHeard() {
 
 function listenForCommand(toastEl) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  var cr = new SR();
-  commandRecognition = cr;
-  cr.lang = VOICE_LANG;
-  cr.continuous = false;     // Android Chrome ignores continuous=true; use single-shot
-  cr.interimResults = false;
-  cr.maxAlternatives = 3;
-
+  var cr = null;
   var _cmdDone = false;
-  var _bestTranscript = '';
+  var _acc = '';            // text captured in earlier sessions
+  var _best = '';           // everything heard so far
+  var _silenceTimer = null; // fires when you stop talking
+  var SILENCE_MS = 2200;    // how long a pause ends the command
+  var _t0 = Date.now();
 
-  // Auto-stop safety: if onend never fires within 15s, force clean up
-  var _cmdTimeout = setTimeout(function() {
-    if (!_cmdDone) { _cmdDone = true; _cleanupCmd(); _scheduleWakeRestart(600); }
-  }, 15000);
+  // Hard stop: 25s max, or 12s if nothing was said at all
+  var _cmdTimeout = setInterval(function() {
+    var el = Date.now() - _t0;
+    if (_cmdDone) return;
+    if (el > 25000 || (!_best && el > 12000)) { _wwLog('cmd timeout'); _end(false); }
+  }, 1000);
 
-  function _cleanupCmd() {
-    clearTimeout(_cmdTimeout);
-    cr.onresult = null; cr.onerror = null; cr.onend = null;
-    try { cr.stop(); } catch(e){}
-    commandRecognition = null;
-    if (toastEl) { try { toastEl.remove(); } catch(ex){} toastEl = null; }
-    const indicator = document.getElementById('wake-indicator');
-    if (indicator) { indicator.classList.remove('heard'); indicator.classList.add('listening'); }
+  if (toastEl) {
+    var _cb = document.createElement('button');
+    _cb.textContent = '✕ Cancel';
+    _cb.style.cssText = 'margin-left:10px;padding:4px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.5);background:transparent;color:inherit;font:inherit;cursor:pointer';
+    _cb.onclick = function() { _cancel(); };
+    toastEl.appendChild(_cb);
   }
 
-  function _finish(transcript) {
+  function _stopSession() {
+    if (!cr) return;
+    cr.onresult = null; cr.onerror = null; cr.onend = null; cr.onstart = null;
+    try { cr.abort(); } catch(e){}
+    cr = null;
+  }
+  function _end(process) {
     if (_cmdDone) return;
     _cmdDone = true;
-    _cleanupCmd();
-    _wwLog('cmd → processing: ' + transcript);
-    _showVoiceResult('🎤 Heard: "' + transcript + '"');
-    _runVoiceCommand(transcript);
-    _scheduleWakeRestart(600);
-  }
-
-  cr.onstart = function(){ _wwLog('cmd ▶ listening'); };
-  cr.onspeechstart = function(){ _wwLog('cmd 🗣 speech'); };
-  cr.onresult = function(e) {
-    _wwLog('cmd result: ' + (e.results[e.results.length-1][0].transcript));
-    var full = '';
-    for (var i = 0; i < e.results.length; i++) {
-      if (e.results[i].isFinal) full += e.results[i][0].transcript + ' ';
-    }
-    full = full.trim();
-    if (full) _bestTranscript = full;
-    if (e.results[e.results.length - 1].isFinal) {
-      _finish(_bestTranscript || full);
-    }
-  };
-
-  cr.onerror = function(evt) {
-    _wwLog('cmd ❌ ' + evt.error);
-    if (_cmdDone) return;
-    if (evt.error !== 'no-speech' && evt.error !== 'aborted') {
-      _showVoiceResult('❌ Mic error: ' + (evt.error || 'unknown') + '. Try speaking closer to mic.');
-    }
-    // onend will fire next and clean up
-  };
-
-  cr.onend = function() {
-    if (_cmdDone) return;
-    if (_bestTranscript) {
-      _finish(_bestTranscript);
-    } else {
-      _cmdDone = true;
-      _cleanupCmd();
-      _scheduleWakeRestart(500);
-    }
-  };
-
-  try { cr.start(); } catch(e) {
-    clearTimeout(_cmdTimeout);
-    logError('cmdRec start', e);
+    clearInterval(_cmdTimeout); clearTimeout(_silenceTimer);
+    _stopSession();
     commandRecognition = null;
-    _scheduleWakeRestart(800);
+    if (toastEl) { try { toastEl.remove(); } catch(ex){} toastEl = null; }
+    var indicator = document.getElementById('wake-indicator');
+    if (indicator) { indicator.classList.remove('heard'); indicator.classList.add('listening'); }
+    var text = _best.trim();
+    if (process && text) {
+      _showVoiceResult('🎤 Heard: "' + text + '"');
+      _runVoiceCommand(text);
+    }
+    _scheduleWakeRestart(process ? 900 : 500);
   }
+  function _cancel() {
+    _wwLog('cmd ✋ cancelled');
+    _cmdDone = true;
+    clearInterval(_cmdTimeout); clearTimeout(_silenceTimer);
+    _stopSession();
+    commandRecognition = null;
+    if (toastEl) { try { toastEl.remove(); } catch(ex){} toastEl = null; }
+    var indicator = document.getElementById('wake-indicator');
+    if (indicator) { indicator.classList.remove('heard'); indicator.classList.add('listening'); }
+    _speak('Cancelled.');
+    _scheduleWakeRestart(1200);
+  }
+
+  function _session() {
+    if (_cmdDone) return;
+    cr = new SR();
+    commandRecognition = cr;
+    cr.lang = VOICE_LANG;
+    cr.continuous = true;        // keep listening through pauses where the phone allows it
+    cr.interimResults = true;    // so we see words as you speak
+    cr.maxAlternatives = 1;
+    var me = cr;
+    cr.onstart = function() { _wwLog('cmd ▶ listening'); };
+    cr.onresult = function(e) {
+      if (_cmdDone || me !== cr) return;
+      var sess = '';
+      for (var i = 0; i < e.results.length; i++) sess += e.results[i][0].transcript + ' ';
+      sess = sess.trim();
+      _best = (_acc + ' ' + sess).trim();
+      _wwLog('cmd heard: ' + _best);
+      if (/^(?:please\s+)?(?:cancel|stop|never ?mind|forget it|leave it|ignore)\b/i.test(_best)) { _cancel(); return; }
+      clearTimeout(_silenceTimer);
+      _silenceTimer = setTimeout(function() { _end(true); }, SILENCE_MS);
+    };
+    cr.onerror = function(evt) {
+      if (_cmdDone) return;
+      _wwLog('cmd ❌ ' + evt.error);
+      if (evt.error === 'not-allowed' || evt.error === 'audio-capture') _end(false);
+    };
+    cr.onend = function() {
+      if (_cmdDone || me !== cr) return;
+      // Chrome closed the session at a pause — keep what we have and listen again
+      _acc = _best;
+      cr = null;
+      setTimeout(_session, 120);
+    };
+    try { cr.start(); } catch(e) {
+      logError('cmdRec start', e);
+      _end(false);
+    }
+  }
+  _session();
 }
 
 // ── NATURAL LANGUAGE VOICE COMMAND ENGINE ───────────────────────────────────
