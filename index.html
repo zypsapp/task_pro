@@ -2383,6 +2383,7 @@ document.addEventListener('DOMContentLoaded', function() {
             <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
               <button class="btn btn-primary btn-sm" onclick="saveWakeWordSettings()">💾 Save Wake Word</button>
               <button class="btn btn-secondary btn-sm" onclick="testWakeWord()">🎤 Test It Now</button>
+              <button class="btn btn-secondary btn-sm" onclick="cycleVoice()">🔊 Change Voice</button>
             </div>
             <!-- Mic volume tip -->
             <div style="margin-top:12px;background:rgba(59,130,246,.07);border:1px solid rgba(59,130,246,.2);border-radius:10px;padding:11px 13px;font-size:11px;color:var(--muted);line-height:1.7">
@@ -4620,7 +4621,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 13Dec-B';
+var WW_BUILD = 'build 13Dec-C';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -4977,7 +4978,7 @@ function listenForWakeWord() {
             _wakeRunning = false; wakeRecognition = null; _wakeRetries = 0;
             try { wr.abort(); } catch(ex){}
             _dbg('cmd (same breath) → ' + _rest);
-            processVoiceCommand(_rest);
+            _runVoiceCommand(_rest);
             _scheduleWakeRestart(900);
             return;
           }
@@ -5179,7 +5180,7 @@ function listenForCommand(toastEl) {
     _cleanupCmd();
     _wwLog('cmd → processing: ' + transcript);
     _showVoiceResult('🎤 Heard: "' + transcript + '"');
-    processVoiceCommand(transcript);
+    _runVoiceCommand(transcript);
     _scheduleWakeRestart(600);
   }
 
@@ -5235,7 +5236,22 @@ function listenForCommand(toastEl) {
 //   "search Tata"                                      → search
 //   "show pipeline"                                    → navigate
 
+var _REL_RE = /\bin\s+(\d+|an?|one|two|three|four|five|ten|fifteen|twenty|thirty|forty[\s-]?five|half an?)\s*(min(?:ute)?s?|hours?|hrs?)\b/i;
+function _relMinutes(text) {
+  var m = text.match(_REL_RE); if (!m) return null;
+  var W = {a:1,an:1,one:1,two:2,three:3,four:4,five:5,ten:10,fifteen:15,twenty:20,thirty:30,'forty five':45,'fortyfive':45,'forty-five':45};
+  var q = m[1].toLowerCase().replace(/\s+/g,' ');
+  var n = /^\d+$/.test(q) ? parseInt(q) : (q.indexOf('half') === 0 ? 0.5 : (W[q] || 1));
+  return Math.round(n * (/^h/i.test(m[2]) ? 60 : 1));
+}
 function parseNaturalDateTime(text) {
+  // Relative: "in 10 minutes", "in an hour" → exact date + time from now
+  var _rm = _relMinutes(text);
+  if (_rm) {
+    var d = new Date(Date.now() + _rm * 60000);
+    var p = function(x){ return String(x).padStart(2,'0'); };
+    return { date: d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate()), time: p(d.getHours()) + ':' + p(d.getMinutes()) };
+  }
   // Returns { date: 'YYYY-MM-DD', time: 'HH:MM' } extracted from text
   const now   = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -5314,6 +5330,7 @@ function parseNaturalDateTime(text) {
 }
 
 function extractContactAndAction(text) {
+  text = text.replace(_REL_RE, '').replace(/\s{2,}/g, ' ').trim();
   // Strip wake word prefix and common command starters
   let clean = text
     .replace(/^(?:hey\s+)?(?:connect|pro|dailytaskpro)\s*/i, '')
@@ -5366,6 +5383,14 @@ function extractContactAndAction(text) {
   }
 
   return { action, contactName, orgName, agenda };
+}
+
+function _runVoiceCommand(text) {
+  _wwLog('cmd → "' + text + '"');
+  var before = tasks.length;
+  try { processVoiceCommand(text); }
+  catch (e) { _wwLog('❌ command failed: ' + (e && e.message)); logError('processVoiceCommand', e); toast('Voice command failed: ' + (e && e.message), 'error'); return; }
+  _wwLog(tasks.length > before ? '✅ task saved (' + tasks.length + ' total)' : 'ℹ️ command done, no task added');
 }
 
 function processVoiceCommand(cmd) {
@@ -5530,6 +5555,7 @@ function processVoiceCommand(cmd) {
         email:       '',
         linkedin:    '',
         agenda:      taskAgenda,
+        time:        time || '',
         meeting:     action && ['meet','meeting'].some(v=>action.includes(v)) ? 'In-person'
                    : action && ['call','phone','ring'].some(v=>action.includes(v)) ? 'Phone Call'
                    : action && ['email'].some(v=>action.includes(v)) ? 'Email'
