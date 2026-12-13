@@ -4622,7 +4622,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 13Dec-D';
+var WW_BUILD = 'build 13Dec-E';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -4639,7 +4639,7 @@ function _wwLog(msg) {
     fl.style.display = 'block';
     fl.innerHTML = '<div style="color:#fff;margin-bottom:6px">Voice log · ' + WW_BUILD + ' (tap to hide) ' +
       '<button onclick="event.stopPropagation();toggleQuietMode()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #7CFC9A;background:' + (_quietOn() ? '#7CFC9A' : 'transparent') + ';color:' + (_quietOn() ? '#000' : '#7CFC9A') + ';font:11px monospace">No-beep mode: ' + (_quietOn() ? 'ON' : 'OFF') + '</button>' +
-      '<button onclick="event.stopPropagation();cycleBeepGap()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #7CFC9A;background:transparent;color:#7CFC9A;font:11px monospace">Gap: ' + (settings.beepGap || 30) + 's</button>' +
+      '<button onclick="event.stopPropagation();cycleBeepGap()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #7CFC9A;background:transparent;color:#7CFC9A;font:11px monospace">Gap: ' + (settings.beepGap || 5) + 's</button>' +
       '<button onclick="event.stopPropagation();cycleVoice()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #fff;background:transparent;color:#fff;font:11px monospace">Change voice</button>' +
       '<button onclick="event.stopPropagation();cycleTone()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #fff;background:transparent;color:#fff;font:11px monospace">Tone</button></div>' +
       _wwLines.slice().reverse().map(function(l){ return '<div>' + l + '</div>'; }).join('');
@@ -4650,7 +4650,7 @@ function _wwLog(msg) {
 }
 
 function cycleBeepGap() {
-  var opts = [5, 15, 30, 60], cur = settings.beepGap || 30;
+  var opts = [5, 15, 30, 60], cur = settings.beepGap || 5;
   settings.beepGap = opts[(opts.indexOf(cur) + 1) % opts.length];
   safeSave('dcp_settings', JSON.stringify(settings));
   _wwLog('Listening gap set to ' + settings.beepGap + 's');
@@ -4690,6 +4690,7 @@ function toggleWakeWord() {
 }
 
 async function startWakeWordListener() {
+  if (settings.voiceCfgV !== 2) { delete settings.quietMode; delete settings.beepGap; settings.voiceCfgV = 2; safeSave('dcp_settings', JSON.stringify(settings)); }
   _wwLog('startWakeWordListener micGranted=' + _micGranted);
   if (!_VOICE_SUPPORTED) {
     toast('Voice assistant requires Chrome or Edge browser.','error'); return;
@@ -4864,7 +4865,7 @@ function _stopVAD() {
 // ── Sound-gated listening: Chrome beeps every time recognition starts, so we only
 // start it when the mic actually hears sound. Silence = no starts = no beeps. ──
 var _vadTimer = null;
-function _quietOn() { return settings.quietMode !== false; }
+function _quietOn() { return settings.quietMode === true; }
 function _vadWait(callback) {
   _stopVAD();
   if (_vadTimer) { clearInterval(_vadTimer); _vadTimer = null; }
@@ -5023,7 +5024,7 @@ function listenForWakeWord() {
         return;
       }
       // Space listening sessions out: one Chrome start (= one beep) per "gap" seconds
-      var _gap = (settings.beepGap || 30) * 1000;
+      var _gap = (settings.beepGap || 5) * 1000;
       var _wait = ran >= 700 ? Math.max(150, _gap - ran) : (_wakeRetries > 3 ? 800 : 120);
       _wwLog('next listen in ' + Math.round(_wait / 1000) + 's');
       setTimeout(function() {
