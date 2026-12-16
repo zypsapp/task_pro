@@ -2915,7 +2915,7 @@ document.addEventListener('DOMContentLoaded', function() {
   <footer id="app-footer">
     <span id="footer-org-credit"></span>
     © <span id="footer-year"></span> <strong>Zyps Task Pro</strong> · <a href="https://task.zypsapp.com" target="_blank">task.zypsapp.com</a><br>
-    All rights reserved · <a href="#" onclick="showPrivacyModal();return false">Privacy Policy</a>
+    All rights reserved · <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a> · <a href="/terms.html" target="_blank" rel="noopener">Terms of Service</a>
   </footer>
 </div>
 
@@ -4708,7 +4708,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 16Dec-O';
+var WW_BUILD = 'build 16Dec-P';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -10622,10 +10622,10 @@ function acceptDPDPConsent() {
       Your name and email address (from Google Sign-In), plus any task content, notes, contact names, and team data you enter into the app.</p>
 
       <p style="margin-bottom:10px"><strong style="color:var(--text)">How we use it:</strong><br>
-      Solely to provide the task management and team collaboration features you signed up for. We do not sell, rent, or share your data with any third party.</p>
+      Solely to provide the task management and team collaboration features you signed up for. We do not sell or rent your data; it is shared only with the processors named in the full notice.</p>
 
       <p style="margin-bottom:10px"><strong style="color:var(--text)">Where it is stored:</strong><br>
-      Your data is stored in Google Sheets linked to your own Google account, and in your device's local storage (IndexedDB). It stays within the Google ecosystem.</p>
+      Your data is stored on your device and, when you sign in, synced to our database (Supabase, India). Voice clips are processed by Deepgram and Google Gemini to create tasks. Full details: <a href="/privacy.html" target="_blank" rel="noopener">Privacy Notice</a> · <a href="/terms.html" target="_blank" rel="noopener">Terms</a>.</p>
 
       <p style="margin-bottom:10px"><strong style="color:var(--text)">Your rights under India's DPDP Act 2023:</strong></p>
       <ul style="padding-left:16px;margin-bottom:10px">
