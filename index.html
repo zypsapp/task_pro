@@ -2428,6 +2428,7 @@ document.addEventListener('DOMContentLoaded', function() {
               <button class="btn btn-primary btn-sm" onclick="saveWakeWordSettings()">💾 Save Wake Word</button>
               <button class="btn btn-secondary btn-sm" onclick="testWakeWord()">🎤 Test It Now</button>
               <button class="btn btn-secondary btn-sm" onclick="cycleVoice()">🔊 Change Voice</button>
+              <button class="btn btn-secondary btn-sm" id="srv-tts-btn" onclick="settings.serverTts=(settings.serverTts===false);safeSave('dcp_settings',JSON.stringify(settings));this.textContent='🇮🇳 Indian voice: '+(settings.serverTts===false?'Off':'On');toast(settings.serverTts===false?'Using this phone\'s voice':'Indian voice on (needs internet + sign-in)','info')">🇮🇳 Indian voice: toggle</button>
               <button class="btn btn-secondary btn-sm" onclick="cycleTone()">🎚️ Tone</button>
             </div>
             <!-- Mic volume tip -->
@@ -4688,7 +4689,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 16Dec-K';
+var WW_BUILD = 'build 16Dec-L';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11299,6 +11300,7 @@ function acceptDPDPConsent() {
     try { saveTasks(); renderToday(); renderAll(); } catch (e) {}
     var at = new Date(t.snoozeUntil);
     toast('⏰ Snoozed until ' + at.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }), 'success');
+    try { _speak('Snoozed for ' + (mins === 60 ? 'one hour' : mins + ' minutes') + '.'); } catch (e) {}
   }
   window.snoozeTask = function (idx) {
     var t = tasks[idx]; if (!t) return;
@@ -11380,8 +11382,45 @@ function acceptDPDPConsent() {
       var r = b.getAttribute('data-r'); if (r) t.repeat = r; else delete t.repeat; delete t._spawned;
       d.remove(); saveTasks(); try { renderToday(); renderAll(); } catch (x) {}
       toast(r ? '🔁 Repeats: ' + b.textContent : 'Repeat removed', 'success');
+      try { _speak(r ? 'Okay. This task will repeat ' + ({daily:'every day',weekdays:'every weekday',weekly:'every week',monthly:'every month'})[r] + '.' : 'Repeat removed.'); } catch (x) {}
     });
     document.body.appendChild(d);
   };
 })();
+// ═══ INDIAN SERVER VOICE (Gemini TTS) with on-phone cache; falls back to the phone's own voice ═══
+(function () {
+  var dev = window._speak || _speak, mem = {}, fails = 0, cur = null;
+  function key(t) { return 'v1|' + t.toLowerCase().trim(); }
+  async function cached(k) { try { var c = await caches.open('dcp-tts'); var r = await c.match('/__tts/' + encodeURIComponent(k)); return r ? await r.blob() : null; } catch (e) { return null; } }
+  async function store(k, b) { try { var c = await caches.open('dcp-tts'); await c.put('/__tts/' + encodeURIComponent(k), new Response(b)); } catch (e) {} }
+  async function fetchAudio(text) {
+    var k = key(text); if (mem[k]) return mem[k];
+    var b = await cached(k); if (b) return (mem[k] = b);
+    var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 7000);
+    try {
+      var r = await __sb.api('/functions/v1/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }), signal: ctl.signal });
+      if (!r.ok) throw new Error('tts ' + r.status);
+      var j = await r.json(); if (!j.audio) throw new Error('empty');
+      var bin = atob(j.audio), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      b = new Blob([u], { type: j.mime || 'audio/mpeg' }); mem[k] = b; store(k, b); fails = 0; return b;
+    } finally { clearTimeout(to); }
+  }
+  window._speak = function (text, onDone) {
+    var ok = window.__sb && __sb.sess() && settings.serverTts !== false && fails < 3 && navigator.onLine && text && text.length <= 300 && window.Audio;
+    if (!ok) return dev(text, onDone);
+    var fired = false, done = function () { if (!fired) { fired = true; if (onDone) try { onDone(); } catch (e) {} } };
+    fetchAudio(text).then(function (b) {
+      try { if (cur) cur.pause(); } catch (e) {}
+      var url = URL.createObjectURL(b); cur = new Audio(url); cur.onended = function () { URL.revokeObjectURL(url); done(); };
+      cur.onerror = function () { fails++; dev(text, done); };
+      var pr = cur.play(); if (pr && pr.catch) pr.catch(function () { dev(text, done); });
+      setTimeout(done, 12000);
+    }).catch(function () { fails++; dev(text, done); });
+  };
+  // warm the cache for the lines used most, a few seconds apart so the free quota isn't burst
+  var warm = ['Task saved.', 'Done.', 'Cancelled.', 'New task assigned.', 'Yes?', 'Snoozed.', 'Repeat set.'];
+  window.addEventListener('load', function () { setTimeout(function () { if (!(window.__sb && __sb.sess()) || settings.serverTts === false) return;
+    warm.forEach(function (w, i) { setTimeout(function () { if (fails < 3) fetchAudio(w).catch(function () { fails++; }); }, i * 4000); }); }, 15000); });
+})();
+window.addEventListener('load',function(){var b=document.getElementById('srv-tts-btn');if(b)b.textContent='🇮🇳 Indian voice: '+(settings.serverTts===false?'Off':'On');});
 </script>
