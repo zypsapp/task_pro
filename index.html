@@ -513,6 +513,10 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
     #wake-label { display:none; }
     .date-badge { font-size:11px !important; padding:4px 8px !important; }
     .header-right .btn-icon { width:34px; height:34px; }
+    body.lean .header-right .btn-icon[title^="Help"] { display:none; }
+    .nav-tab { padding-left:6px !important; padding-right:6px !important; font-size:12px !important; }
+    .nav-tabs { padding:0 4px !important; }
+    #lean-toggle { font-size:18px !important; padding-left:10px !important; padding-right:10px !important; }
   }
   .modal { box-sizing:border-box; min-width:0; max-width:min(780px,100%); }
   .modal * { min-width:0; }
@@ -1952,7 +1956,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <button class="nav-tab adv-tab" onclick="showPage('ai-draft',this)"><span data-hi="✍️ AI ड्राफ्ट">✍️ AI Draft</span></button>
     <button class="nav-tab" onclick="showPage('settings',this)"><span data-hi="⚙️ सेटिंग">⚙️ Settings</span></button>
     <button class="nav-tab adv-tab" id="team-nav-tab" onclick="showPage('team',this)" style="display:none"><span data-hi="👥 टीम">👥 Team</span></button>
-    <button class="nav-tab" id="lean-toggle" onclick="toggleLean()" style="margin-left:auto">⋯ More</button>
+    <button class="nav-tab" id="lean-toggle" onclick="toggleLean()" style="margin-left:auto">⋯</button>
   </nav>
 
   <!-- Main -->
@@ -4678,7 +4682,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 16Dec-B';
+var WW_BUILD = 'build 16Dec-D';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -4718,7 +4722,7 @@ function applyLean() {
   try { lean = localStorage.getItem('dcp_lean') !== '0'; } catch(e){}
   document.body.classList.toggle('lean', lean);
   var b = document.getElementById('lean-toggle');
-  if (b) b.textContent = lean ? '⋯ More' : '✕ Less';
+  if (b) b.textContent = lean ? '⋯' : '✕';
 }
 function toggleLean() {
   var lean = !document.body.classList.contains('lean');
@@ -7145,6 +7149,42 @@ function loadAgendaLabel() {
   _applyAgendaLabelUI(label);
 }
 // ─────────────────────────────────────────────────────────────────────────────
+function _checkTaskNotifs() {
+  const now = Date.now();
+  const lead = (settings.notifLeadMins !== undefined ? +settings.notifLeadMins : 10) || 0;
+  let fired = {};
+  try { fired = JSON.parse(localStorage.getItem('dcp_notif_fired') || '{}'); } catch (e) {}
+  let dirty = false;
+  Object.keys(fired).forEach(k => { if (now - fired[k] > 2 * 864e5) { delete fired[k]; dirty = true; } });
+  tasks.forEach(t => {
+    if (t.status === 'Done' || t.status === 'Cancelled' || !t.time || !t.date) return;
+    const due = new Date(t.date + 'T' + t.time + ':00').getTime();
+    if (isNaN(due)) return;
+    const who = (t.contact ? t.contact + ' — ' : '') + (t.agenda || (t.isPersonal ? '' : 'Task'));
+    // 1) coming up: from (due - lead) until due
+    if (lead > 0 && now >= due - lead * 60000 && now < due) {
+      const k = 'up_' + t.id + '_' + t.date + t.time;
+      if (!fired[k]) {
+        fired[k] = now; dirty = true;
+        const mins = Math.max(1, Math.round((due - now) / 60000));
+        notify(who + ' · in ' + mins + ' min (' + _fmt12(t.time) + ')', '⏰ Coming up');
+        toast('⏰ In ' + mins + ' min: ' + who, 'info');
+      }
+    }
+    // 2) due now: from due until 15 min after (so a late-waking app still tells you)
+    if (now >= due && now < due + 15 * 60000) {
+      const k = 'now_' + t.id + '_' + t.date + t.time;
+      if (!fired[k]) {
+        fired[k] = now; dirty = true;
+        notify(who + ' · ' + _fmt12(t.time), '🔔 Now');
+        toast('🔔 Now: ' + who, 'info');
+      }
+    }
+  });
+  if (dirty) { try { localStorage.setItem('dcp_notif_fired', JSON.stringify(fired)); } catch (e) {} }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { try { _checkTaskNotifs(); } catch (e) {} } });
+
 function scheduleAlarmChecks() {
   if (_alarmInterval) clearInterval(_alarmInterval);
   _alarmInterval = setInterval(() => {
@@ -7163,40 +7203,8 @@ function scheduleAlarmChecks() {
       localStorage.removeItem('digest_fired_' + _yesterday);
     }
 
-    // ── Pre-task "coming up" notifications ───────────────────────────────
-    const _leadMins = (settings.notifLeadMins !== undefined ? settings.notifLeadMins : 10);
-    if (_leadMins > 0) {
-      const _leadMs  = _leadMins * 60 * 1000;
-      const _target  = new Date(now.getTime() + _leadMs);
-      const _tgtHHMM = _target.getHours().toString().padStart(2,'0') + ':' + _target.getMinutes().toString().padStart(2,'0');
-      const _tgtDate = _target.toISOString().slice(0, 10);
-
-      tasks.forEach(t => {
-        if (t.status === 'Done') return;
-        if (!t.time) return;
-        if (t.date !== _tgtDate && t.date !== todayS) return; // only today's tasks
-        const _taskDate = t.date || todayS;
-        if (_taskDate !== _tgtDate) return;
-        if (t.time !== _tgtHHMM) return;
-
-        // Dedupe: fire once per task per target-time window (keyed on task time + date, not current time)
-        const _fireKey = '_leadFired_' + (t.id || t.agenda);
-        const _fireToken = _tgtHHMM + _tgtDate; // unique per task-time, not per check-time
-        if (t[_fireKey] === _fireToken) return;
-        t[_fireKey] = _fireToken;
-
-        const _contactLabel = t.contact ? t.contact + ' — ' : '';
-        const _timeLabel    = _fmt12(t.time);
-        const _leadLabel    = _leadMins < 60
-          ? _leadMins + ' min'
-          : (_leadMins === 60 ? '1 hr' : (_leadMins / 60) + ' hrs');
-        notify(
-          _contactLabel + (t.agenda || 'Task') + ' in ' + _leadLabel + ' (' + _timeLabel + ')',
-          '⏰ Coming Up — Zyps Task Pro'
-        );
-        toast('⏰ Coming up in ' + _leadLabel + ': ' + (t.agenda || 'Task'), 'info');
-      });
-    }
+    // ── Task notifications: "coming up" (lead time) and "now" ─────────────
+    _checkTaskNotifs();
 
     // ── Regular alarms ────────────────────────────────────────────────────
     alarms.forEach(a => {
@@ -7213,7 +7221,8 @@ function scheduleAlarmChecks() {
       if (a.repeat==='once') a.active = false;
       safeSave('dcp_alarms', JSON.stringify(alarms));
     });
-  }, 30000);
+  }, 15000);
+  try { _checkTaskNotifs(); } catch (e) {}
 }
 
 function _fireDailyDigestAlert() {
@@ -7361,20 +7370,13 @@ function notify(body, title) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   // Android Chrome requires service worker for notifications
   if (_swReg) {
-    // Post to SW — it calls showNotification which works on mobile
-    _swReg.active && _swReg.active.postMessage({
-      type: 'SHOW_NOTIFICATION',
-      title: title,
-      body: body,
-      tag: 'zyps-' + Date.now()
-    });
     // Also try via registration directly (handles SW not yet active edge case)
     _swReg.showNotification(title, {
       body: body,
       icon: '/icon-192.png',
       badge: '/icon-192.png',
       vibrate: [200, 100, 200],
-      tag: 'zyps-notif',
+      tag: 'zyps-' + Date.now(),
       renotify: true
     }).catch(() => {
       // Fallback: direct Notification (works on desktop)
@@ -7839,7 +7841,8 @@ document.querySelectorAll('.modal-overlay').forEach(el => {
 });
 
 // ── UTILITIES ─────────────────────────────────────────────────────────────────
-function todayStr() { return new Date().toISOString().slice(0,10); }
+function _localDate(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function todayStr() { return _localDate(new Date()); }
 function saveTasks() { safeSave('dcp_tasks', JSON.stringify(tasks)); safeSave('dcp_last_save', String(Date.now())); if (window.cloudSyncSoon) cloudSyncSoon(); }
 function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/\//g,'&#x2F;'); }
 function safeTel(s) {
@@ -10731,7 +10734,9 @@ function acceptDPDPConsent() {
   // ── task sync ──
   function remindAt(t) {
     if (!t.date || !t.time || /done|complete/i.test(t.status || '')) return null;
-    var d = new Date(t.date + 'T' + t.time + ':00'); return isNaN(d) ? null : d.toISOString();
+    var d = new Date(t.date + 'T' + t.time + ':00'); if (isNaN(d)) return null;
+    var lead = (settings && settings.notifLeadMins !== undefined) ? +settings.notifLeadMins || 0 : 10;
+    return new Date(d.getTime() - lead * 60000).toISOString();
   }
   var timer = null;
   window.cloudSyncSoon = function () { if (lg(LK) !== '1' || !sess()) return; clearTimeout(timer); timer = setTimeout(cloudPush, 2500); };
@@ -10740,16 +10745,25 @@ function acceptDPDPConsent() {
       var s = sess(); if (!s) return;
       var prev = []; try { prev = JSON.parse(lg(IDS) || '[]'); } catch (e) {}
       var now = tasks.map(function (t) { return String(t.id); });
-      var rows = tasks.map(function (t) {
+      var REM = 'dcp_cloud_rem', prevRem = {}; try { prevRem = JSON.parse(lg(REM) || '{}'); } catch (e) {}
+      var nowRem = {}, fresh = [], same = [];
+      tasks.forEach(function (t) {
         var d = Object.assign({}, t); delete d.personPhoto; delete d.cardPhoto;
-        return { user_id: s.uid, client_id: String(t.id), data: d, remind_at: remindAt(t), reminded: false, deleted: false, updated_at: new Date().toISOString() };
+        var id = String(t.id), ra = remindAt(t); nowRem[id] = ra || '';
+        var row = { user_id: s.uid, client_id: id, data: d, remind_at: ra, deleted: false, updated_at: new Date().toISOString() };
+        if (prevRem[id] !== nowRem[id]) {            // new task or time changed: (re)arm the reminder
+          row.reminded = !!ra && Date.parse(ra) < Date.now() - 30 * 60000; fresh.push(row);
+        } else same.push(row);                         // untouched: never reset "already reminded"
       });
+      var rows = same;
       prev.filter(function (id) { return now.indexOf(id) < 0; }).forEach(function (id) {
         rows.push({ user_id: s.uid, client_id: id, data: {}, remind_at: null, deleted: true, updated_at: new Date().toISOString() });
       });
-      if (!rows.length) return;
-      var r = await api('/rest/v1/tasks?on_conflict=user_id,client_id', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify(rows) });
-      if (r.ok) ls(IDS, JSON.stringify(now)); else say('☁️ sync failed ' + r.status);
+      if (!rows.length && !fresh.length) return;
+      var hdr = { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }, ok = true, last = 0;
+      if (rows.length) { var r1 = await api('/rest/v1/tasks?on_conflict=user_id,client_id', { method: 'POST', headers: hdr, body: JSON.stringify(rows) }); ok = ok && r1.ok; last = r1.status; }
+      if (fresh.length) { var r2 = await api('/rest/v1/tasks?on_conflict=user_id,client_id', { method: 'POST', headers: hdr, body: JSON.stringify(fresh) }); ok = ok && r2.ok; last = r2.status; }
+      if (ok) { ls(IDS, JSON.stringify(now)); ls(REM, JSON.stringify(nowRem)); } else say('☁️ sync failed ' + last);
     } catch (e) { say('☁️ sync error ' + e.message); }
   }
   window.cloudPull = async function () {
