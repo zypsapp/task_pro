@@ -4569,8 +4569,8 @@ function openAddModal(type) {
 
 function editTask(idx) {
   editIdx = idx;
-  const _db = document.getElementById('task-delete-btn'); if (_db) _db.style.display = '';
   const t = tasks[idx];
+  const _db = document.getElementById('task-delete-btn'); if (_db) _db.style.display = (t && t.teamTaskId) ? 'none' : '';
   _taskType = t.isPersonal ? 'personal' : 'crm';
   setTaskType(_taskType);
   document.getElementById('modal-title').textContent = t.isPersonal ? 'Edit Personal Task' : 'Edit Task';
@@ -4713,7 +4713,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 16Dec-S';
+var WW_BUILD = 'build 16Dec-T';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -9431,6 +9431,7 @@ let _deleteIdx = -1;
 function deleteTask(idx) {
   const t = tasks[idx];
   if (!t) return;
+  if (t.teamTaskId) { toast('This task was assigned to you. Only the person who assigned it can delete it. You can mark it done.', 'info'); return; }
   _deleteIdx = idx;
   const nameEl   = document.getElementById('del-confirm-name');
   const agendaEl = document.getElementById('del-confirm-agenda');
@@ -10996,7 +10997,7 @@ function acceptDPDPConsent() {
       var loc = tasks.filter(function (x) { return x.teamTaskId === t.id; })[0];
       if (!loc) {
         tasks.push({
-          id: Date.now() + Math.floor(Math.random() * 1000), teamTaskId: t.id, date: t.due_date || todayStr(), time: t.due_time || '',
+          id: Date.now() + Math.floor(Math.random() * 1000), teamTaskId: t.id, teamBy: t.assigned_by, date: t.due_date || todayStr(), time: t.due_time || '',
           isPersonal: false, contact: t.title, designation: 'Team task', org: T.team || '', mobile: '', email: '', linkedin: '',
           agenda: t.agenda || '', meeting: 'Other', status: t.status, nextAction: '', followup: '', priority: t.priority === 'High' ? 'High' : 'Normal',
           comments: '', personPhoto: null, cardPhoto: null
@@ -11308,7 +11309,7 @@ function acceptDPDPConsent() {
           (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
           (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + '</div>' + threadHtml(t) + '</div>' +
           '<button aria-label="Comments" onclick="teamThread(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + '</button>' +
-          ((admin || t.assigned_by === uid) ? '<button aria-label="Delete task" onclick="teamDelete(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">🗑️</button>' : '') + '</div>';
+          ((t.assigned_by === uid) ? '<button aria-label="Delete task" onclick="teamDelete(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">🗑️</button>' : '') + '</div>';
       });
       h += '</div>';
       h += '<div style="' + CARD + '">' + msgHtml(admin, uid) + '</div>';
@@ -11520,7 +11521,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
 // ═══ PLANS: personal vs Teams-only seat, activated automatically after Google sign-in ═══
 (function () {
   var css = document.createElement('style');
-  css.textContent = 'body.teamonly .nav-tab:not(#team2-tab):not([onclick*="settings"]):not(#lean-toggle){display:none!important}' +
+  css.textContent = 'body.teamonly .nav-tab.adv-tab,body.teamonly #lean-toggle{display:none!important}' +
     'body.teamonly #renewal-bar{display:none!important}body.teamonly [onclick*="openAddModal"]{display:none!important}';
   document.head.appendChild(css);
   function sessOk() { try { return !!(window.__sb && __sb.sess()); } catch (e) { return false; } }
@@ -11532,7 +11533,6 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     var teamOnly = !!(e.team && !e.personal);
     try { localStorage.setItem('dcp_team_only', teamOnly ? '1' : '0'); localStorage.setItem('dcp_ent_at', String(Date.now())); localStorage.setItem('dcp_ent', JSON.stringify(e)); } catch (x) {}
     document.body.classList.toggle('teamonly', teamOnly);
-    if (teamOnly && document.getElementById('app') && document.getElementById('app').style.display === 'block' && window.showPage) { var cur = document.querySelector('.page.active'); if (cur && cur.id !== 'page-team2' && cur.id !== 'page-settings') showPage('team2', document.getElementById('team2-tab')); }
     try { localStorage.setItem('dcp_cloud_linked', (e.personal || e.team) ? '1' : '0'); } catch (x) {}
     if (window.cloudRender) cloudRender();
   }
