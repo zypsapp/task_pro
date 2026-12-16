@@ -1952,7 +1952,8 @@ document.addEventListener('DOMContentLoaded', function() {
     <button class="nav-tab" onclick="showPage('all',this)"><span data-hi="📋 सभी संपर्क">📋 All Tasks</span></button>
     <button class="nav-tab adv-tab" onclick="showPage('kanban',this)"><span data-hi="🗂️ डील्स">🗂️ Deals</span></button>
     <button class="nav-tab adv-tab" onclick="showPage('analytics',this)"><span data-hi="📈 विश्लेषण">📈 Analytics</span></button>
-    <button class="nav-tab" onclick="showPage('reminders',this)"><span data-hi="⏰ अनुस्मारक">⏰ Reminders</span></button>
+    <button class="nav-tab" id="team2-tab" onclick="showPage('team2',this)"><span>👥 Team</span></button>
+    <button class="nav-tab adv-tab" onclick="showPage('reminders',this)"><span data-hi="⏰ अनुस्मारक">⏰ Reminders</span></button>
     <button class="nav-tab adv-tab" onclick="showPage('ai-draft',this)"><span data-hi="✍️ AI ड्राफ्ट">✍️ AI Draft</span></button>
     <button class="nav-tab" onclick="showPage('settings',this)"><span data-hi="⚙️ सेटिंग">⚙️ Settings</span></button>
     <button class="nav-tab adv-tab" id="team-nav-tab" onclick="showPage('team',this)" style="display:none"><span data-hi="👥 टीम">👥 Team</span></button>
@@ -2778,6 +2779,8 @@ document.addEventListener('DOMContentLoaded', function() {
     <!-- ══════════════════════════════════════════════════════════
          TEAM PAGE
     ══════════════════════════════════════════════════════════════ -->
+    <div class="page" id="page-team2"><div style="max-width:640px;margin:0 auto;padding-bottom:90px" id="team2-body"></div></div>
+
     <div class="page" id="page-team">
       <div class="section-title" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
         <span>👥 Team Tasks</span>
@@ -4108,6 +4111,7 @@ function showPage(p, tabEl) {
   if (p==='ai-draft') loadAIDropdown();
   if (p==='kanban') renderKanban();
   if (p==='analytics') renderAnalytics();
+  if (p==='team2' && window.teamOpen) { teamRender(); teamOpen(); }
   if (p==='team') { initTeamPage(); if (typeof _teamState !== 'undefined' && _teamState.teamId) refreshTeamTasks(); _teamBadgeClear(); }
   if (p==='settings') { _loadMyPlan(); _loadReferralUI(); setTimeout(_updateNotifPermUI, 100); }
 }
@@ -4682,7 +4686,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 16Dec-D';
+var WW_BUILD = 'build 16Dec-E';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -7843,7 +7847,7 @@ document.querySelectorAll('.modal-overlay').forEach(el => {
 // ── UTILITIES ─────────────────────────────────────────────────────────────────
 function _localDate(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
 function todayStr() { return _localDate(new Date()); }
-function saveTasks() { safeSave('dcp_tasks', JSON.stringify(tasks)); safeSave('dcp_last_save', String(Date.now())); if (window.cloudSyncSoon) cloudSyncSoon(); }
+function saveTasks() { safeSave('dcp_tasks', JSON.stringify(tasks)); safeSave('dcp_last_save', String(Date.now())); if (window.cloudSyncSoon) cloudSyncSoon(); if (window.teamAfterSave) teamAfterSave(); }
 function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/\//g,'&#x2F;'); }
 function safeTel(s) {
   if (!s) return '';
@@ -10728,7 +10732,7 @@ function acceptDPDPConsent() {
     var s = sess(), linked = lg(LK) === '1';
     el.innerHTML = !s ? 'Not signed in.' : ('Signed in as <b>' + (s.email || '') + '</b><br>' + (linked ? '✅ Licence linked. Cloud voice, sync and reminders are on.' : '⚠️ Licence not linked yet.'));
     var b = function (id, show) { var x = document.getElementById(id); if (x) x.style.display = show ? '' : 'none'; };
-    b('cloud-btn-in', !s); b('cloud-btn-act', !!s && !linked); b('cloud-btn-push', !!s && linked); b('cloud-btn-out', !!s);
+    b('cloud-btn-in', !s); b('cloud-btn-act', !!s && !linked); b('cloud-btn-push', !!s); b('cloud-btn-out', !!s);
   };
 
   // ── task sync ──
@@ -10853,6 +10857,7 @@ function acceptDPDPConsent() {
     }
   };
 
+  window.__sb = { api: api, sess: sess, URL: URL_ };
   // ── start-up ──
   window.addEventListener('load', function () {
     cloudRender();
@@ -10886,5 +10891,218 @@ function acceptDPDPConsent() {
     // phone-voice fallback has no promise to wait on: release when the toast goes away
     var iv = setInterval(function () { if (!document.getElementById('wake-active-toast')) { clearInterval(iv); ended(); } }, 500);
   });
+})();
+</script>
+<script>
+// ═══ TEAM (Supabase) — create team, invite by Google email, assign tasks, push both ways ═══
+(function () {
+  var S = function () { return window.__sb; };
+  var T = { team: null, teamId: null, role: null, members: [], tasks: [], ready: false, busy: false, err: '' };
+  var known = {};              // teamTaskId -> last status we know the server has
+  var poll = null;
+  function $(id) { return document.getElementById(id); }
+  function me() { var s = S() && S().sess(); return s ? s.uid : null; }
+  function nm(m) { return m.name || (m.email || '').split('@')[0]; }
+  function note(m, t) { try { toast(m, t || 'info'); } catch (e) {} }
+  async function rest(path, opt) {
+    var r = await S().api(path, opt);
+    var j = null; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error((j && (j.message || j.error)) || ('error ' + r.status));
+    return j;
+  }
+  var H = { 'Content-Type': 'application/json' };
+
+  async function load(quiet) {
+    if (!S() || !S().sess()) { T.ready = true; render(); return; }
+    if (T.busy) return; T.busy = true;
+    try {
+      await rest('/rest/v1/rpc/claim_invites', { method: 'POST', headers: H, body: '{}' });
+      var mine = await rest('/rest/v1/team_members?select=team_id,role,teams(name)&user_id=eq.' + me() + '&status=eq.active&limit=1');
+      if (!mine.length) { T.team = T.teamId = T.role = null; T.members = []; T.tasks = []; }
+      else {
+        T.teamId = mine[0].team_id; T.role = mine[0].role; T.team = mine[0].teams && mine[0].teams.name;
+        var all = await Promise.all([
+          rest('/rest/v1/team_members?select=id,user_id,email,name,role,status&team_id=eq.' + T.teamId + '&order=created_at'),
+          rest('/rest/v1/team_tasks?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=200')
+        ]);
+        T.members = all[0]; T.tasks = all[1];
+        mirror();
+      }
+      T.err = '';
+    } catch (e) { T.err = e.message; if (!quiet) note('Team: ' + e.message, 'error'); }
+    T.busy = false; T.ready = true; render();
+  }
+
+  // my assigned tasks also live in the normal Today/All lists so reminders and ticking work the same
+  function mirror() {
+    var uid = me(), changed = false;
+    T.tasks.filter(function (t) { return t.assigned_to === uid; }).forEach(function (t) {
+      var loc = tasks.filter(function (x) { return x.teamTaskId === t.id; })[0];
+      if (!loc) {
+        tasks.push({
+          id: Date.now() + Math.floor(Math.random() * 1000), teamTaskId: t.id, date: t.due_date || todayStr(), time: t.due_time || '',
+          isPersonal: false, contact: t.title, designation: 'Team task', org: T.team || '', mobile: '', email: '', linkedin: '',
+          agenda: t.agenda || '', meeting: 'Other', status: t.status, nextAction: '', followup: '', priority: t.priority === 'High' ? 'High' : 'Normal',
+          comments: '', personPhoto: null, cardPhoto: null
+        });
+        changed = true;
+      } else if (t.status === 'Done' && loc.status !== 'Done') { loc.status = 'Done'; changed = true; }
+      else if (t.status === 'Pending' && loc.status === 'Done' && known[t.id] !== 'Pending') { loc.status = 'Pending'; changed = true; }
+      known[t.id] = t.status;
+    });
+    if (changed) { try { safeSave('dcp_tasks', JSON.stringify(tasks)); renderToday(); renderAll(); renderStats(); } catch (e) {} }
+  }
+
+  // ticking a team task on the normal list updates the team
+  window.teamAfterSave = async function () {
+    if (!S() || !S().sess()) return;
+    for (var i = 0; i < tasks.length; i++) {
+      var t = tasks[i]; if (!t.teamTaskId) continue;
+      var want = t.status === 'Done' ? 'Done' : 'Pending';
+      if (known[t.teamTaskId] && known[t.teamTaskId] !== want) {
+        known[t.teamTaskId] = want;
+        try {
+          await rest('/rest/v1/rpc/set_team_task_status', { method: 'POST', headers: H, body: JSON.stringify({ p_id: t.teamTaskId, p_status: want }) });
+          if (want === 'Done') notify(t.teamTaskId, 'done');
+        } catch (e) { known[t.teamTaskId] = want === 'Done' ? 'Pending' : 'Done'; note('Could not update team: ' + e.message, 'error'); }
+      }
+    }
+  };
+  async function notify(id, ev) {
+    try { await S().api('/functions/v1/team-notify', { method: 'POST', headers: H, body: JSON.stringify({ taskId: id, event: ev }) }); } catch (e) {}
+  }
+
+  // ── actions ──
+  window.teamCreate = async function () {
+    var n = ($('tm-new-name') || {}).value || ''; n = n.trim(); if (!n) return note('Give your team a name', 'error');
+    try { await rest('/rest/v1/rpc/create_team', { method: 'POST', headers: H, body: JSON.stringify({ p_name: n }) }); note('Team created', 'success'); await load(); }
+    catch (e) { note('Could not create team: ' + e.message, 'error'); }
+  };
+  window.teamInvite = async function () {
+    var raw = ($('tm-emails') || {}).value || '';
+    var em = raw.split(/[\s,;]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(function (x) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); });
+    if (!em.length) return note('Enter at least one email', 'error');
+    try {
+      await rest('/rest/v1/team_members?on_conflict=team_id,email', { method: 'POST', headers: Object.assign({ Prefer: 'resolution=ignore-duplicates,return=minimal' }, H),
+        body: JSON.stringify(em.map(function (e) { return { team_id: T.teamId, email: e, role: 'member', status: 'invited' }; })) });
+      $('tm-emails').value = ''; note('Invited ' + em.length + '. Ask them to sign in with that Google account.', 'success'); await load(true);
+      window.__lastInvite = em;
+    } catch (e) { note('Invite failed: ' + e.message, 'error'); }
+  };
+  window.teamShare = function () {
+    var txt = 'Join my team "' + T.team + '" on Zyps Task Pro.\n1) Open https://task.zypsapp.com\n2) Settings → Cloud account → Sign in with Google (use the Gmail I invited)\nYour team tasks will appear in the Team tab.';
+    window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+  };
+  window.teamRemove = async function (id) {
+    if (!confirm('Remove this person from the team?')) return;
+    try { await rest('/rest/v1/team_members?id=eq.' + id, { method: 'DELETE' }); await load(true); } catch (e) { note(e.message, 'error'); }
+  };
+  window.teamAssign = async function () {
+    var to = $('tm-to').value, title = $('tm-title').value.trim();
+    if (!to) return note('Choose who gets the task', 'error'); if (!title) return note('Write the task', 'error');
+    var row = { team_id: T.teamId, assigned_by: me(), assigned_to: to, title: title, agenda: $('tm-agenda').value.trim() || null,
+      due_date: $('tm-date').value || null, due_time: $('tm-time').value || null, priority: $('tm-high').checked ? 'High' : 'Normal' };
+    try {
+      var r = await rest('/rest/v1/team_tasks', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify(row) });
+      note('Task assigned', 'success');
+      ['tm-title', 'tm-agenda', 'tm-date', 'tm-time'].forEach(function (i) { $(i).value = ''; }); $('tm-high').checked = false;
+      if (r && r[0]) notify(r[0].id, 'assigned');
+      await load(true);
+    } catch (e) { note('Could not assign: ' + e.message, 'error'); }
+  };
+  window.teamToggle = async function (id, done) {
+    try {
+      await rest('/rest/v1/rpc/set_team_task_status', { method: 'POST', headers: H, body: JSON.stringify({ p_id: id, p_status: done ? 'Done' : 'Pending' }) });
+      var loc = tasks.filter(function (x) { return x.teamTaskId === id; })[0]; if (loc) { loc.status = done ? 'Done' : 'Pending'; known[id] = loc.status; safeSave('dcp_tasks', JSON.stringify(tasks)); renderToday(); renderAll(); renderStats(); }
+      if (done) notify(id, 'done'); await load(true);
+    } catch (e) { note(e.message, 'error'); }
+  };
+  window.teamDelete = async function (id) {
+    if (!confirm('Delete this task for everyone?')) return;
+    try { await rest('/rest/v1/team_tasks?id=eq.' + id, { method: 'DELETE' }); await load(true); } catch (e) { note(e.message, 'error'); }
+  };
+  window.teamLeave = async function () {
+    if (!confirm('Leave this team?')) return;
+    try { await rest('/rest/v1/team_members?team_id=eq.' + T.teamId + '&user_id=eq.' + me(), { method: 'DELETE' }); await load(true); } catch (e) { note(e.message, 'error'); }
+  };
+  window.teamRefresh = function () { load(); };
+  window.teamOpen = function () { load(true); startPoll(); };
+  function startPoll() { if (poll) return; poll = setInterval(function () { if (!document.hidden && S() && S().sess()) load(true); }, 45000); }
+
+  // ── view ──
+  var IN = 'width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:14px;';
+  var CARD = 'background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px;';
+  function chip(t, c) { return '<span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;background:' + c + '22;color:' + c + '">' + esc(t) + '</span>'; }
+  function who(id) { var m = T.members.filter(function (x) { return x.user_id === id; })[0]; return m ? nm(m) : 'Someone'; }
+  function render() {
+    var el = $('team2-body'); if (!el) return;
+    var s = S() && S().sess(), h = '';
+    h += '<div style="display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px"><h2 style="font-size:18px;margin:0">👥 ' + (T.team ? esc(T.team) : 'Team') + '</h2>' +
+         (s ? '<button class="btn btn-secondary btn-sm" onclick="teamRefresh()">↻ Refresh</button>' : '') + '</div>';
+    if (!s) {
+      h += '<div style="' + CARD + '"><b>Sign in to use teams</b><p style="color:var(--muted);font-size:13px">Teams use your Google account so tasks reach your people instantly.</p><button class="btn btn-primary" onclick="cloudSignIn()">Sign in with Google</button></div>';
+    } else if (!T.ready) {
+      h += '<div style="color:var(--muted)">Loading…</div>';
+    } else if (T.err && !T.teamId) {
+      h += '<div style="' + CARD + 'border-color:var(--danger)"><b>Could not load the team</b><p style="color:var(--muted);font-size:13px">' + esc(T.err) + '</p><button class="btn btn-secondary btn-sm" onclick="teamRefresh()">Try again</button></div>';
+    } else if (!T.teamId) {
+      h += '<div style="' + CARD + '"><b>Start a team</b><p style="color:var(--muted);font-size:13px;margin:6px 0 10px">Create a team to assign tasks to your people. If someone invited you, sign in with the Gmail they used. Your team will appear here.</p>' +
+           '<input id="tm-new-name" style="' + IN + 'margin-bottom:10px" placeholder="Team name, e.g. Pune Sales"><button class="btn btn-primary" onclick="teamCreate()">Create team</button></div>';
+    } else {
+      var admin = T.role === 'admin', uid = me();
+      h += '<div style="color:var(--muted);font-size:12px;margin:-6px 0 10px">You are ' + (admin ? 'an admin' : 'a member') + '</div>';
+      if (admin) {
+        var act = T.members.filter(function (m) { return m.status === 'active'; });
+        h += '<div style="' + CARD + '"><b>Assign a task</b><div style="display:grid;gap:8px;margin-top:10px">' +
+          '<select id="tm-to" style="' + IN + '"><option value="">Choose person…</option>' + act.map(function (m) { return '<option value="' + m.user_id + '">' + esc(nm(m)) + (m.user_id === uid ? ' (me)' : '') + '</option>'; }).join('') + '</select>' +
+          '<input id="tm-title" style="' + IN + '" maxlength="200" placeholder="What needs to be done?">' +
+          '<textarea id="tm-agenda" rows="2" style="' + IN + '" maxlength="1000" placeholder="Details (optional)"></textarea>' +
+          '<div style="display:flex;gap:8px"><input id="tm-date" type="date" style="' + IN + '"><input id="tm-time" type="time" style="' + IN + '"></div>' +
+          '<label style="font-size:13px"><input id="tm-high" type="checkbox"> High priority</label>' +
+          '<button class="btn btn-primary" onclick="teamAssign()">Assign task</button></div></div>';
+      }
+      var mine = T.tasks.filter(function (t) { return t.assigned_to === uid; });
+      var lst = admin ? T.tasks : mine;
+      h += '<div style="' + CARD + '"><b>' + (admin ? 'All team tasks' : 'Your team tasks') + '</b>';
+      if (!lst.length) h += '<p style="color:var(--muted);font-size:13px;margin:8px 0 0">' + (admin ? 'Nothing assigned yet. Use “Assign a task” above.' : 'No tasks from your team yet. New ones will pop up here and in Today.') + '</p>';
+      lst.forEach(function (t) {
+        var done = t.status === 'Done', canTick = t.assigned_to === uid || admin;
+        h += '<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border)">' +
+          (canTick ? '<button aria-label="' + (done ? 'Mark not done' : 'Mark done') + '" onclick="teamToggle(\'' + t.id + '\',' + (!done) + ')" style="flex-shrink:0;width:28px;height:28px;border-radius:50%;border:2px solid ' + (done ? 'var(--success)' : 'var(--muted)') + ';background:' + (done ? 'var(--success)' : 'transparent') + ';color:#fff;cursor:pointer">' + (done ? '✓' : '') + '</button>' : '') +
+          '<div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px;' + (done ? 'text-decoration:line-through;opacity:.6' : '') + '">' + esc(t.title) + '</div>' +
+          (t.agenda ? '<div style="font-size:12px;margin-top:2px">' + esc(t.agenda) + '</div>' : '') +
+          '<div style="font-size:11px;color:var(--muted);margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
+          (admin ? '<span>→ ' + esc(who(t.assigned_to)) + '</span>' : '<span>from ' + esc(who(t.assigned_by)) + '</span>') +
+          (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
+          (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + '</div></div>' +
+          (admin ? '<button aria-label="Delete task" onclick="teamDelete(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">🗑️</button>' : '') + '</div>';
+      });
+      h += '</div>';
+      h += '<div style="' + CARD + '"><b>People</b>';
+      T.members.forEach(function (m) {
+        h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border)"><div style="width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
+          '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis">' + esc(nm(m)) + (m.user_id === uid ? ' (you)' : '') + '</div><div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">' + esc(m.email) + '</div></div>' +
+          (m.role === 'admin' ? chip('Admin', '#3b82f6') : '') + (m.status === 'invited' ? chip('Invited', '#f59e0b') : '') +
+          (admin && m.user_id !== uid ? '<button aria-label="Remove" onclick="teamRemove(\'' + m.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">✕</button>' : '') + '</div>';
+      });
+      if (admin) {
+        h += '<div style="margin-top:12px;display:grid;gap:8px"><textarea id="tm-emails" rows="2" style="' + IN + '" placeholder="Invite by Gmail — one or more, separated by commas"></textarea>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="teamInvite()">Invite</button><button class="btn btn-secondary btn-sm" onclick="teamShare()">💬 Send invite on WhatsApp</button></div>' +
+          '<div style="font-size:11px;color:var(--muted)">They sign in with that Gmail and the team appears. No email is sent by the app, so use the WhatsApp button.</div></div>';
+      } else h += '<div style="margin-top:10px"><button class="btn btn-secondary btn-sm" onclick="teamLeave()">Leave team</button></div>';
+      h += '</div>';
+      if (!(window.Notification && Notification.permission === 'granted')) h += '<div style="' + CARD + '"><b>🔔 Get alerts when the app is closed</b><p style="color:var(--muted);font-size:13px;margin:6px 0 10px">So new tasks reach you instantly.</p><button class="btn btn-primary btn-sm" onclick="cloudEnablePush()">Turn on alerts</button></div>';
+    }
+    el.innerHTML = h;
+  }
+  window.teamRender = render;
+
+  // open from a notification tap
+  window.addEventListener('load', function () {
+    render();
+    if (S() && S().sess()) { load(true); startPoll(); }
+    if (/[?&]notif=team/.test(location.search)) setTimeout(function () { var t = $('team2-tab'); if (t) t.click(); }, 800);
+  });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S() && S().sess()) load(true); });
 })();
 </script>
