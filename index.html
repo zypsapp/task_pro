@@ -1533,6 +1533,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
     <!-- ── STEP 1: Pick Plan (Trial / Monthly / Quarterly / Annual) ── -->
     <div id="ls-step1">
+      <div id="join-team-box" style="background:rgba(37,99,235,.08);border:1px solid rgba(37,99,235,.25);border-radius:12px;padding:12px 16px;margin-bottom:14px;display:flex;gap:12px;align-items:center">
+        <div style="font-size:26px">💬</div>
+        <div style="flex:1"><strong style="font-size:13px">Invited to a team?</strong><br><span style="font-size:11px;color:var(--muted)">Sign in with the Gmail your host invited. No licence needed for Team Bubble.</span><div id="join-team-msg" style="font-size:11px;color:var(--danger);margin-top:4px"></div></div>
+        <button class="btn btn-primary" style="width:auto;padding:8px 14px;font-size:12px" onclick="joinTeamSignIn()">Join team</button>
+      </div>
       <!-- Trial banner (only if not used) -->
       <div id="trial-fresh-banner" style="background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.25);border-radius:12px;padding:14px 16px;margin-bottom:16px;display:flex;gap:12px;align-items:center;cursor:pointer" onclick="startTrial()">
         <div style="font-size:28px">🎁</div>
@@ -4708,7 +4713,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 16Dec-R';
+var WW_BUILD = 'build 16Dec-S';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -5528,6 +5533,7 @@ function _runVoiceCommand(text) {
   _wwLog('cmd → "' + text + '"');
   var before = tasks.length;
   try { if (window.teamLocalVoice && teamLocalVoice(text)) { _wwLog('team assignment'); return; } } catch (e) {}
+  if (localStorage.getItem('dcp_team_only') === '1') { toast('With the Teams plan, voice can assign tasks to teammates only, e.g. “Assign call Sumit to Meena at 4”. Get a personal plan for your own tasks.', 'info'); return; }
   try { processVoiceCommand(text); }
   catch (e) { _wwLog('❌ command failed: ' + (e && e.message)); logError('processVoiceCommand', e); toast('Voice command failed: ' + (e && e.message), 'error'); return; }
   _wwLog(tasks.length > before ? '✅ task saved (' + tasks.length + ' total)' : 'ℹ️ command done, no task added');
@@ -7993,6 +7999,8 @@ function getLicenseStatus() {
   const key  = localStorage.getItem('dcp_license_key');
   const exp  = localStorage.getItem('dcp_license_expires');
   const plan = localStorage.getItem('dcp_license_plan') || '';
+  if ((!key || !exp) && localStorage.getItem('dcp_team_only') === '1' && Date.now() - (+localStorage.getItem('dcp_ent_at') || 0) < 7 * 864e5)
+    return { valid: true, plan: 'teams-member', daysLeft: 999, key: 'TEAM', expiresAt: null, teamOnly: true, trialUsed: false };
   if (!key || !exp) return { valid: false, trialUsed: !!localStorage.getItem('dcp_trial_used') };
   const expDate = new Date(exp);
   if (isNaN(expDate.getTime())) return { valid: false, reason: 'corrupt', trialUsed: !!localStorage.getItem('dcp_trial_used') };
@@ -9579,7 +9587,7 @@ function renderRenewalBar() {
   if (!bar || !fill) return;
 
   const lic = getLicenseStatus();
-  if (!lic.valid) { bar.style.display = 'none'; return; }
+  if (!lic.valid || lic.teamOnly) { bar.style.display = 'none'; return; }
 
   bar.style.display = 'block';
 
@@ -10879,6 +10887,7 @@ function acceptDPDPConsent() {
         note('Cloud voice unavailable (' + (j.error || r.status) + ').', 'error'); return; }
       say('☁️ heard: "' + (j.transcript || '') + '"');
       var k = j.task;
+      if (j.error === 'personal_plan_required') { note('With the Teams plan, voice can assign tasks to teammates only, e.g. “Assign call Sumit to Meena at 4”. Get a personal plan for your own tasks.', 'info'); return; }
       if (k && k.intent === 'cancel') { note('Cancelled'); return; }
       if (k && k.intent === 'add_task' && k.assignee && window.teamAssignVoice) { await teamAssignVoice(k, j.transcript); return; }
       if (k && k.intent === 'add_task' && (k.agenda || k.contact)) {
@@ -11507,5 +11516,55 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   };
   setTimeout(chk, 4000); setInterval(chk, 10 * 60 * 1000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) chk(); });
+})();
+// ═══ PLANS: personal vs Teams-only seat, activated automatically after Google sign-in ═══
+(function () {
+  var css = document.createElement('style');
+  css.textContent = 'body.teamonly .nav-tab:not(#team2-tab):not([onclick*="settings"]):not(#lean-toggle){display:none!important}' +
+    'body.teamonly #renewal-bar{display:none!important}body.teamonly [onclick*="openAddModal"]{display:none!important}';
+  document.head.appendChild(css);
+  function sessOk() { try { return !!(window.__sb && __sb.sess()); } catch (e) { return false; } }
+  async function ent() {
+    var r = await __sb.api('/rest/v1/rpc/my_entitlements', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (!r.ok) throw new Error('ent ' + r.status); return r.json();
+  }
+  function apply(e) {
+    var teamOnly = !!(e.team && !e.personal);
+    try { localStorage.setItem('dcp_team_only', teamOnly ? '1' : '0'); localStorage.setItem('dcp_ent_at', String(Date.now())); localStorage.setItem('dcp_ent', JSON.stringify(e)); } catch (x) {}
+    document.body.classList.toggle('teamonly', teamOnly);
+    if (teamOnly && document.getElementById('app') && document.getElementById('app').style.display === 'block' && window.showPage) { var cur = document.querySelector('.page.active'); if (cur && cur.id !== 'page-team2' && cur.id !== 'page-settings') showPage('team2', document.getElementById('team2-tab')); }
+    try { localStorage.setItem('dcp_cloud_linked', (e.personal || e.team) ? '1' : '0'); } catch (x) {}
+    if (window.cloudRender) cloudRender();
+  }
+  // main check: runs at start and after sign-in; links a saved licence key on its own
+  window.planCheck = async function () {
+    if (!sessOk()) return null;
+    try {
+      var e = await ent();
+      var key = (localStorage.getItem('dcp_license_key') || '').toUpperCase();
+      if (!e.personal && /^DCP-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(key)) {
+        try { await __sb.api('/functions/v1/activate-license', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: key }) }); e = await ent(); } catch (x) {}
+      }
+      apply(e); return e;
+    } catch (x) { return null; }
+  };
+  window.joinTeamSignIn = function () { try { localStorage.setItem('dcp_join_team', '1'); } catch (e) {} cloudSignIn(); };
+  // after coming back from Google on the licence screen: enter as a team member if the host's plan covers us
+  window.joinTeamFinish = async function () {
+    var msg = document.getElementById('join-team-msg');
+    var e = await planCheck();
+    if (e && e.team) { try { localStorage.removeItem('dcp_join_team'); } catch (x) {} bootApp(); return; }
+    if (e && msg) msg.textContent = 'This Gmail is not in a team with an active plan. Ask your host to invite it.';
+  };
+  function start() {
+    if (localStorage.getItem('dcp_team_only') === '1') document.body.classList.add('teamonly');
+    if (!sessOk()) return;
+    planCheck().then(function (e) {
+      var onLic = document.getElementById('license-screen') && document.getElementById('license-screen').style.display === 'block';
+      if (e && onLic && e.team) bootApp();
+      else if (e && !e.team && !e.personal && localStorage.getItem('dcp_join_team') === '1' && onLic) joinTeamFinish();
+    });
+  }
+  window.addEventListener('load', function () { setTimeout(start, 600); });
 })();
 </script>
