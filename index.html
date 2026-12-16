@@ -4256,6 +4256,7 @@ function taskCard(t, showDate) {
       ${more ? `<div class="tcard-more">${more}</div>` : ''}
       <div class="tcard-actions">
         <button class="btn btn-done btn-sm ${isDone ? 'undo' : ''}" onclick="quickDone(${realIdx})">${isDone ? '↩ Reopen' : '✓ Done'}</button>
+        ${isDone ? '' : `<button class="btn btn-secondary btn-sm" onclick="snoozeTask(${realIdx})">⏰ Snooze</button>`}
         ${actions}
         <button class="btn btn-secondary btn-sm" onclick="editTask(${realIdx})">✏️ Edit</button>
       </div>
@@ -4686,7 +4687,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 16Dec-H';
+var WW_BUILD = 'build 16Dec-J';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -7163,25 +7164,27 @@ function _checkTaskNotifs() {
   Object.keys(fired).forEach(k => { if (now - fired[k] > 2 * 864e5) { delete fired[k]; dirty = true; } });
   tasks.forEach(t => {
     if (t.status === 'Done' || t.status === 'Cancelled' || !t.time || !t.date) return;
-    const due = new Date(t.date + 'T' + t.time + ':00').getTime();
-    if (isNaN(due)) return;
+    const due0 = new Date(t.date + 'T' + t.time + ':00').getTime();
+    if (isNaN(due0)) return;
+    const su = t.snoozeUntil ? Date.parse(t.snoozeUntil) : 0;
+    const due = su > due0 ? su : due0;
     const who = (t.contact ? t.contact + ' — ' : '') + (t.agenda || (t.isPersonal ? '' : 'Task'));
     // 1) coming up: from (due - lead) until due
-    if (lead > 0 && now >= due - lead * 60000 && now < due) {
+    if (lead > 0 && !su && now >= due - lead * 60000 && now < due) {
       const k = 'up_' + t.id + '_' + t.date + t.time;
       if (!fired[k]) {
         fired[k] = now; dirty = true;
         const mins = Math.max(1, Math.round((due - now) / 60000));
-        notify(who + ' · in ' + mins + ' min (' + _fmt12(t.time) + ')', '⏰ Coming up');
+        notify(who + ' · in ' + mins + ' min (' + _fmt12(t.time) + ')', '⏰ Coming up', t.id);
         toast('⏰ In ' + mins + ' min: ' + who, 'info');
       }
     }
     // 2) due now: from due until 15 min after (so a late-waking app still tells you)
     if (now >= due && now < due + 15 * 60000) {
-      const k = 'now_' + t.id + '_' + t.date + t.time;
+      const k = 'now_' + t.id + '_' + t.date + t.time + '_' + su;
       if (!fired[k]) {
         fired[k] = now; dirty = true;
-        notify(who + ' · ' + _fmt12(t.time), '🔔 Now');
+        notify(who + ' · ' + _fmt12(t.time), '🔔 Now', t.id);
         toast('🔔 Now: ' + who, 'info');
       }
     }
@@ -7370,7 +7373,7 @@ function requestNotifPermission() {
 }
 
 // notify() — works on both desktop (direct Notification) and Android PWA (SW)
-function notify(body, title) {
+function notify(body, title, taskId) {
   title = title || 'Zyps Task Pro';
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   // Android Chrome requires service worker for notifications
@@ -7382,7 +7385,9 @@ function notify(body, title) {
       badge: '/icon-192.png',
       vibrate: [200, 100, 200],
       tag: 'zyps-' + Date.now(),
-      renotify: true
+      renotify: true,
+      actions: taskId ? [{ action: 's15', title: '⏰ 15 min' }, { action: 's60', title: '⏰ 1 hour' }] : [],
+      data: { taskId: taskId || null, url: '/?notif=today' }
     }).catch(() => {
       // Fallback: direct Notification (works on desktop)
       try { new Notification(title, { body }); } catch(e) {}
@@ -10739,6 +10744,8 @@ function acceptDPDPConsent() {
   // ── task sync ──
   function remindAt(t) {
     if (!t.date || !t.time || /done|complete/i.test(t.status || '')) return null;
+    var sn = t.snoozeUntil ? Date.parse(t.snoozeUntil) : 0;
+    if (sn > Date.now()) return new Date(sn).toISOString();
     var d = new Date(t.date + 'T' + t.time + ':00'); if (isNaN(d)) return null;
     var lead = (settings && settings.notifLeadMins !== undefined) ? +settings.notifLeadMins || 0 : 10;
     return new Date(d.getTime() - lead * 60000).toISOString();
@@ -10899,7 +10906,7 @@ function acceptDPDPConsent() {
 // ═══ TEAM (Supabase) — create team, invite by Google email, assign tasks, push both ways ═══
 (function () {
   var S = function () { return window.__sb; };
-  var T = { team: null, teamId: null, owner: null, role: null, members: [], tasks: [], ready: false, busy: false, err: '' };
+  var T = { team: null, teamId: null, owner: null, role: null, members: [], tasks: [], msgs: [], range: 30, ready: false, busy: false, err: '' };
   var known = {};              // teamTaskId -> last status we know the server has
   var poll = null;
   function $(id) { return document.getElementById(id); }
@@ -10920,15 +10927,16 @@ function acceptDPDPConsent() {
     try {
       await rest('/rest/v1/rpc/claim_invites', { method: 'POST', headers: H, body: '{}' });
       var mine = await rest('/rest/v1/team_members?select=team_id,role,teams(name,owner_id)&user_id=eq.' + me() + '&status=eq.active&limit=1');
-      if (!mine.length) { T.team = T.teamId = T.role = null; T.members = []; T.tasks = []; }
+      if (!mine.length) { T.team = T.teamId = T.role = null; T.members = []; T.tasks = []; T.msgs = []; }
       else {
         T.teamId = mine[0].team_id; T.role = mine[0].role; T.team = mine[0].teams && mine[0].teams.name; T.owner = mine[0].teams && mine[0].teams.owner_id;
         var all = await Promise.all([
           rest('/rest/v1/team_members?select=id,user_id,email,name,role,status&team_id=eq.' + T.teamId + '&order=created_at'),
-          rest('/rest/v1/team_tasks?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=200')
+          rest('/rest/v1/team_tasks?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=200'),
+          rest('/rest/v1/team_messages?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=60')
         ]);
-        T.members = all[0]; T.tasks = all[1];
-        mirror();
+        T.members = all[0]; T.tasks = all[1]; T.msgs = all[2];
+        mirror(); markSeen(); badge();
       }
       T.err = '';
     } catch (e) { T.err = e.message; if (!quiet) note('Team: ' + e.message, 'error'); }
@@ -10970,8 +10978,8 @@ function acceptDPDPConsent() {
       }
     }
   };
-  async function notify(id, ev) {
-    try { await S().api('/functions/v1/team-notify', { method: 'POST', headers: H, body: JSON.stringify({ taskId: id, event: ev }) }); } catch (e) {}
+  async function notify(id, ev, isMsg) {
+    try { await S().api('/functions/v1/team-notify', { method: 'POST', headers: H, body: JSON.stringify(isMsg ? { messageId: id, event: ev } : { taskId: id, event: ev }) }); } catch (e) {}
   }
 
   // ── actions ──
@@ -11028,7 +11036,7 @@ function acceptDPDPConsent() {
     try { await rest('/rest/v1/team_members?team_id=eq.' + T.teamId + '&user_id=eq.' + me(), { method: 'DELETE' }); await load(true); } catch (e) { note(e.message, 'error'); }
   };
   window.teamRefresh = function () { load(); };
-  window.teamOpen = function () { load(true); startPoll(); };
+  window.teamOpen = function () { load(true).then(markRead); startPoll(); };
   function startPoll() { if (poll) return; poll = setInterval(function () { if (!document.hidden && S() && S().sess()) load(true); }, 45000); }
 
   // ── people: label, voice names, resolution ──
@@ -11097,6 +11105,79 @@ function acceptDPDPConsent() {
     catch (e) { note(e.message === 'only_host' ? 'Only the host can do this' : e.message, 'error'); }
   };
 
+
+  // ── messages ──
+  function lastRead() { return +(localStorage.getItem('dcp_msg_read_' + T.teamId) || 0); }
+  function unread() { var uid = me(), lr = lastRead(); return T.msgs.filter(function (m) { return m.sender_id !== uid && Date.parse(m.created_at) > lr; }).length; }
+  function badge() {
+    var t = document.getElementById('team2-tab'); if (!t) return;
+    var n = unread(); var sp = t.querySelector('span'); if (sp) sp.innerHTML = '💬 Bubble' + (n ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + (n > 9 ? '9+' : n) + '</b>' : '');
+  }
+  function markRead() { if (T.teamId) { try { localStorage.setItem('dcp_msg_read_' + T.teamId, String(Date.now())); } catch (e) {} } badge(); }
+  window.teamSend = async function () {
+    var to = $('tm-mto').value, body = $('tm-mbody').value.trim();
+    if (!body) return note('Type a message', 'error');
+    try {
+      var r = await rest('/rest/v1/team_messages', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H),
+        body: JSON.stringify({ team_id: T.teamId, sender_id: me(), to_user: to || null, body: body.slice(0, 2000) }) });
+      $('tm-mbody').value = ''; if (r && r[0]) notify(r[0].id, 'message', true); await load(true); markRead();
+    } catch (e) { note('Could not send: ' + e.message, 'error'); }
+  };
+  window.teamDelMsg = async function (id) { try { await rest('/rest/v1/team_messages?id=eq.' + id, { method: 'DELETE' }); await load(true); } catch (e) { note(e.message, 'error'); } };
+  async function markSeen() {
+    var uid = me(), ids = T.tasks.filter(function (t) { return t.assigned_to === uid && !t.seen_at; }).map(function (t) { return t.id; });
+    if (!ids.length) return;
+    try { await rest('/rest/v1/rpc/mark_tasks_seen', { method: 'POST', headers: H, body: JSON.stringify({ p_ids: ids }) }); } catch (e) {}
+  }
+  // ── analytics ──
+  function dueAt(t) { return t.due_date ? new Date(t.due_date + 'T' + (t.due_time || '23:59') + ':00').getTime() : null; }
+  function stats(list) {
+    var now = Date.now(), r = { assigned: 0, onTime: 0, late: 0, pending: 0, overdue: 0 };
+    list.forEach(function (t) {
+      r.assigned++;
+      var d = dueAt(t);
+      if (t.status === 'Done') { var dn = t.done_at ? Date.parse(t.done_at) : now; (d === null || dn <= d) ? r.onTime++ : r.late++; }
+      else (d !== null && d < now) ? r.overdue++ : r.pending++;
+    });
+    return r;
+  }
+  window.teamRange = function (v) { T.range = +v; render(); };
+  function inRange(t) { return !T.range || Date.parse(t.created_at) >= Date.now() - T.range * 864e5; }
+  function bar(r) {
+    var tot = r.assigned || 1, seg = function (n, c) { return n ? '<span style="display:block;height:100%;width:' + (n * 100 / tot) + '%;background:' + c + '"></span>' : ''; };
+    return '<div style="display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--surface)">' + seg(r.onTime, '#22c55e') + seg(r.late, '#f59e0b') + seg(r.pending, '#3b82f6') + seg(r.overdue, '#ef4444') + '</div>';
+  }
+  function statsHtml(admin, uid) {
+    var list = T.tasks.filter(inRange).filter(function (t) { return admin ? true : t.assigned_to === uid; });
+    var all = stats(list), pct = (all.onTime + all.late) ? Math.round(all.onTime * 100 / (all.onTime + all.late)) : null;
+    var tile = function (n, l, c) { return '<div style="flex:1;min-width:70px;background:var(--surface);border-radius:10px;padding:8px 6px;text-align:center"><div style="font-size:20px;font-weight:700;color:' + c + '">' + n + '</div><div style="font-size:10px;color:var(--muted)">' + l + '</div></div>'; };
+    var h = '<div style="display:flex;justify-content:space-between;align-items:center"><b>📊 ' + (admin ? 'Team stats' : 'My stats') + '</b><select onchange="teamRange(this.value)" style="' + IN + 'width:auto;padding:6px 8px;font-size:12px">' +
+      [[7, 'Last 7 days'], [30, 'Last 30 days'], [0, 'All time']].map(function (o) { return '<option value="' + o[0] + '"' + (T.range === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">' + tile(all.assigned, 'Assigned', 'var(--text)') + tile(all.onTime, 'On time', '#22c55e') + tile(all.late, 'Late', '#f59e0b') + tile(all.pending, 'Pending', '#3b82f6') + tile(all.overdue, 'Overdue', '#ef4444') + '</div>' + bar(all) +
+      '<div style="font-size:12px;color:var(--muted);margin-top:6px">' + (pct === null ? 'No finished tasks in this period yet.' : pct + '% of finished tasks were completed on time.') + '</div>';
+    if (admin) {
+      var byUser = {}; list.forEach(function (t) { (byUser[t.assigned_to] = byUser[t.assigned_to] || []).push(t); });
+      var rows = Object.keys(byUser).map(function (u) { return { u: u, s: stats(byUser[u]) }; }).sort(function (a, b) { return b.s.assigned - a.s.assigned; });
+      if (rows.length) h += '<div style="margin-top:12px;border-top:1px solid var(--border)">' + rows.map(function (x) {
+        return '<div style="padding:8px 0;border-bottom:1px solid var(--border)"><div style="display:flex;justify-content:space-between;font-size:13px"><b>' + esc(who(x.u)) + '</b><span style="color:var(--muted)">' + x.s.assigned + ' assigned</span></div>' + bar(x.s) +
+          '<div style="font-size:11px;color:var(--muted);margin-top:4px">✅ ' + x.s.onTime + ' on time · 🕒 ' + x.s.late + ' late · ⏳ ' + x.s.pending + ' pending · 🔴 ' + x.s.overdue + ' overdue</div></div>'; }).join('') + '</div>';
+    }
+    return h;
+  }
+  function msgHtml(admin, uid) {
+    var opts = (admin ? '<option value="">📣 Everyone (broadcast)</option>' : '') + active().filter(function (m) { return m.user_id !== uid; }).map(function (m) { return '<option value="' + m.user_id + '">' + esc(nm(m)) + ' · ' + esc(m.email) + '</option>'; }).join('');
+    var h = '<b>💬 Messages</b><div style="display:grid;gap:8px;margin:10px 0"><select id="tm-mto" style="' + IN + '">' + opts + '</select>' +
+      '<textarea id="tm-mbody" rows="2" maxlength="2000" style="' + IN + '" placeholder="' + (admin ? 'Message your team…' : 'Message a teammate…') + '"></textarea><button class="btn btn-primary" onclick="teamSend()">Send</button></div>';
+    if (!T.msgs.length) return h + '<div style="font-size:13px;color:var(--muted)">No messages yet.</div>';
+    T.msgs.slice(0, 30).forEach(function (m) {
+      var mine = m.sender_id === uid, dt = new Date(m.created_at);
+      h += '<div style="display:flex;' + (mine ? 'justify-content:flex-end' : '') + ';margin:6px 0"><div style="max-width:85%;background:' + (mine ? 'var(--accent)' : 'var(--surface)') + ';color:' + (mine ? '#fff' : 'var(--text)') + ';border-radius:14px;padding:8px 12px;font-size:14px;word-break:break-word">' +
+        '<div style="font-size:10px;opacity:.75;margin-bottom:2px">' + (mine ? 'You' : esc(who(m.sender_id))) + (m.to_user ? (mine ? ' → ' + esc(who(m.to_user)) : '') : ' · 📣 everyone') + ' · ' + dt.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>' + esc(m.body) +
+        ((mine || admin) ? ' <button aria-label="Delete message" onclick="teamDelMsg(\'' + m.id + '\')" style="background:none;border:none;color:inherit;opacity:.6;cursor:pointer;font-size:12px">🗑️</button>' : '') + '</div></div>';
+    });
+    return h;
+  }
+
   // ── view ──
   var IN = 'width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:14px;';
   var CARD = 'background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px;';
@@ -11142,10 +11223,12 @@ function acceptDPDPConsent() {
           '<div style="font-size:11px;color:var(--muted);margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
           (t.assigned_to === uid ? '<span>from ' + esc(who(t.assigned_by)) + '</span>' : '<span>→ ' + esc(who(t.assigned_to)) + '</span>') +
           (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
-          (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + '</div></div>' +
+          (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + '</div></div>' +
           ((admin || t.assigned_by === uid) ? '<button aria-label="Delete task" onclick="teamDelete(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">🗑️</button>' : '') + '</div>';
       });
       h += '</div>';
+      h += '<div style="' + CARD + '">' + msgHtml(admin, uid) + '</div>';
+      h += '<div style="' + CARD + '">' + statsHtml(admin, uid) + '</div>';
       h += '<div style="' + CARD + '"><b>People</b>';
       T.members.forEach(function (m) {
         h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border)"><div style="width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
@@ -11174,5 +11257,55 @@ function acceptDPDPConsent() {
     if (/[?&]notif=team/.test(location.search)) setTimeout(function () { var t = $('team2-tab'); if (t) t.click(); }, 800);
   });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S() && S().sess()) load(true); });
+})();
+
+// ═══ SNOOZE: 15 / 30 / 60 minutes or custom ═══
+(function () {
+  function apply(t, mins) {
+    t.snoozeUntil = new Date(Date.now() + mins * 60000).toISOString();
+    if (t.status === 'Done') t.status = 'Pending';
+    try { saveTasks(); renderToday(); renderAll(); } catch (e) {}
+    var at = new Date(t.snoozeUntil);
+    toast('⏰ Snoozed until ' + at.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }), 'success');
+  }
+  window.snoozeTask = function (idx) {
+    var t = tasks[idx]; if (!t) return;
+    var old = document.getElementById('snz-sheet'); if (old) old.remove();
+    var d = document.createElement('div'); d.id = 'snz-sheet';
+    d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px';
+    var B = 'width:100%;margin-top:8px;padding:12px;font-size:15px';
+    d.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:420px"><b>⏰ Snooze “' + esc(t.contact || t.agenda || 'task') + '”</b>' +
+      '<div style="display:flex;gap:8px;margin-top:10px">' + [15, 30, 60].map(function (m) { return '<button class="btn btn-secondary" data-m="' + m + '" style="flex:1;padding:12px">' + (m === 60 ? '1 hour' : m + ' min') + '</button>'; }).join('') + '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px"><input id="snz-c" type="number" min="1" max="1440" inputmode="numeric" placeholder="Custom minutes" style="flex:1;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text)"><button class="btn btn-primary" data-m="c">Snooze</button></div>' +
+      '<button class="btn btn-secondary" data-m="x" style="' + B + '">Cancel</button></div>';
+    d.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (e.target === d) return d.remove(); if (!b) return;
+      var m = b.getAttribute('data-m'); if (m === 'x') return d.remove();
+      var n = m === 'c' ? Math.round(+document.getElementById('snz-c').value) : +m;
+      if (!(n >= 1 && n <= 1440)) return toast('Enter 1 to 1440 minutes', 'error');
+      d.remove(); apply(t, n);
+    });
+    document.body.appendChild(d);
+  };
+  function byId(id) { return tasks.filter(function (x) { return String(x.id) === String(id); })[0]; }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) {
+    var m = e.data || {};
+    if (m.type === 'SNOOZE') { var t = byId(m.taskId); if (t) apply(t, m.minutes); }
+    if (m.type === 'OPEN_URL') { try { handleParams(new URL(m.url, location.origin).search); } catch (x) {} }
+  });
+  // opened from a notification: ?snoozeLocal=<id>&m=15 (button) or ?snooze=<cloud row id> (tap)
+  async function handleParams(q) {
+    var p = new URLSearchParams(q);
+    if (p.get('snoozeLocal')) { var t = byId(p.get('snoozeLocal')), n = +p.get('m') || 15; if (t) apply(t, n); }
+    else if (p.get('snooze') && window.__sb && __sb.sess()) {
+      try {
+        var r = await __sb.api('/rest/v1/tasks?select=client_id&id=eq.' + encodeURIComponent(p.get('snooze')));
+        var j = await r.json(); var t2 = j[0] && byId(j[0].client_id);
+        if (t2) window.snoozeTask(tasks.indexOf(t2));
+      } catch (x) {}
+    }
+    if (/notif=team/.test(q)) { var tb = document.getElementById('team2-tab'); if (tb) tb.click(); }
+  }
+  window.addEventListener('load', function () { setTimeout(function () { if (location.search) handleParams(location.search); }, 1500); });
 })();
 </script>
