@@ -476,6 +476,10 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
   .tcard-list { display:flex; flex-direction:column; gap:10px; padding-bottom:90px; }
   .tcard-day { font-size:11px; font-weight:700; letter-spacing:.5px; color:var(--muted); text-transform:uppercase; padding:10px 4px 2px; display:flex; justify-content:space-between; align-items:center; }
   .tcard-day.overdue { color:var(--danger); }
+  .tsec.prev .tcard { background:rgba(245,158,11,.10); border-color:rgba(245,158,11,.45); }
+  .tsec.prev .tcard-day { color:#f59e0b; }
+  .tsec.done { opacity:.75; }
+  .tsec.tom .tcard-day, .tsec.dat .tcard-day { color:var(--muted); }
   .tcard { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:12px 12px 10px; display:flex; gap:12px; position:relative; overflow:hidden; }
   .tcard::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--accent); }
   .tcard.personal::before { background:var(--success); }
@@ -4290,20 +4294,32 @@ function _groupedCards(list, showDate) {
 
 // ── TODAY ───────────────────────────────────────────────────────────────────
 function renderToday() {
-  const today    = todayStr();
-  const todayAll = tasks.filter(t => {
-    if (t.isPersonal) return t.date === today;
-    const fu = t.followup || '';
-    if (fu) return fu <= today;
-    return t.date === today;
-  });
+  const today = todayStr();
+  const addDays = (n) => { const d = new Date(today + 'T12:00:00'); d.setDate(d.getDate() + n); return _localDate(d); };
+  const tom = addDays(1), dat = addDays(2);
+  const byKey = (a, b) => _taskKey(a) < _taskKey(b) ? -1 : _taskKey(a) > _taskKey(b) ? 1 : 0;
+  const eff = (t) => { const fu = t.followup || ''; return (!t.isPersonal && fu && t.status !== 'Done') ? (fu < today ? fu : fu > today ? fu : today) : (t.date || ''); };
+  const open = tasks.filter(t => t.status !== 'Done' && t.status !== 'Cancelled');
+  const sec = {
+    today: open.filter(t => eff(t) === today).sort(byKey),
+    prev:  open.filter(t => eff(t) && eff(t) < today).sort(byKey),
+    tom:   open.filter(t => eff(t) === tom).sort(byKey),
+    dat:   open.filter(t => eff(t) === dat).sort(byKey),
+    done:  tasks.filter(t => t.status === 'Done' && t.date === today).sort(byKey),
+  };
   const empty = document.getElementById('today-empty');
   const list  = document.getElementById('today-list');
-  if (!todayAll.length) { list.innerHTML=''; empty.style.display='block'; return; }
+  const total = Object.values(sec).reduce((n, a) => n + a.length, 0);
+  if (!total) { list.innerHTML = ''; empty.style.display = 'block'; return; }
   empty.style.display = 'none';
-  // One chronological list: personal + CRM together, by date then time
-  const sorted = todayAll.slice().sort((a, b) => _taskKey(a) < _taskKey(b) ? -1 : _taskKey(a) > _taskKey(b) ? 1 : 0);
-  list.innerHTML = _groupedCards(sorted, false);
+  const fmt = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'short' });
+  const block = (cls, title, arr) => arr.length ? `<div class="tsec ${cls}"><div class="tcard-day ${cls === 'prev' ? 'overdue' : ''}">${esc(title)} · ${arr.length}</div>${arr.map(t => taskCard(t, cls === 'prev')).join('')}</div>` : '';
+  list.innerHTML =
+    (sec.today.length ? block('today', 'Today – pending', sec.today) : (sec.prev.length || sec.tom.length ? '<div class="tcard-day" style="color:var(--muted)">Nothing else pending today 🎉</div>' : '')) +
+    block('prev', 'Earlier – still pending', sec.prev) +
+    block('tom', 'Tomorrow – ' + fmt(tom), sec.tom) +
+    block('dat', 'Day after – ' + fmt(dat), sec.dat) +
+    block('done', 'Done today', sec.done);
   renderStats();
 }
 
@@ -4692,7 +4708,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 16Dec-N';
+var WW_BUILD = 'build 16Dec-O';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
