@@ -1952,7 +1952,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <button class="nav-tab" onclick="showPage('all',this)"><span data-hi="📋 सभी संपर्क">📋 All Tasks</span></button>
     <button class="nav-tab adv-tab" onclick="showPage('kanban',this)"><span data-hi="🗂️ डील्स">🗂️ Deals</span></button>
     <button class="nav-tab adv-tab" onclick="showPage('analytics',this)"><span data-hi="📈 विश्लेषण">📈 Analytics</span></button>
-    <button class="nav-tab" id="team2-tab" onclick="showPage('team2',this)"><span>👥 Team</span></button>
+    <button class="nav-tab" id="team2-tab" onclick="showPage('team2',this)"><span>💬 Bubble</span></button>
     <button class="nav-tab adv-tab" onclick="showPage('reminders',this)"><span data-hi="⏰ अनुस्मारक">⏰ Reminders</span></button>
     <button class="nav-tab adv-tab" onclick="showPage('ai-draft',this)"><span data-hi="✍️ AI ड्राफ्ट">✍️ AI Draft</span></button>
     <button class="nav-tab" onclick="showPage('settings',this)"><span data-hi="⚙️ सेटिंग">⚙️ Settings</span></button>
@@ -4686,7 +4686,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 16Dec-G';
+var WW_BUILD = 'build 16Dec-H';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11105,7 +11105,7 @@ function acceptDPDPConsent() {
   function render() {
     var el = $('team2-body'); if (!el) return;
     var s = S() && S().sess(), h = '';
-    h += '<div style="display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px"><h2 style="font-size:18px;margin:0">👥 ' + (T.team ? esc(T.team) : 'Team') + '</h2>' +
+    h += '<div style="display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px"><h2 style="font-size:18px;margin:0">💬 ' + (T.team ? esc(T.team) : 'Team Bubble') + '</h2>' +
          (s ? '<button class="btn btn-secondary btn-sm" onclick="teamRefresh()">↻ Refresh</button>' : '') + '</div>';
     if (!s) {
       h += '<div style="' + CARD + '"><b>Sign in to use teams</b><p style="color:var(--muted);font-size:13px">Teams use your Google account so tasks reach your people instantly.</p><button class="btn btn-primary" onclick="cloudSignIn()">Sign in with Google</button></div>';
@@ -11114,8 +11114,8 @@ function acceptDPDPConsent() {
     } else if (T.err && !T.teamId) {
       h += '<div style="' + CARD + 'border-color:var(--danger)"><b>Could not load the team</b><p style="color:var(--muted);font-size:13px">' + esc(T.err) + '</p><button class="btn btn-secondary btn-sm" onclick="teamRefresh()">Try again</button></div>';
     } else if (!T.teamId) {
-      h += '<div style="' + CARD + '"><b>Start a team</b><p style="color:var(--muted);font-size:13px;margin:6px 0 10px">Create a team to assign tasks to your people. If someone invited you, sign in with the Gmail they used. Your team will appear here.</p>' +
-           '<input id="tm-new-name" style="' + IN + 'margin-bottom:10px" placeholder="Team name, e.g. Pune Sales"><button class="btn btn-primary" onclick="teamCreate()">Create team</button></div>';
+      h += '<div style="' + CARD + '"><b>Start a Team Bubble</b><p style="color:var(--muted);font-size:13px;margin:6px 0 10px">Create a Team Bubble to assign tasks to your people. If someone invited you, sign in with the Gmail they used. Your team will appear here.</p>' +
+           '<input id="tm-new-name" style="' + IN + 'margin-bottom:10px" placeholder="Team name, e.g. Pune Sales"><button class="btn btn-primary" onclick="teamCreate()">Create Team Bubble</button></div>';
     } else {
       var admin = T.role === 'admin', uid = me();
       h += '<div style="color:var(--muted);font-size:12px;margin:-6px 0 10px">You are ' + (admin ? 'an admin' : 'a member') + '</div>';
