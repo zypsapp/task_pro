@@ -4708,7 +4708,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 16Dec-P';
+var WW_BUILD = 'build 16Dec-Q';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11038,6 +11038,13 @@ function acceptDPDPConsent() {
     var txt = 'Join my team "' + T.team + '" on Zyps Task Pro.\n1) Open https://task.zypsapp.com\n2) Settings → Cloud account → Sign in with Google (use the Gmail I invited)\nYour team tasks will appear in the Team tab.';
     window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
   };
+  window.teamMail = function () {
+    var to = T.members.filter(function (m) { return m.status === 'invited' && m.email; }).map(function (m) { return m.email; });
+    if (!to.length) return note('Invite someone first, then send the email', 'info');
+    var sub = 'Join "' + T.team + '" on Zyps Task Pro (Team Bubble)';
+    var body = 'Hi,\n\nI have added you to our team "' + T.team + '" on Zyps Task Pro.\n\n1) Open https://task.zypsapp.com on your phone (Chrome)\n2) Tap Team Bubble, then Sign in with Google. Use this Gmail address.\n3) Our team tasks and chat will appear.\n\nThanks';
+    location.href = 'mailto:?bcc=' + encodeURIComponent(to.join(',')) + '&subject=' + encodeURIComponent(sub) + '&body=' + encodeURIComponent(body);
+  };
   window.teamRemove = async function (id) {
     if (!confirm('Remove this person from the team?')) return;
     try { await rest('/rest/v1/team_members?id=eq.' + id, { method: 'DELETE' }); await load(true); } catch (e) { note(e.message, 'error'); }
@@ -11302,8 +11309,8 @@ function acceptDPDPConsent() {
       });
       if (admin) {
         h += '<div style="margin-top:12px;display:grid;gap:8px"><textarea id="tm-emails" rows="2" style="' + IN + '" placeholder="Invite by Gmail — one or more, separated by commas"></textarea>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="teamInvite()">Invite</button><button class="btn btn-secondary btn-sm" onclick="teamShare()">💬 Send invite on WhatsApp</button></div>' +
-          '<div style="font-size:11px;color:var(--muted)">They sign in with that Gmail and the team appears. No email is sent by the app, so use the WhatsApp button.</div></div>';
+          '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="teamInvite()">Invite</button><button class="btn btn-secondary btn-sm" onclick="teamShare()">💬 WhatsApp invite</button><button class="btn btn-secondary btn-sm" onclick="teamMail()">✉️ Email invite</button></div>' +
+          '<div style="font-size:11px;color:var(--muted)">They sign in with that Gmail and the team appears. The app does not send emails by itself. After you tap Invite, use WhatsApp or Email to send the invite from your own phone. They are added the moment they sign in with that Gmail.</div></div>';
       }
       if (!host) h += '<div style="margin-top:10px"><button class="btn btn-secondary btn-sm" onclick="teamLeave()">Leave team</button></div>';
       h += '</div>';
