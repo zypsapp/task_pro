@@ -1952,7 +1952,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <button class="nav-tab" onclick="showPage('all',this)"><span data-hi="📋 सभी संपर्क">📋 All Tasks</span></button>
     <button class="nav-tab adv-tab" onclick="showPage('kanban',this)"><span data-hi="🗂️ डील्स">🗂️ Deals</span></button>
     <button class="nav-tab adv-tab" onclick="showPage('analytics',this)"><span data-hi="📈 विश्लेषण">📈 Analytics</span></button>
-    <button class="nav-tab" id="team2-tab" onclick="showPage('team2',this)"><span>💬 Bubble</span></button>
+    <button class="nav-tab" id="team2-tab" onclick="showPage('team2',this)"><span>💬 Team Bubble</span></button>
     <button class="nav-tab adv-tab" onclick="showPage('reminders',this)"><span data-hi="⏰ अनुस्मारक">⏰ Reminders</span></button>
     <button class="nav-tab adv-tab" onclick="showPage('ai-draft',this)"><span data-hi="✍️ AI ड्राफ्ट">✍️ AI Draft</span></button>
     <button class="nav-tab" onclick="showPage('settings',this)"><span data-hi="⚙️ सेटिंग">⚙️ Settings</span></button>
@@ -4692,7 +4692,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 16Dec-M';
+var WW_BUILD = 'build 16Dec-N';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -10696,6 +10696,15 @@ function acceptDPDPConsent() {
   function sess() { try { return JSON.parse(lg(SK) || 'null'); } catch (e) { return null; } }
   function setSess(s) { ls(SK, JSON.stringify(s)); }
   function parseJwt(t) { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) { return {}; } }
+  (function authErr() {
+    var q = new URLSearchParams((location.hash || '').slice(1) + '&' + (location.search || '').slice(1));
+    var e = q.get('error_description') || q.get('error');
+    if (e && (q.get('error_code') || q.get('error') || q.get('sb'))) {
+      window.__authErr = e.replace(/\+/g, ' ').slice(0, 200);
+      try { localStorage.setItem('dcp_auth_err', window.__authErr); } catch (x) {}
+      history.replaceState(null, '', location.pathname);
+    }
+  })();
   (function grabHash() {
     var h = location.hash || '';
     if (h.indexOf('access_token=') < 0) return;
@@ -10704,7 +10713,7 @@ function acceptDPDPConsent() {
     if (at) {
       setSess({ access_token: at, refresh_token: rt, expires_at: Date.now() + (+p.get('expires_in') || 3600) * 1000, uid: parseJwt(at).sub, email: parseJwt(at).email });
       history.replaceState(null, '', location.pathname + location.search);
-      window.__cloudJustSignedIn = true;
+      window.__cloudJustSignedIn = true; try { localStorage.removeItem('dcp_auth_err'); } catch (e) {}
     }
   })();
   async function token() {
@@ -10727,6 +10736,7 @@ function acceptDPDPConsent() {
 
   // ── sign-in + licence ──
   window.cloudSignIn = function () {
+    try { localStorage.removeItem('dcp_auth_err'); } catch (e) {}
     location.href = URL_ + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + '/');
   };
   window.cloudSignOut = function () { localStorage.removeItem(SK); localStorage.removeItem(LK); cloudRender(); note('Signed out of cloud'); };
@@ -11120,7 +11130,7 @@ function acceptDPDPConsent() {
   function unread() { var uid = me(), lr = lastRead(); return T.msgs.filter(function (m) { return m.sender_id !== uid && Date.parse(m.created_at) > lr; }).length; }
   function badge() {
     var t = document.getElementById('team2-tab'); if (!t) return;
-    var n = unread(); var sp = t.querySelector('span'); if (sp) sp.innerHTML = '💬 Bubble' + (n ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + (n > 9 ? '9+' : n) + '</b>' : '');
+    var n = unread(); var sp = t.querySelector('span'); if (sp) sp.innerHTML = '💬 Team Bubble' + (n ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + (n > 9 ? '9+' : n) + '</b>' : '');
   }
   function markRead() { if (T.teamId) { try { localStorage.setItem('dcp_msg_read_' + T.teamId, String(Date.now())); } catch (e) {} } badge(); }
   window.teamSend = async function () {
@@ -11225,7 +11235,7 @@ function acceptDPDPConsent() {
     h += '<div style="display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px"><h2 style="font-size:18px;margin:0">💬 ' + (T.team ? esc(T.team) : 'Team Bubble') + '</h2>' +
          (s ? '<button class="btn btn-secondary btn-sm" onclick="teamRefresh()">↻ Refresh</button>' : '') + '</div>';
     if (!s) {
-      h += '<div style="' + CARD + '"><b>Sign in to use teams</b><p style="color:var(--muted);font-size:13px">Teams use your Google account so tasks reach your people instantly.</p><button class="btn btn-primary" onclick="cloudSignIn()">Sign in with Google</button></div>';
+      h += '<div style="' + CARD + '"><b>Sign in to use Team Bubble</b><p style="color:var(--muted);font-size:13px">Teams use your Google account so tasks reach your people instantly.</p>' + (function(){var e=window.__authErr||localStorage.getItem('dcp_auth_err');return e?'<p style="color:var(--danger);font-size:12px">Google sign-in failed: '+esc(e)+'</p>':'';})() + '<button class="btn btn-primary" onclick="cloudSignIn()">Sign in with Google</button></div>';
     } else if (!T.ready) {
       h += '<div style="color:var(--muted)">Loading…</div>';
     } else if (T.err && !T.teamId) {
