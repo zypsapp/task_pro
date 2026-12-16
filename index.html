@@ -492,10 +492,30 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
   .tcard-meta { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; align-items:center; }
   .tcard-actions { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
   .tcard-actions .btn { padding:6px 10px; font-size:13px; }
-  .tcard-check { width:26px; height:26px; border-radius:50%; border:2px solid var(--border); background:transparent; cursor:pointer; flex-shrink:0; color:#fff; font-size:13px; display:flex; align-items:center; justify-content:center; }
+    .tcard { cursor:pointer; }
+  .tcard-more { display:none; margin-top:8px; font-size:12px; line-height:1.5; border-top:1px dashed var(--border); padding-top:8px; word-break:break-word; }
+  .tcard.open .tcard-more { display:block; }
+  .tcard.open .tcard-title, .tcard.open .tcard-sub { white-space:normal; }
+  .tcard.open .tcard-agenda { display:block; -webkit-line-clamp:unset; overflow:visible; }
+  .tcard-chev { position:absolute; right:12px; bottom:6px; font-size:10px; color:var(--muted); transition:transform .15s; }
+  .tcard.open .tcard-chev { transform:rotate(180deg); }
+  .btn-done { background:var(--success); color:#fff; border:none; font-weight:700; }
+  .btn-done.undo { background:transparent; color:var(--muted); border:1px solid var(--border); }
+  .tcard-check { width:30px; height:30px; border-radius:50%; border:2px solid var(--muted); background:transparent; cursor:pointer; flex-shrink:0; color:#fff; font-size:13px; display:flex; align-items:center; justify-content:center; }
   .tcard-check.on { background:var(--success); border-color:var(--success); }
 
   /* ── Lean mode (default): hide the advanced stuff, keep the essentials ── */
+  body.lean #team-logo-banner { display:none !important; }
+  body.lean #cloud-status, body.lean #export-btn { display:none !important; }
+  @media (max-width:600px) {
+    header { padding-left:10px !important; padding-right:10px !important; }
+    .header-right { gap:6px !important; flex-wrap:wrap; justify-content:flex-end; min-width:0; }
+    #wake-label { display:none; }
+    .date-badge { font-size:11px !important; padding:4px 8px !important; }
+    .header-right .btn-icon { width:34px; height:34px; }
+  }
+  .modal { box-sizing:border-box; min-width:0; max-width:min(780px,100%); }
+  .modal * { min-width:0; }
   body.lean .adv-only, body.lean #stats-row, body.lean #dashboard-ref-banner, body.lean #ww-float { display:none !important; }
   .nav-tab.adv-tab { }
   body.lean .nav-tab.adv-tab { display:none !important; }
@@ -4012,6 +4032,13 @@ function initApp() {
     const _isTeamPlan = _lic.valid && (_lic.plan || '').includes('team');
     if (_hasTeam || _isTeamPlan) _tab.style.display = '';
   })();
+  // Cloud voice is on: the catcher is what beeps, so switch it off once (user can re-enable in Settings)
+  try {
+    if (localStorage.getItem('dcp_cloud_linked') === '1' && localStorage.getItem('dcp_sb_session') && !localStorage.getItem('dcp_beepfix1')) {
+      localStorage.setItem('dcp_beepfix1', '1');
+      if (settings.wakeWordEnabled) { settings.wakeWordEnabled = false; safeSave('dcp_settings', JSON.stringify(settings)); }
+    }
+  } catch (e) {}
   // Auto-start wake word if it was previously enabled
   if (settings.wakeWordEnabled) {
     setTimeout(() => startWakeWordListener(), 1000);
@@ -4200,7 +4227,13 @@ function taskCard(t, showDate) {
       ${t.email ? `<a href="mailto:${safeMail(t.email)}?subject=Re:${encodeURIComponent(t.agenda||'')}" class="btn btn-secondary btn-sm" onclick="logActivity('email',${realIdx})">📧</a>` : ''}
       <button class="btn btn-secondary btn-sm adv-only" onclick="showTouchLog(${realIdx})">📌</button>
       <button class="btn btn-secondary btn-sm adv-only" onclick="showQRCard(${realIdx})">📇</button>`;
-  return `<div class="tcard ${t.isPersonal ? 'personal' : ''} ${late ? 'late' : ''} ${isDone ? 'done' : ''}">
+  const more = [
+    t.mobile ? '📱 ' + esc(t.mobile) : '', t.email ? '✉️ ' + esc(t.email) : '',
+    t.date ? '📅 ' + esc(t.date) + (t.time ? ' ' + esc(t.time) : '') : '',
+    t.followup ? '🔁 Follow-up ' + esc(t.followup) : '', t.nextAction ? '➡️ ' + esc(t.nextAction) : '',
+    t.comments ? '💬 ' + esc(t.comments) : ''
+  ].filter(Boolean).join('<br>');
+  return `<div class="tcard ${t.isPersonal ? 'personal' : ''} ${late ? 'late' : ''} ${isDone ? 'done' : ''}" onclick="toggleCard(event,this)">
     <div class="tcard-time"><b>${_fmtTime(t)}</b><span>${_fmtAmPm(t)}${dateTxt ? (t.time ? '<br>' : '') + dateTxt : ''}</span></div>
     <div class="tcard-body">
       <div class="tcard-title">${esc(title)}</div>
@@ -4212,11 +4245,15 @@ function taskCard(t, showDate) {
         ${t.priority === 'High' ? '<span style="font-size:10px;background:rgba(239,68,68,.15);color:var(--danger);padding:2px 7px;border-radius:20px;font-weight:700">HIGH</span>' : ''}
         ${late ? '<span style="font-size:10px;color:var(--danger);font-weight:700">OVERDUE</span>' : ''}
       </div>
-      <div class="tcard-actions">${actions}
+      ${more ? `<div class="tcard-more">${more}</div>` : ''}
+      <div class="tcard-actions">
+        <button class="btn btn-done btn-sm ${isDone ? 'undo' : ''}" onclick="quickDone(${realIdx})">${isDone ? '↩ Reopen' : '✓ Done'}</button>
+        ${actions}
         <button class="btn btn-secondary btn-sm" onclick="editTask(${realIdx})">✏️ Edit</button>
       </div>
     </div>
-    <button class="tcard-check ${isDone ? 'on' : ''}" onclick="quickDone(${realIdx})" aria-label="Toggle done">${isDone ? '✓' : ''}</button>
+    <button class="tcard-check ${isDone ? 'on' : ''}" onclick="quickDone(${realIdx})" aria-label="${isDone ? 'Mark not done' : 'Mark done'}">${isDone ? '✓' : ''}</button>
+    <span class="tcard-chev">▼</span>
   </div>`;
 }
 
@@ -4641,7 +4678,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 13Dec-I';
+var WW_BUILD = 'build 16Dec-B';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -7818,6 +7855,10 @@ function safeMail(s) {
 }
 
 
+function toggleCard(ev, el) {
+  if (ev.target.closest('button, a, input, select, textarea')) return;
+  el.classList.toggle('open');
+}
 function quickDone(idx) {
   if (!tasks[idx]) return;
   tasks[idx].status = tasks[idx].status === 'Done' ? 'Pending' : 'Done';
