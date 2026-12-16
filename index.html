@@ -4686,7 +4686,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 16Dec-F';
+var WW_BUILD = 'build 16Dec-G';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -5505,6 +5505,7 @@ function extractContactAndAction(text) {
 function _runVoiceCommand(text) {
   _wwLog('cmd → "' + text + '"');
   var before = tasks.length;
+  try { if (window.teamLocalVoice && teamLocalVoice(text)) { _wwLog('team assignment'); return; } } catch (e) {}
   try { processVoiceCommand(text); }
   catch (e) { _wwLog('❌ command failed: ' + (e && e.message)); logError('processVoiceCommand', e); toast('Voice command failed: ' + (e && e.message), 'error'); return; }
   _wwLog(tasks.length > before ? '✅ task saved (' + tasks.length + ' total)' : 'ℹ️ command done, no task added');
@@ -10830,12 +10831,13 @@ function acceptDPDPConsent() {
       if (!spoke) { say('☁️ heard nothing'); return; }
       var blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
       say('☁️ sending ' + Math.round(blob.size / 1024) + ' KB…');
-      var r = await api('/functions/v1/voice', { method: 'POST', headers: { 'Content-Type': blob.type, 'x-client-now': new Date().toISOString(), 'x-client-tz': Intl.DateTimeFormat().resolvedOptions().timeZone }, body: blob });
+      var r = await api('/functions/v1/voice', { method: 'POST', headers: { 'Content-Type': blob.type, 'x-client-now': new Date().toISOString(), 'x-client-tz': Intl.DateTimeFormat().resolvedOptions().timeZone, 'x-team': encodeURIComponent(JSON.stringify(window.teamVoiceNames ? teamVoiceNames() : [])) }, body: blob });
       var j = await r.json();
       if (!r.ok && !j.transcript) { say('☁️ server ' + r.status + ' ' + (j.error || '')); note('Cloud voice unavailable (' + (j.error || r.status) + '). Using phone voice.', 'error'); return; }
       say('☁️ heard: "' + (j.transcript || '') + '"');
       var k = j.task;
       if (k && k.intent === 'cancel') { note('Cancelled'); return; }
+      if (k && k.intent === 'add_task' && k.assignee && window.teamAssignVoice) { await teamAssignVoice(k, j.transcript); return; }
       if (k && k.intent === 'add_task' && (k.agenda || k.contact)) {
         var contact = k.kind === 'crm' ? (k.contact || '') : '';
         var m = (k.action || '').toLowerCase();
@@ -10897,7 +10899,7 @@ function acceptDPDPConsent() {
 // ═══ TEAM (Supabase) — create team, invite by Google email, assign tasks, push both ways ═══
 (function () {
   var S = function () { return window.__sb; };
-  var T = { team: null, teamId: null, role: null, members: [], tasks: [], ready: false, busy: false, err: '' };
+  var T = { team: null, teamId: null, owner: null, role: null, members: [], tasks: [], ready: false, busy: false, err: '' };
   var known = {};              // teamTaskId -> last status we know the server has
   var poll = null;
   function $(id) { return document.getElementById(id); }
@@ -10917,10 +10919,10 @@ function acceptDPDPConsent() {
     if (T.busy) return; T.busy = true;
     try {
       await rest('/rest/v1/rpc/claim_invites', { method: 'POST', headers: H, body: '{}' });
-      var mine = await rest('/rest/v1/team_members?select=team_id,role,teams(name)&user_id=eq.' + me() + '&status=eq.active&limit=1');
+      var mine = await rest('/rest/v1/team_members?select=team_id,role,teams(name,owner_id)&user_id=eq.' + me() + '&status=eq.active&limit=1');
       if (!mine.length) { T.team = T.teamId = T.role = null; T.members = []; T.tasks = []; }
       else {
-        T.teamId = mine[0].team_id; T.role = mine[0].role; T.team = mine[0].teams && mine[0].teams.name;
+        T.teamId = mine[0].team_id; T.role = mine[0].role; T.team = mine[0].teams && mine[0].teams.name; T.owner = mine[0].teams && mine[0].teams.owner_id;
         var all = await Promise.all([
           rest('/rest/v1/team_members?select=id,user_id,email,name,role,status&team_id=eq.' + T.teamId + '&order=created_at'),
           rest('/rest/v1/team_tasks?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=200')
@@ -11029,6 +11031,72 @@ function acceptDPDPConsent() {
   window.teamOpen = function () { load(true); startPoll(); };
   function startPoll() { if (poll) return; poll = setInterval(function () { if (!document.hidden && S() && S().sess()) load(true); }, 45000); }
 
+  // ── people: label, voice names, resolution ──
+  function active() { return T.members.filter(function (m) { return m.status === 'active' && m.user_id; }); }
+  function labelOf(m) {
+    var same = active().filter(function (x) { return nm(x).toLowerCase() === nm(m).toLowerCase(); });
+    return same.length > 1 ? nm(m) + ' (' + (m.email || '').split('@')[0] + ')' : nm(m);
+  }
+  window.teamVoiceNames = function () { return active().filter(function (m) { return m.user_id !== me(); }).map(labelOf); };
+  function norm(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9\u0900-\u097f ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function resolve(spoken) {
+    var q = norm(spoken); if (!q) return [];
+    var pool = active().filter(function (m) { return m.user_id !== me(); });
+    var exact = pool.filter(function (m) { return norm(labelOf(m)) === q || norm(nm(m)) === q || norm((m.email || '').split('@')[0]) === q; });
+    if (exact.length) return exact;
+    return pool.filter(function (m) { var n = norm(nm(m)); return n.split(' ')[0] === q || n.indexOf(q) === 0 || n.split(' ').indexOf(q) >= 0; });
+  }
+  async function createFor(m, title, agenda, date, time, high) {
+    var row = { team_id: T.teamId, assigned_by: me(), assigned_to: m.user_id, title: title, agenda: agenda || null, due_date: date || null, due_time: time || null, priority: high ? 'High' : 'Normal' };
+    var r = await rest('/rest/v1/team_tasks', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify(row) });
+    if (r && r[0]) notify(r[0].id, 'assigned');
+    load(true);
+    return r && r[0];
+  }
+  function pick(list, cb) {
+    var old = document.getElementById('tm-pick'); if (old) old.remove();
+    var d = document.createElement('div'); d.id = 'tm-pick';
+    d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px';
+    d.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:420px"><b>Who should get this task?</b>' +
+      list.map(function (m, i) { return '<button data-i="' + i + '" class="btn btn-secondary" style="width:100%;margin-top:8px;text-align:left">' + esc(nm(m)) + ' · ' + esc(m.email) + '</button>'; }).join('') +
+      '<button data-i="-1" class="btn btn-secondary" style="width:100%;margin-top:8px">Cancel</button></div>';
+    d.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var i = +b.getAttribute('data-i'); d.remove(); if (i >= 0) cb(list[i]); });
+    document.body.appendChild(d);
+  }
+  // spoken: "assign follow up with Acme to Ravi tomorrow 11am"
+  window.teamAssignVoice = async function (k, transcript) {
+    try {
+      if (!T.teamId) { note('You are not in a team yet', 'error'); return true; }
+      var list = resolve(k.assignee);
+      var title = (k.agenda || transcript || '').trim() + (k.contact && (k.agenda || '').toLowerCase().indexOf(String(k.contact).toLowerCase()) < 0 ? ' — ' + k.contact : '');
+      var go = async function (m) {
+        await createFor(m, title.slice(0, 200), '', k.date, k.time, false);
+        note('✅ Assigned to ' + nm(m), 'success'); try { _speak('Assigned to ' + nm(m)); } catch (e) {}
+      };
+      if (list.length === 1) await go(list[0]);
+      else if (list.length > 1) pick(list, function (m) { go(m).catch(function (e) { note(e.message, 'error'); }); });
+      else { note('No team member called "' + k.assignee + '". Nothing was assigned.', 'error'); try { _speak("I couldn't find " + k.assignee + ' in your team'); } catch (e) {} }
+    } catch (e) { note('Could not assign: ' + e.message, 'error'); }
+    return true;
+  };
+  // phone-only fallback (no cloud): "assign <task> to <name> …" / "ask <name> to …"
+  window.teamLocalVoice = function (text) {
+    if (!T.teamId) return false;
+    var m1 = /^(?:please\s+)?(?:assign|give|send)\s+(.+?)\s+(?:to)\s+([a-z][a-z .'-]*?)(?:\s+(?:by|at|on|for|today|tomorrow|in)\b.*)?$/i.exec(text.trim());
+    var m2 = /^(?:please\s+)?(?:ask|tell|remind)\s+([a-z][a-z .'-]*?)\s+to\s+(.+)$/i.exec(text.trim());
+    var who, what;
+    if (m1) { what = m1[1]; who = m1[2]; } else if (m2) { who = m2[1]; what = m2[2]; } else return false;
+    var list = resolve(who); if (!list.length) return false;
+    var dt = { date: '', time: '' }; try { dt = parseNaturalDateTime(text) || dt; } catch (e) {}
+    var go = function (m) { createFor(m, what.replace(/\s+(?:by|at|on|today|tomorrow|in)\b.*$/i, '').trim().slice(0, 200), '', dt.date, dt.time, false).then(function () { note('✅ Assigned to ' + nm(m), 'success'); }).catch(function (e) { note(e.message, 'error'); }); };
+    if (list.length === 1) go(list[0]); else pick(list, go);
+    return true;
+  };
+  window.teamSetRole = async function (id, role) {
+    try { await rest('/rest/v1/rpc/set_member_role', { method: 'POST', headers: H, body: JSON.stringify({ p_member: id, p_role: role }) }); note(role === 'admin' ? 'Made admin' : 'Admin removed', 'success'); await load(true); }
+    catch (e) { note(e.message === 'only_host' ? 'Only the host can do this' : e.message, 'error'); }
+  };
+
   // ── view ──
   var IN = 'width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:14px;';
   var CARD = 'background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px;';
@@ -11051,20 +11119,20 @@ function acceptDPDPConsent() {
     } else {
       var admin = T.role === 'admin', uid = me();
       h += '<div style="color:var(--muted);font-size:12px;margin:-6px 0 10px">You are ' + (admin ? 'an admin' : 'a member') + '</div>';
-      if (admin) {
+      {
         var act = T.members.filter(function (m) { return m.status === 'active'; });
         h += '<div style="' + CARD + '"><b>Assign a task</b><div style="display:grid;gap:8px;margin-top:10px">' +
-          '<select id="tm-to" style="' + IN + '"><option value="">Choose person…</option>' + act.map(function (m) { return '<option value="' + m.user_id + '">' + esc(nm(m)) + ' · ' + esc(m.email) + (m.user_id === uid ? ' (me)' : '') + '</option>'; }).join('') + '</select>' +
+          '<select id="tm-to" style="' + IN + '"><option value="">Choose person…</option>' + act.map(function (m) { return '<option value="' + m.user_id + '">' + esc(nm(m)) + (m.user_id === uid ? ' (me)' : '') + '</option>'; }).join('') + '</select>' +
           '<input id="tm-title" style="' + IN + '" maxlength="200" placeholder="What needs to be done?">' +
           '<textarea id="tm-agenda" rows="2" style="' + IN + '" maxlength="1000" placeholder="Details (optional)"></textarea>' +
           '<div style="display:flex;gap:8px"><input id="tm-date" type="date" style="' + IN + '"><input id="tm-time" type="time" style="' + IN + '"></div>' +
           '<label style="font-size:13px"><input id="tm-high" type="checkbox"> High priority</label>' +
           '<button class="btn btn-primary" onclick="teamAssign()">Assign task</button></div></div>';
       }
-      var mine = T.tasks.filter(function (t) { return t.assigned_to === uid; });
-      var lst = admin ? T.tasks : mine;
-      h += '<div style="' + CARD + '"><b>' + (admin ? 'All team tasks' : 'Your team tasks') + '</b>';
-      if (!lst.length) h += '<p style="color:var(--muted);font-size:13px;margin:8px 0 0">' + (admin ? 'Nothing assigned yet. Use “Assign a task” above.' : 'No tasks from your team yet. New ones will pop up here and in Today.') + '</p>';
+      var host = T.owner === uid;
+      var lst = admin ? T.tasks : T.tasks.filter(function (t) { return t.assigned_to === uid || t.assigned_by === uid; });
+      h += '<div style="' + CARD + '"><b>' + (admin ? 'All team tasks' : 'Your tasks and tasks you assigned') + '</b>';
+      if (!lst.length) h += '<p style="color:var(--muted);font-size:13px;margin:8px 0 0">' + 'Nothing yet. Use “Assign a task” above, or say “Assign … to <name>”.' + '</p>';
       lst.forEach(function (t) {
         var done = t.status === 'Done', canTick = t.assigned_to === uid || admin;
         h += '<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border)">' +
@@ -11072,24 +11140,26 @@ function acceptDPDPConsent() {
           '<div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px;' + (done ? 'text-decoration:line-through;opacity:.6' : '') + '">' + esc(t.title) + '</div>' +
           (t.agenda ? '<div style="font-size:12px;margin-top:2px">' + esc(t.agenda) + '</div>' : '') +
           '<div style="font-size:11px;color:var(--muted);margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
-          (admin ? '<span>→ ' + esc(who(t.assigned_to)) + '</span>' : '<span>from ' + esc(who(t.assigned_by)) + '</span>') +
+          (t.assigned_to === uid ? '<span>from ' + esc(who(t.assigned_by)) + '</span>' : '<span>→ ' + esc(who(t.assigned_to)) + '</span>') +
           (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
           (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + '</div></div>' +
-          (admin ? '<button aria-label="Delete task" onclick="teamDelete(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">🗑️</button>' : '') + '</div>';
+          ((admin || t.assigned_by === uid) ? '<button aria-label="Delete task" onclick="teamDelete(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">🗑️</button>' : '') + '</div>';
       });
       h += '</div>';
       h += '<div style="' + CARD + '"><b>People</b>';
       T.members.forEach(function (m) {
         h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border)"><div style="width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
           '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis">' + esc(nm(m)) + (m.user_id === uid ? ' (you)' : '') + '</div><div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">' + esc(m.email) + '</div></div>' +
-          (m.role === 'admin' ? chip('Admin', '#3b82f6') : '') + (m.status === 'invited' ? chip('Invited', '#f59e0b') : '') +
-          (admin && m.user_id !== uid ? '<button aria-label="Remove" onclick="teamRemove(\'' + m.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">✕</button>' : '') + '</div>';
+          (m.user_id === T.owner ? chip('Host', '#a855f7') : (m.role === 'admin' ? chip('Admin', '#3b82f6') : '')) + (m.status === 'invited' ? chip('Invited', '#f59e0b') : '') +
+          (host && m.status === 'active' && m.user_id !== uid ? '<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:4px 8px" onclick="teamSetRole(\'' + m.id + '\',\'' + (m.role === 'admin' ? 'member' : 'admin') + '\')">' + (m.role === 'admin' ? 'Remove admin' : 'Make admin') + '</button>' : '') +
+          (admin && m.user_id !== uid && (host || m.role === 'member') ? '<button aria-label="Remove" onclick="teamRemove(\'' + m.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">✕</button>' : '') + '</div>';
       });
       if (admin) {
         h += '<div style="margin-top:12px;display:grid;gap:8px"><textarea id="tm-emails" rows="2" style="' + IN + '" placeholder="Invite by Gmail — one or more, separated by commas"></textarea>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="teamInvite()">Invite</button><button class="btn btn-secondary btn-sm" onclick="teamShare()">💬 Send invite on WhatsApp</button></div>' +
           '<div style="font-size:11px;color:var(--muted)">They sign in with that Gmail and the team appears. No email is sent by the app, so use the WhatsApp button.</div></div>';
-      } else h += '<div style="margin-top:10px"><button class="btn btn-secondary btn-sm" onclick="teamLeave()">Leave team</button></div>';
+      }
+      if (!host) h += '<div style="margin-top:10px"><button class="btn btn-secondary btn-sm" onclick="teamLeave()">Leave team</button></div>';
       h += '</div>';
       if (!(window.Notification && Notification.permission === 'granted')) h += '<div style="' + CARD + '"><b>🔔 Get alerts when the app is closed</b><p style="color:var(--muted);font-size:13px;margin:6px 0 10px">So new tasks reach you instantly.</p><button class="btn btn-primary btn-sm" onclick="cloudEnablePush()">Turn on alerts</button></div>';
     }
