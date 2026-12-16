@@ -4686,7 +4686,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 16Dec-E';
+var WW_BUILD = 'build 16Dec-F';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11054,7 +11054,7 @@ function acceptDPDPConsent() {
       if (admin) {
         var act = T.members.filter(function (m) { return m.status === 'active'; });
         h += '<div style="' + CARD + '"><b>Assign a task</b><div style="display:grid;gap:8px;margin-top:10px">' +
-          '<select id="tm-to" style="' + IN + '"><option value="">Choose person…</option>' + act.map(function (m) { return '<option value="' + m.user_id + '">' + esc(nm(m)) + (m.user_id === uid ? ' (me)' : '') + '</option>'; }).join('') + '</select>' +
+          '<select id="tm-to" style="' + IN + '"><option value="">Choose person…</option>' + act.map(function (m) { return '<option value="' + m.user_id + '">' + esc(nm(m)) + ' · ' + esc(m.email) + (m.user_id === uid ? ' (me)' : '') + '</option>'; }).join('') + '</select>' +
           '<input id="tm-title" style="' + IN + '" maxlength="200" placeholder="What needs to be done?">' +
           '<textarea id="tm-agenda" rows="2" style="' + IN + '" maxlength="1000" placeholder="Details (optional)"></textarea>' +
           '<div style="display:flex;gap:8px"><input id="tm-date" type="date" style="' + IN + '"><input id="tm-time" type="time" style="' + IN + '"></div>' +
