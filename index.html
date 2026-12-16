@@ -2010,6 +2010,7 @@ document.addEventListener('DOMContentLoaded', function() {
           <button class="btn btn-secondary btn-sm adv-only" onclick="sendMorningDigest('email')" title="Opens your email app (Gmail, Outlook, etc) with">📧 Email My Day</button>
           <button class="btn btn-secondary btn-sm adv-only" onclick="sendMorningDigest('whatsapp')" title="Send yourself a WhatsApp summary">💬 WhatsApp My Day</button>
           <button class="btn btn-secondary btn-sm adv-only" onclick="localStorage.getItem('gdrive_signed_in')==='1'?pushToGoogleCalendar('today'):exportCalendarICS('today')">📆 Sync to GCal</button>
+          <button class="btn btn-secondary btn-sm" onclick="readMyDay()">🔊 Read my day</button>
           <button class="btn btn-primary" onclick="openAddModal()">＋ Add Task</button>
         </div>
       </div>
@@ -2428,6 +2429,8 @@ document.addEventListener('DOMContentLoaded', function() {
               <button class="btn btn-primary btn-sm" onclick="saveWakeWordSettings()">💾 Save Wake Word</button>
               <button class="btn btn-secondary btn-sm" onclick="testWakeWord()">🎤 Test It Now</button>
               <button class="btn btn-secondary btn-sm" onclick="cycleVoice()">🔊 Change Voice</button>
+              <select class="btn btn-secondary btn-sm" onchange="settings.ttsSrvVoice=this.value;safeSave('dcp_settings',JSON.stringify(settings));_speak('Yes? This is how I sound.')" aria-label="Voice"><option value="Kore">Voice: Woman (Kore)</option><option value="Aoede">Voice: Woman (Aoede)</option><option value="Puck">Voice: Man (Puck)</option><option value="Charon">Voice: Man (Charon)</option></select>
+              <select class="btn btn-secondary btn-sm" onchange="settings.ttsPace=this.value;safeSave('dcp_settings',JSON.stringify(settings));_speak('Yes? This is how fast I speak.')" aria-label="Speed"><option value="slow">Speed: Slow</option><option value="normal">Speed: Normal</option><option value="fast">Speed: Fast</option></select>
               <button class="btn btn-secondary btn-sm" id="srv-tts-btn" onclick="settings.serverTts=(settings.serverTts===false);safeSave('dcp_settings',JSON.stringify(settings));this.textContent='🇮🇳 Indian voice: '+(settings.serverTts===false?'Off':'On');toast(settings.serverTts===false?'Using this phone\'s voice':'Indian voice on (needs internet + sign-in)','info')">🇮🇳 Indian voice: toggle</button>
               <button class="btn btn-secondary btn-sm" onclick="cycleTone()">🎚️ Tone</button>
             </div>
@@ -4689,7 +4692,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 16Dec-L';
+var WW_BUILD = 'build 16Dec-M';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -5203,7 +5206,7 @@ function _speak(text, onDone) {
       setTimeout(function(){ if (!window.speechSynthesis.speaking) _doSpeak(); }, 400);
     }
     // Safety net: never leave the caller waiting if TTS events don't fire
-    setTimeout(_done, 3000);
+    setTimeout(_done, Math.max(3000, text.length * 90));
   } catch(e) { _done(); }
 }
 // Voices load async on Chrome — reset cache when list updates
@@ -10859,7 +10862,8 @@ function acceptDPDPConsent() {
           agenda: contact ? (k.agenda || '') : '', time: k.time || '',
           meeting: m === 'meet' ? 'In-person' : m === 'email' ? 'Email' : m === 'whatsapp' ? 'WhatsApp' : 'Phone Call',
           status: 'Pending', nextAction: '', followup: k.date || '', priority: 'High',
-          comments: 'Added by voice: "' + j.transcript + '"', personPhoto: null, cardPhoto: null
+          comments: 'Added by voice: "' + j.transcript + '"', personPhoto: null, cardPhoto: null,
+          repeat: ['daily','weekdays','weekly','monthly'].indexOf(k.repeat) >= 0 ? k.repeat : undefined
         });
         saveTasks(); renderToday(); renderAll(); renderStats();
         say('✅ task saved (' + tasks.length + ' total)'); note('✅ ' + (k.reply || 'Task added'), 'success');
@@ -11390,7 +11394,7 @@ function acceptDPDPConsent() {
 // ═══ INDIAN SERVER VOICE (Gemini TTS) with on-phone cache; falls back to the phone's own voice ═══
 (function () {
   var dev = window._speak || _speak, mem = {}, fails = 0, cur = null;
-  function key(t) { return 'v1|' + t.toLowerCase().trim(); }
+  function key(t) { return 'v2|' + (settings.ttsSrvVoice || 'Kore') + '|' + (settings.ttsPace || 'normal') + '|' + t.toLowerCase().trim(); }
   async function cached(k) { try { var c = await caches.open('dcp-tts'); var r = await c.match('/__tts/' + encodeURIComponent(k)); return r ? await r.blob() : null; } catch (e) { return null; } }
   async function store(k, b) { try { var c = await caches.open('dcp-tts'); await c.put('/__tts/' + encodeURIComponent(k), new Response(b)); } catch (e) {} }
   async function fetchAudio(text) {
@@ -11398,7 +11402,7 @@ function acceptDPDPConsent() {
     var b = await cached(k); if (b) return (mem[k] = b);
     var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 7000);
     try {
-      var r = await __sb.api('/functions/v1/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }), signal: ctl.signal });
+      var r = await __sb.api('/functions/v1/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, voice: settings.ttsSrvVoice || 'Kore', pace: settings.ttsPace || 'normal' }), signal: ctl.signal });
       if (!r.ok) throw new Error('tts ' + r.status);
       var j = await r.json(); if (!j.audio) throw new Error('empty');
       var bin = atob(j.audio), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
@@ -11414,7 +11418,7 @@ function acceptDPDPConsent() {
       var url = URL.createObjectURL(b); cur = new Audio(url); cur.onended = function () { URL.revokeObjectURL(url); done(); };
       cur.onerror = function () { fails++; dev(text, done); };
       var pr = cur.play(); if (pr && pr.catch) pr.catch(function () { dev(text, done); });
-      setTimeout(done, 12000);
+      setTimeout(done, Math.max(12000, text.length * 150));
     }).catch(function () { fails++; dev(text, done); });
   };
   // warm the cache for the lines used most, a few seconds apart so the free quota isn't burst
@@ -11423,4 +11427,26 @@ function acceptDPDPConsent() {
     warm.forEach(function (w, i) { setTimeout(function () { if (fails < 3) fetchAudio(w).catch(function () { fails++; }); }, i * 4000); }); }, 15000); });
 })();
 window.addEventListener('load',function(){var b=document.getElementById('srv-tts-btn');if(b)b.textContent='🇮🇳 Indian voice: '+(settings.serverTts===false?'Off':'On');});
+// ═══ READ MY DAY ALOUD (hands-free, for driving) ═══
+(function () {
+  var stop = false;
+  function t12(t) { var p = t.split(':'), h = +p[0], m = +p[1]; return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? ' AM' : ' PM'); }
+  window.readMyDay = function () {
+    var today = todayStr();
+    var list = tasks.filter(function (t) { return t.status !== 'Done' && t.status !== 'Cancelled' && t.date === today; })
+      .sort(function (a, b) { return (a.time || '99') < (b.time || '99') ? -1 : 1; });
+    var late = tasks.filter(function (t) { return t.status !== 'Done' && t.status !== 'Cancelled' && t.date && t.date < today; }).length;
+    var parts = [];
+    parts.push(list.length ? 'You have ' + list.length + (list.length === 1 ? ' task' : ' tasks') + ' today.' : 'You have no tasks left today.');
+    if (late) parts.push(late + (late === 1 ? ' task is' : ' tasks are') + ' overdue.');
+    list.slice(0, 6).forEach(function (t, i) { parts.push((i + 1) + '. ' + (t.contact || t.agenda || 'Task') + (t.contact && t.agenda ? ', ' + t.agenda : '') + (t.time ? ', at ' + t12(t.time) : '') + '.'); });
+    if (list.length > 6) parts.push('And ' + (list.length - 6) + ' more.');
+    // chunk to <=280 chars, speak in order
+    var chunks = [], cur = ''; parts.forEach(function (p) { if ((cur + ' ' + p).length > 280) { chunks.push(cur.trim()); cur = p; } else cur += ' ' + p; }); if (cur.trim()) chunks.push(cur.trim());
+    stop = false; toast('🔊 Reading your day…', 'info');
+    (function next(i) { if (stop || i >= chunks.length) return; _speak(chunks[i], function () { next(i + 1); }); })(0);
+  };
+  window.stopReading = function () { stop = true; try { speechSynthesis.cancel(); } catch (e) {} };
+})();
+window.addEventListener('load',function(){document.querySelectorAll('select[aria-label=Voice]').forEach(function(x){x.value=settings.ttsSrvVoice||'Kore'});document.querySelectorAll('select[aria-label=Speed]').forEach(function(x){x.value=settings.ttsPace||'normal'});});
 </script>
