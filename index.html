@@ -4270,6 +4270,7 @@ function taskCard(t, showDate) {
       <div class="tcard-actions">
         <button class="btn btn-done btn-sm ${isDone ? 'undo' : ''}" onclick="quickDone(${realIdx})">${isDone ? '↩ Reopen' : '✓ Done'}</button>
         ${isDone ? '' : `<button class="btn btn-secondary btn-sm" onclick="snoozeTask(${realIdx})">⏰ Snooze</button>`}
+        ${t.teamTaskId ? (()=>{ const c = window.teamCm ? teamCm(t.teamTaskId) : {n:0,u:0}; return `<button class="btn btn-secondary btn-sm" onclick="teamReply('${esc(t.teamTaskId)}')">💬 Reply${c.n ? ' (' + c.n + ')' : ''}${c.u ? ' 🔴' : ''}</button>`; })() : ''}
         <button class="btn btn-secondary btn-sm" onclick="repeatTask(${realIdx})">🔁 ${({daily:'Daily',weekdays:'Weekdays',weekly:'Weekly',monthly:'Monthly'})[t.repeat]||'Repeat'}</button>
         ${actions}
         <button class="btn btn-secondary btn-sm" onclick="editTask(${realIdx})">✏️ Edit</button>
@@ -4713,7 +4714,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 16Dec-T';
+var WW_BUILD = 'build 17Dec-A';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -10980,14 +10981,17 @@ function acceptDPDPConsent() {
         var all = await Promise.all([
           rest('/rest/v1/team_members?select=id,user_id,email,name,role,status&team_id=eq.' + T.teamId + '&order=created_at'),
           rest('/rest/v1/team_tasks?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=200'),
-          rest('/rest/v1/team_messages?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=60')
+          rest('/rest/v1/team_messages?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=60'),
+          rest('/rest/v1/team_task_comments?select=task_id,author_id,created_at&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=500').catch(function () { return []; })
         ]);
-        T.members = all[0]; T.tasks = all[1]; T.msgs = all[2];
+        T.members = all[0]; T.tasks = all[1]; T.msgs = all[2]; cmUnreadFrom(all[3]);
         mirror(); markSeen(); badge();
       }
       T.err = '';
     } catch (e) { T.err = e.message; if (!quiet) note('Team: ' + e.message, 'error'); }
     T.busy = false; T.ready = true; render();
+    if (T.sheet && !T.posting) { var sid = T.sheet, before = (T.cm[sid] || []).length;
+      try { await cmLoad(sid); var st = (T.tasks || []).filter(function (x) { return x.id === sid; })[0]; if (st && T.sheet === sid && (T.cm[sid] || []).length !== before) sheetDraw(st, false); } catch (e) {} }
   }
 
   // my assigned tasks also live in the normal Today/All lists so reminders and ticking work the same
@@ -11026,7 +11030,7 @@ function acceptDPDPConsent() {
     }
   };
   async function notify(id, ev, isMsg) {
-    try { await S().api('/functions/v1/team-notify', { method: 'POST', headers: H, body: JSON.stringify(isMsg ? { messageId: id, event: ev } : { taskId: id, event: ev }) }); } catch (e) {}
+    try { await S().api('/functions/v1/team-notify', { method: 'POST', headers: H, body: JSON.stringify(ev === 'comment' ? { commentId: id, event: 'comment' } : isMsg ? { messageId: id, event: ev } : { taskId: id, event: ev }) }); } catch (e) {}
   }
 
   // ── actions ──
@@ -11166,7 +11170,7 @@ function acceptDPDPConsent() {
   function unread() { var uid = me(), lr = lastRead(); return T.msgs.filter(function (m) { return m.sender_id !== uid && Date.parse(m.created_at) > lr; }).length; }
   function badge() {
     var t = document.getElementById('team2-tab'); if (!t) return;
-    var n = unread(); var sp = t.querySelector('span'); if (sp) sp.innerHTML = '💬 Team Bubble' + (n ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + (n > 9 ? '9+' : n) + '</b>' : '');
+    var n = unread() + Object.keys(T.cu || {}).reduce(function (a, k) { return a + T.cu[k]; }, 0); var sp = t.querySelector('span'); if (sp) sp.innerHTML = '💬 Team Bubble' + (n ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + (n > 9 ? '9+' : n) + '</b>' : '');
   }
   function markRead() { if (T.teamId) { try { localStorage.setItem('dcp_msg_read_' + T.teamId, String(Date.now())); } catch (e) {} } badge(); }
   window.teamSend = async function () {
@@ -11239,26 +11243,83 @@ function acceptDPDPConsent() {
     try { var r = await rest('/rest/v1/team_messages', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify({ team_id: T.teamId, sender_id: me(), to_user: to, body: q }) });
       if (r && r[0]) notify(r[0].id, 'message', true); note('Sent: ' + q, 'success'); await load(true); markRead(); } catch (e) { btn.disabled = false; note('Could not send: ' + e.message, 'error'); }
   };
-  T.cm = T.cm || {}; T.cc = T.cc || {}; T.openT = null;
-  window.teamThread = async function (id) {
-    if (T.openT === id) { T.openT = null; return render(); }
-    T.openT = id; render();
-    try { T.cm[id] = await rest('/rest/v1/team_task_comments?select=id,author_id,body,created_at&task_id=eq.' + id + '&order=created_at.asc'); T.cc[id] = T.cm[id].length; } catch (e) { T.cm[id] = []; note(e.message, 'error'); }
-    render();
-  };
-  function threadHtml(t) {
-    if (T.openT !== t.id) return '';
-    var list = T.cm[t.id] || [], uid = me();
-    return '<div style="margin-top:8px;border-top:1px dashed var(--border);padding-top:8px">' + (list.length ? list.map(function (c) {
-      return '<div style="font-size:12px;margin:4px 0"><b>' + (c.author_id === uid ? 'You' : esc(who(c.author_id))) + '</b> <span style="color:var(--muted);font-size:10px">' + new Date(c.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</span><div>' + esc(c.body) + '</div></div>'; }).join('') : '<div style="font-size:12px;color:var(--muted)">No comments yet.</div>') +
-      '<div style="display:flex;gap:6px;margin-top:6px"><input id="tm-c-' + t.id + '" maxlength="1000" placeholder="Add a comment" style="' + IN + 'padding:8px 10px;font-size:13px"><button class="btn btn-primary btn-sm" onclick="teamComment(\'' + t.id + '\')">Post</button></div></div>';
+  T.cm = T.cm || {}; T.cc = T.cc || {}; T.cu = T.cu || {}; T.sheet = null; T.posting = false;
+  var CH_TO = ['👍 On it', '✅ Done', '⏳ Need more time', '📞 Call me', '❓ Need details'];
+  var CH_BY = ['👍 Thanks', '🔁 Please update me', '⏰ Deadline changed', '📞 Call me'];
+  function seenMap() { try { return JSON.parse(localStorage.getItem('dcp_cm_seen') || '{}') || {}; } catch (e) { return {}; } }
+  function cmBase() { var b = Number(localStorage.getItem('dcp_cm_base') || 0); if (!b) { b = Date.now(); try { localStorage.setItem('dcp_cm_base', String(b)); } catch (e) {} } return b; }
+  function cmUnreadFrom(rows) {
+    var seen = seenMap(), base = cmBase(), uid = me(), cc = {}, cu = {};
+    (rows || []).forEach(function (c) {
+      cc[c.task_id] = (cc[c.task_id] || 0) + 1;
+      var at = Date.parse(c.created_at) || 0;
+      if (c.author_id !== uid && at > Math.max(seen[c.task_id] || 0, base)) cu[c.task_id] = (cu[c.task_id] || 0) + 1;
+    });
+    T.cc = cc; T.cu = cu;
   }
-  window.teamComment = async function (id) {
-    var el = $('tm-c-' + id), v = el && el.value.trim(); if (!v) return;
-    try { await rest('/rest/v1/team_task_comments', { method: 'POST', headers: H, body: JSON.stringify({ task_id: id, team_id: T.teamId, author_id: me(), body: v.slice(0, 1000) }) });
-      T.cm[id] = await rest('/rest/v1/team_task_comments?select=id,author_id,body,created_at&task_id=eq.' + id + '&order=created_at.asc'); T.cc[id] = T.cm[id].length; render(); }
-    catch (e) { note('Could not post: ' + e.message, 'error'); }
+  window.teamCm = function (tid) { return { n: (T.cc && T.cc[tid]) || 0, u: (T.cu && T.cu[tid]) || 0 }; };
+  async function cmLoad(id) {
+    var rows = await rest('/rest/v1/team_task_comments?select=id,author_id,body,created_at&task_id=eq.' + id + '&order=created_at.asc');
+    T.cm[id] = rows; T.cc[id] = rows.length;
+    if (rows.length) { var m = seenMap(); m[id] = Date.parse(rows[rows.length - 1].created_at) || Date.now(); try { localStorage.setItem('dcp_cm_seen', JSON.stringify(m)); } catch (e) {} }
+    delete T.cu[id]; badge();
+  }
+  function cmBubble(c) {
+    var mine = c.author_id === me();
+    return '<div style="display:flex;justify-content:' + (mine ? 'flex-end' : 'flex-start') + ';margin:6px 0"><div style="max-width:82%;padding:8px 11px;border-radius:12px;font-size:13px;line-height:1.35;' + (mine ? 'background:var(--accent);color:#fff' : 'background:var(--surface);border:1px solid var(--border);color:var(--text)') + '">' +
+      (mine ? '' : '<div style="font-size:11px;font-weight:700;opacity:.75;margin-bottom:2px">' + esc(who(c.author_id)) + '</div>') + esc(c.body) +
+      '<div style="font-size:10px;opacity:.65;margin-top:3px;text-align:right">' + new Date(c.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div></div></div>';
+  }
+  function sheetDraw(t, loading) {
+    var uid = me(), el = document.getElementById('tm-reply-sheet');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'tm-reply-sheet';
+      el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px';
+      el.addEventListener('click', function (e) { if (e.target === el) window.teamReplyClose(); });
+      document.body.appendChild(el);
+    }
+    var keep = ($('tm-r-in') || {}).value || '', list = T.cm[t.id] || [], chips = t.assigned_to === uid ? CH_TO : CH_BY;
+    el.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:440px;max-height:85vh;display:flex;flex-direction:column">' +
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="min-width:0"><b style="font-size:15px">' + esc(t.title) + '</b><div style="font-size:12px;color:var(--muted);margin-top:2px">' + esc(who(t.assigned_by)) + ' → ' + esc(who(t.assigned_to)) + ' · ' + esc(t.status === 'Done' ? 'Done' : 'Pending') + '</div></div>' +
+      '<button aria-label="Close" onclick="teamReplyClose()" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer">✕</button></div>' +
+      '<div id="tm-r-list" style="overflow:auto;flex:1;margin:10px 0;min-height:60px">' + (loading ? '<div style="font-size:12px;color:var(--muted)">Loading…</div>' : (list.length ? list.map(cmBubble).join('') : '<div style="font-size:12px;color:var(--muted)">No replies yet. Send the first one.</div>')) + '</div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">' + chips.map(function (c) { return '<button class="btn btn-secondary btn-sm" data-c="' + esc(c) + '" onclick="teamReplyQuick(this)">' + esc(c) + '</button>'; }).join('') + '</div>' +
+      '<div style="display:flex;gap:6px"><input id="tm-r-in" maxlength="1000" placeholder="Write a reply" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-primary" onclick="teamReplySend()">Send</button></div></div>';
+    var inp = $('tm-r-in'); if (inp) { inp.value = keep; inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') window.teamReplySend(); }); }
+    var l = $('tm-r-list'); if (l) l.scrollTop = l.scrollHeight;
+  }
+  function refreshViews() { render(); try { renderToday(); renderAll(); } catch (e) {} }
+  window.teamReplyClose = function () { T.sheet = null; var el = document.getElementById('tm-reply-sheet'); if (el) el.remove(); refreshViews(); };
+  window.teamReply = async function (id) {
+    if (!T.teamId) { await load(true); }
+    var t = (T.tasks || []).filter(function (x) { return x.id === id; })[0];
+    if (!t) return note('Open Team Bubble once to load this task, then try again.', 'error');
+    T.sheet = id; sheetDraw(t, true);
+    try { await cmLoad(id); } catch (e) { T.cm[id] = T.cm[id] || []; note('Could not load replies: ' + e.message, 'error'); }
+    if (T.sheet === id) sheetDraw(t, false);
+    refreshViews();
   };
+  window.teamThread = function (id) { return window.teamReply(id); };
+  async function cmPost(body) {
+    var id = T.sheet; body = (body || '').trim().slice(0, 1000); if (!id || !body || T.posting) return;
+    var t = (T.tasks || []).filter(function (x) { return x.id === id; })[0]; if (!t) return;
+    T.posting = true;
+    try {
+      var r = await rest('/rest/v1/team_task_comments', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify({ task_id: id, team_id: T.teamId, author_id: me(), body: body }) });
+      if (r && r[0]) notify(r[0].id, 'comment');
+      var inp = $('tm-r-in'); if (inp) inp.value = '';
+      await cmLoad(id); if (T.sheet === id) sheetDraw(t, false); refreshViews();
+    } catch (e) { note('Could not send: ' + e.message, 'error'); }
+    T.posting = false;
+  }
+  window.teamReplySend = function () { cmPost(($('tm-r-in') || {}).value); };
+  window.teamReplyQuick = function (btn) { cmPost(btn.getAttribute('data-c')); };
+  window.teamComment = window.teamReplySend;
+  function threadHtml(t) {
+    if (T.exp !== t.id) return '';
+    var n = (T.cc && T.cc[t.id]) || 0, u = (T.cu && T.cu[t.id]) || 0;
+    return '<button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="event.stopPropagation();teamReply(\'' + t.id + '\')">💬 Reply' + (n ? ' (' + n + ')' : '') + (u ? ' · ' + u + ' new' : '') + '</button>';
+  }
 
   // ── view ──
   var IN = 'width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:14px;';
@@ -11308,7 +11369,7 @@ function acceptDPDPConsent() {
           (t.assigned_to === uid ? '<span>from ' + esc(who(t.assigned_by)) + '</span>' : '<span>→ ' + esc(who(t.assigned_to)) + '</span>') +
           (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
           (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + '</div>' + threadHtml(t) + '</div>' +
-          '<button aria-label="Comments" onclick="teamThread(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + '</button>' +
+          '<button aria-label="Replies" onclick="teamReply(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;position:relative">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + (T.cu && T.cu[t.id] ? '<span style="position:absolute;top:0;right:-2px;width:9px;height:9px;border-radius:50%;background:#ef4444"></span>' : '') + '</button>' +
           ((t.assigned_by === uid) ? '<button aria-label="Delete task" onclick="teamDelete(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">🗑️</button>' : '') + '</div>';
       });
       h += '</div>';
@@ -11389,7 +11450,8 @@ function acceptDPDPConsent() {
         if (t2) window.snoozeTask(tasks.indexOf(t2));
       } catch (x) {}
     }
-    if (/notif=team/.test(q)) { var tb = document.getElementById('team2-tab'); if (tb) tb.click(); }
+    if (/notif=team/.test(q)) { var tb = document.getElementById('team2-tab'); if (tb) tb.click();
+      var tk = (q.match(/[?&]task=([0-9a-f-]{36})/) || [])[1]; if (tk) setTimeout(function () { if (window.teamReply) teamReply(tk); }, 1800); }
   }
   window.addEventListener('load', function () { setTimeout(function () { if (location.search) handleParams(location.search); }, 1500); });
 })();
