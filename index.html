@@ -4270,7 +4270,7 @@ function taskCard(t, showDate) {
       <div class="tcard-actions">
         <button class="btn btn-done btn-sm ${isDone ? 'undo' : ''}" onclick="quickDone(${realIdx})">${isDone ? '↩ Reopen' : '✓ Done'}</button>
         ${isDone ? '' : `<button class="btn btn-secondary btn-sm" onclick="snoozeTask(${realIdx})">⏰ Snooze</button>`}
-        ${t.teamTaskId ? (()=>{ const c = window.teamCm ? teamCm(t.teamTaskId) : {n:0,u:0}; return `<button class="btn btn-secondary btn-sm" onclick="teamReply('${esc(t.teamTaskId)}')">💬 Reply${c.n ? ' (' + c.n + ')' : ''}${c.u ? ' 🔴' : ''}</button>`; })() : ''}
+        ${t.teamTaskId ? (()=>{ const c = window.teamCm ? teamCm(t.teamTaskId) : {n:0,u:0}; return isDone ? `<button class="btn btn-secondary btn-sm" disabled style="opacity:.45" title="Task is done">💬 Reply</button>` : `<button class="btn btn-secondary btn-sm" onclick="teamReply('${esc(t.teamTaskId)}')">💬 Reply${c.n ? ' (' + c.n + ')' : ''}${c.u ? ' 🔴' : ''}</button>`; })() : ''}
         <button class="btn btn-secondary btn-sm" onclick="repeatTask(${realIdx})">🔁 ${({daily:'Daily',weekdays:'Weekdays',weekly:'Weekly',monthly:'Monthly'})[t.repeat]||'Repeat'}</button>
         ${actions}
         <button class="btn btn-secondary btn-sm" onclick="editTask(${realIdx})">✏️ Edit</button>
@@ -4714,7 +4714,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 17Dec-A';
+var WW_BUILD = 'build 17Dec-B';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11283,8 +11283,9 @@ function acceptDPDPConsent() {
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="min-width:0"><b style="font-size:15px">' + esc(t.title) + '</b><div style="font-size:12px;color:var(--muted);margin-top:2px">' + esc(who(t.assigned_by)) + ' → ' + esc(who(t.assigned_to)) + ' · ' + esc(t.status === 'Done' ? 'Done' : 'Pending') + '</div></div>' +
       '<button aria-label="Close" onclick="teamReplyClose()" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer">✕</button></div>' +
       '<div id="tm-r-list" style="overflow:auto;flex:1;margin:10px 0;min-height:60px">' + (loading ? '<div style="font-size:12px;color:var(--muted)">Loading…</div>' : (list.length ? list.map(cmBubble).join('') : '<div style="font-size:12px;color:var(--muted)">No replies yet. Send the first one.</div>')) + '</div>' +
+      (t.status === 'Done' ? '<div style="font-size:12px;color:var(--muted);text-align:center;padding:8px 0">✓ This task is done, so replies are closed. Reopen it to reply.</div>' :
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">' + chips.map(function (c) { return '<button class="btn btn-secondary btn-sm" data-c="' + esc(c) + '" onclick="teamReplyQuick(this)">' + esc(c) + '</button>'; }).join('') + '</div>' +
-      '<div style="display:flex;gap:6px"><input id="tm-r-in" maxlength="1000" placeholder="Write a reply" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-primary" onclick="teamReplySend()">Send</button></div></div>';
+      '<div style="display:flex;gap:6px"><input id="tm-r-in" maxlength="1000" placeholder="Write a reply" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-primary" onclick="teamReplySend()">Send</button></div>') + '</div>';
     var inp = $('tm-r-in'); if (inp) { inp.value = keep; inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') window.teamReplySend(); }); }
     var l = $('tm-r-list'); if (l) l.scrollTop = l.scrollHeight;
   }
@@ -11303,6 +11304,7 @@ function acceptDPDPConsent() {
   async function cmPost(body) {
     var id = T.sheet; body = (body || '').trim().slice(0, 1000); if (!id || !body || T.posting) return;
     var t = (T.tasks || []).filter(function (x) { return x.id === id; })[0]; if (!t) return;
+    if (t.status === 'Done') return note('This task is done, so replies are closed. Reopen it to reply.', 'info');
     T.posting = true;
     try {
       var r = await rest('/rest/v1/team_task_comments', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify({ task_id: id, team_id: T.teamId, author_id: me(), body: body }) });
@@ -11318,6 +11320,7 @@ function acceptDPDPConsent() {
   function threadHtml(t) {
     if (T.exp !== t.id) return '';
     var n = (T.cc && T.cc[t.id]) || 0, u = (T.cu && T.cu[t.id]) || 0;
+    if (t.status === 'Done') return '<button class="btn btn-secondary btn-sm" disabled style="margin-top:8px;opacity:.45" onclick="event.stopPropagation()">💬 Reply (task is done)</button>';
     return '<button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="event.stopPropagation();teamReply(\'' + t.id + '\')">💬 Reply' + (n ? ' (' + n + ')' : '') + (u ? ' · ' + u + ' new' : '') + '</button>';
   }
 
@@ -11369,7 +11372,7 @@ function acceptDPDPConsent() {
           (t.assigned_to === uid ? '<span>from ' + esc(who(t.assigned_by)) + '</span>' : '<span>→ ' + esc(who(t.assigned_to)) + '</span>') +
           (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
           (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + '</div>' + threadHtml(t) + '</div>' +
-          '<button aria-label="Replies" onclick="teamReply(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;position:relative">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + (T.cu && T.cu[t.id] ? '<span style="position:absolute;top:0;right:-2px;width:9px;height:9px;border-radius:50%;background:#ef4444"></span>' : '') + '</button>' +
+          '<button aria-label="Replies"' + (done ? ' disabled' : '') + ' onclick="teamReply(\'' + t.id + '\')" style="' + (done ? 'opacity:.35;' : '') + 'background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;position:relative">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + (T.cu && T.cu[t.id] ? '<span style="position:absolute;top:0;right:-2px;width:9px;height:9px;border-radius:50%;background:#ef4444"></span>' : '') + '</button>' +
           ((t.assigned_by === uid) ? '<button aria-label="Delete task" onclick="teamDelete(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">🗑️</button>' : '') + '</div>';
       });
       h += '</div>';
