@@ -4714,7 +4714,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 18Dec-B';
+var WW_BUILD = 'build 18Dec-C';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11581,6 +11581,8 @@ window.addEventListener('load',function(){var b=document.getElementById('srv-tts
     var parts = [];
     parts.push(list.length ? 'You have ' + list.length + (list.length === 1 ? ' task' : ' tasks') + ' today.' : 'You have no tasks left today.');
     if (late) parts.push(late + (late === 1 ? ' task is' : ' tasks are') + ' overdue.');
+    var fu = tasks.filter(function (t) { return t.followup === today && t.status !== 'Done' && t.status !== 'Cancelled' && !t.isPersonal; });
+    if (fu.length) parts.push('Follow-ups due today: ' + fu.slice(0, 3).map(function (t) { return t.contact || 'a customer'; }).join(', ') + (fu.length > 3 ? ', and ' + (fu.length - 3) + ' more' : '') + '.');
     list.slice(0, 6).forEach(function (t, i) { parts.push((i + 1) + '. ' + (t.contact || t.agenda || 'Task') + (t.contact && t.agenda ? ', ' + t.agenda : '') + (t.time ? ', at ' + t12(t.time) : '') + '.'); });
     if (list.length > 6) parts.push('And ' + (list.length - 6) + ' more.');
     // chunk to <=280 chars, speak in order
@@ -11774,8 +11776,21 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   setInterval(function () { try { sync(); } catch (e) {} }, 4000);
 })();
 
-// ═══ START MY DAY card (progress line + one-tap spoken briefing) ═══
+// ═══ START MY DAY card (progress line, streak, spoken briefing) + END MY DAY ═══
 (function () {
+  function dayMap() {
+    var m = {}; tasks.forEach(function (t) { if (!t.date || t.status === 'Cancelled') return; var d = m[t.date] || (m[t.date] = { total: 0, done: 0 }); d.total++; if (t.status === 'Done') d.done++; }); return m;
+  }
+  function streak() {
+    var m = dayMap(), n = 0, d = new Date();
+    for (var i = 0; i < 90; i++) {
+      var k = _localDate(d), r = m[k];
+      if (i === 0) { if (r && r.total && r.done === r.total) n++; }
+      else if (r && r.total) { if (r.done === r.total) n++; else break; }
+      d.setDate(d.getDate() - 1);
+    }
+    return n;
+  }
   function card() {
     var host = document.getElementById('stats-row'); if (!host || !host.parentNode) return;
     var c = document.getElementById('day-card');
@@ -11784,13 +11799,46 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     var done = mine.filter(function (t) { return t.status === 'Done'; }).length, total = mine.length;
     var late = tasks.filter(function (t) { return t.status !== 'Done' && t.status !== 'Cancelled' && t.date && t.date < today; }).length;
     var h = new Date().getHours(), g = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-    var pct = total ? Math.round(done * 100 / total) : 0;
+    var pct = total ? Math.round(done * 100 / total) : 0, st = streak();
     var line = total ? (done === total ? 'All ' + total + ' done today. Well done!' : done + ' of ' + total + ' done today') : 'Nothing scheduled today';
-    c.innerHTML = '<div style="display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">' + g + '</div>' +
+    var evening = h >= 16;
+    c.innerHTML = '<div style="display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">' + g + (st >= 2 ? ' <span style="font-size:12px;color:#f59e0b">🔥 ' + st + '-day streak</span>' : '') + '</div>' +
       '<div style="font-size:12px;color:var(--muted);margin-top:2px">' + line + (late ? ' · <span style="color:var(--danger);font-weight:700">' + late + ' overdue</span>' : '') + '</div></div>' +
-      '<button class="btn btn-primary btn-sm" onclick="readMyDay()" style="white-space:nowrap">▶ Start my day</button></div>' +
+      '<button class="btn ' + (evening ? 'btn-secondary' : 'btn-primary') + ' btn-sm" onclick="readMyDay()" style="white-space:nowrap">▶ Start my day</button>' +
+      '<button class="btn ' + (evening ? 'btn-primary' : 'btn-secondary') + ' btn-sm" onclick="endMyDay()" style="white-space:nowrap">🌙 End my day</button></div>' +
       '<div style="height:5px;background:var(--surface);border-radius:99px;overflow:hidden;margin-top:10px"><div style="height:100%;width:' + pct + '%;background:var(--success);border-radius:99px;transition:width .5s"></div></div>';
   }
+  window.endMyDay = function () {
+    var today = todayStr(), old = document.getElementById('eod-sheet'); if (old) old.remove();
+    var mine = tasks.filter(function (t) { return t.date === today && t.status !== 'Cancelled'; });
+    var done = mine.filter(function (t) { return t.status === 'Done'; }).length;
+    var left = mine.filter(function (t) { return t.status !== 'Done'; });
+    var movable = left.filter(function (t) { return !t.teamTaskId; });
+    var calls = (typeof activityLog !== 'undefined' ? activityLog : []).filter(function (l) { return l.type === 'call' && l.date === today; }).length;
+    var wa = (typeof activityLog !== 'undefined' ? activityLog : []).filter(function (l) { return l.type === 'whatsapp' && l.date === today; }).length;
+    var say = 'Today you finished ' + done + ' of ' + mine.length + ' tasks.' + (calls ? ' You made ' + calls + (calls === 1 ? ' call.' : ' calls.') : '') + (left.length ? ' ' + left.length + (left.length === 1 ? ' task is' : ' tasks are') + ' left.' : ' Everything is done. Well done!');
+    var d = document.createElement('div'); d.id = 'eod-sheet';
+    d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px 12px 90px';
+    d.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:440px;max-height:80vh;overflow:auto"><b style="font-size:16px">🌙 End of day</b>' +
+      '<div style="font-size:14px;margin:10px 0">✅ <b>' + done + ' of ' + mine.length + '</b> tasks done' + (calls ? '<br>📞 <b>' + calls + '</b> ' + (calls === 1 ? 'call' : 'calls') + ' made' : '') + (wa ? '<br>💬 <b>' + wa + '</b> WhatsApp ' + (wa === 1 ? 'chat' : 'chats') : '') + '</div>' +
+      (left.length ? '<div style="font-size:12px;color:var(--muted);margin-bottom:6px">Still open</div>' + left.slice(0, 6).map(function (t) { return '<div style="font-size:13px;padding:4px 0;border-top:1px solid var(--border)">' + esc(t.contact || t.agenda || 'Task') + (t.time ? ' <span style="color:var(--muted)">' + esc(_fmtTime(t) + ' ' + _fmtAmPm(t)) + '</span>' : '') + (t.teamTaskId ? ' <span style="color:var(--muted);font-size:11px">team</span>' : '') + '</div>'; }).join('') + (left.length > 6 ? '<div style="font-size:12px;color:var(--muted);padding-top:4px">and ' + (left.length - 6) + ' more</div>' : '') : '<div style="font-size:14px;color:var(--success);font-weight:700">Everything is done today 🎉</div>') +
+      (movable.length ? '<button class="btn btn-primary" data-g="move" style="width:100%;margin-top:12px">Move ' + movable.length + ' to tomorrow</button>' : '') +
+      (left.length > movable.length ? '<div style="font-size:11px;color:var(--muted);margin-top:6px">Team tasks keep the due date their assigner set.</div>' : '') +
+      '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-secondary" data-g="read" style="flex:1">🔊 Read it</button><button class="btn btn-secondary" data-g="close" style="flex:1">Close</button></div></div>';
+    d.addEventListener('click', function (e) {
+      if (e.target === d) return d.remove();
+      var b = e.target.closest('button'); if (!b) return; var g = b.getAttribute('data-g');
+      if (g === 'read') { try { _speak(say); } catch (x) {} return; }
+      if (g === 'move') {
+        var tom = new Date(today + 'T12:00:00'); tom.setDate(tom.getDate() + 1); var tk = _localDate(tom);
+        movable.forEach(function (t) { t.date = tk; delete t._notified; });
+        saveTasks(); try { renderToday(); renderAll(); } catch (x) {}
+        toast('Moved ' + movable.length + ' to tomorrow', 'success'); try { _speak('Done. ' + movable.length + (movable.length === 1 ? ' task' : ' tasks') + ' moved to tomorrow.'); } catch (x) {}
+      }
+      d.remove();
+    });
+    document.body.appendChild(d); try { _speak(say); } catch (x) {}
+  };
   var _rt = window.renderToday;
   window.renderToday = function () { var r = _rt.apply(this, arguments); try { card(); } catch (e) {} return r; };
   window.addEventListener('load', function () { setTimeout(function () { try { card(); } catch (e) {} }, 1200); });
