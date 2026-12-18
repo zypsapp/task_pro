@@ -4714,7 +4714,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 17Dec-B';
+var WW_BUILD = 'build 18Dec-A';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -10975,9 +10975,9 @@ function acceptDPDPConsent() {
     try {
       await rest('/rest/v1/rpc/claim_invites', { method: 'POST', headers: H, body: '{}' });
       var mine = await rest('/rest/v1/team_members?select=team_id,role,teams(name,owner_id)&user_id=eq.' + me() + '&status=eq.active&limit=1');
-      if (!mine.length) { T.team = T.teamId = T.role = null; T.members = []; T.tasks = []; T.msgs = []; }
+      if (!mine.length) { try { localStorage.setItem('dcp_in_team', '0'); } catch (e) {} T.team = T.teamId = T.role = null; T.members = []; T.tasks = []; T.msgs = []; }
       else {
-        T.teamId = mine[0].team_id; T.role = mine[0].role; T.team = mine[0].teams && mine[0].teams.name; T.owner = mine[0].teams && mine[0].teams.owner_id;
+        try { localStorage.setItem('dcp_in_team', '1'); } catch (e) {} T.teamId = mine[0].team_id; T.role = mine[0].role; T.team = mine[0].teams && mine[0].teams.name; T.owner = mine[0].teams && mine[0].teams.owner_id;
         var all = await Promise.all([
           rest('/rest/v1/team_members?select=id,user_id,email,name,role,status&team_id=eq.' + T.teamId + '&order=created_at'),
           rest('/rest/v1/team_tasks?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=200'),
@@ -10989,7 +10989,8 @@ function acceptDPDPConsent() {
       }
       T.err = '';
     } catch (e) { T.err = e.message; if (!quiet) note('Team: ' + e.message, 'error'); }
-    T.busy = false; T.ready = true; render();
+    T.busy = false; T.ready = true;
+    { var _ae = document.activeElement, _bd = $('team2-body'); if (!(quiet && _ae && _bd && _bd.contains(_ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(_ae.tagName))) render(); else badge(); }
     if (T.sheet && !T.posting) { var sid = T.sheet, before = (T.cm[sid] || []).length;
       try { await cmLoad(sid); var st = (T.tasks || []).filter(function (x) { return x.id === sid; })[0]; if (st && T.sheet === sid && (T.cm[sid] || []).length !== before) sheetDraw(st, false); } catch (e) {} }
   }
@@ -11076,7 +11077,8 @@ function acceptDPDPConsent() {
       note('Task assigned', 'success');
       ['tm-title', 'tm-agenda', 'tm-date', 'tm-time'].forEach(function (i) { $(i).value = ''; }); $('tm-high').checked = false;
       if (r && r[0]) notify(r[0].id, 'assigned');
-      await load(true);
+      T.assignOpen = false; try { document.activeElement.blur(); } catch (e) {}
+      await load(true); render();
     } catch (e) { note('Could not assign: ' + e.message, 'error'); }
   };
   window.teamToggle = async function (id, done) {
@@ -11095,7 +11097,7 @@ function acceptDPDPConsent() {
     try { await rest('/rest/v1/team_members?team_id=eq.' + T.teamId + '&user_id=eq.' + me(), { method: 'DELETE' }); await load(true); } catch (e) { note(e.message, 'error'); }
   };
   window.teamRefresh = function () { load(); };
-  window.teamOpen = function () { load(true).then(markRead); startPoll(); };
+  window.teamOpen = function () { load(true).then(function () { if ((T.sec || 'tasks') === 'chat') markRead(); }); startPoll(); };
   function startPoll() { if (poll) return; poll = setInterval(function () { if (!document.hidden && S() && S().sess()) load(true); }, 45000); }
 
   // ── people: label, voice names, resolution ──
@@ -11170,8 +11172,17 @@ function acceptDPDPConsent() {
   function unread() { var uid = me(), lr = lastRead(); return T.msgs.filter(function (m) { return m.sender_id !== uid && Date.parse(m.created_at) > lr; }).length; }
   function badge() {
     var t = document.getElementById('team2-tab'); if (!t) return;
-    var n = unread() + Object.keys(T.cu || {}).reduce(function (a, k) { return a + T.cu[k]; }, 0); var sp = t.querySelector('span'); if (sp) sp.innerHTML = '💬 Team Bubble' + (n ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + (n > 9 ? '9+' : n) + '</b>' : '');
+    var n = unread() + Object.keys(T.cu || {}).reduce(function (a, k) { return a + T.cu[k]; }, 0); document.dispatchEvent(new Event('team-state')); var sp = t.querySelector('span'); if (sp) sp.innerHTML = '💬 Team Bubble' + (n ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + (n > 9 ? '9+' : n) + '</b>' : '');
   }
+  window.teamUi = function () {
+    var c = Object.keys(T.cu || {}).reduce(function (a, k) { return a + T.cu[k]; }, 0), inT = !!T.teamId;
+    if (!T.ready) { try { inT = localStorage.getItem('dcp_in_team') === '1'; } catch (e) {} }
+    return { inTeam: inT, unread: (T.teamId ? unread() : 0), replies: c, role: T.role, host: !!T.teamId && T.owner === me(), sec: T.sec || 'tasks' };
+  };
+  window.teamSec = function (sec) { T.sec = sec; if (sec === 'chat') markRead(); render(); document.dispatchEvent(new Event('team-state')); try { window.scrollTo(0, 0); } catch (e) {} };
+  window.teamAssignOpen = function () { T.sec = 'tasks'; T.assignOpen = true; render(); document.dispatchEvent(new Event('team-state')); try { window.scrollTo(0, 0); var t = $('tm-title'); if (t) t.focus(); } catch (e) {} };
+  window.teamAssignClose = function () { T.assignOpen = false; render(); };
+  window.teamFilter = function (f) { T.tf = f; render(); };
   function markRead() { if (T.teamId) { try { localStorage.setItem('dcp_msg_read_' + T.teamId, String(Date.now())); } catch (e) {} } badge(); }
   window.teamSend = async function () {
     var to = $('tm-mto').value, body = $('tm-mbody').value.trim();
@@ -11344,8 +11355,9 @@ function acceptDPDPConsent() {
       h += '<div style="' + CARD + '"><b>Start a Team Bubble</b><p style="color:var(--muted);font-size:13px;margin:6px 0 10px">Create a Team Bubble to assign tasks to your people. If someone invited you, sign in with the Gmail they used. Your team will appear here.</p>' +
            '<input id="tm-new-name" style="' + IN + 'margin-bottom:10px" placeholder="Team name, e.g. Pune Sales"><button class="btn btn-primary" onclick="teamCreate()">Create Team Bubble</button></div>';
     } else {
-      var admin = T.role === 'admin', uid = me();
+      var admin = T.role === 'admin', uid = me(), seg = {};
       h += '<div style="color:var(--muted);font-size:12px;margin:-6px 0 10px">You are ' + (admin ? 'an admin' : 'a member') + '</div>';
+      seg.a0 = h.length;
       {
         var act = T.members.filter(function (m) { return m.status === 'active'; });
         h += '<div style="' + CARD + '"><b>Assign a task</b><div style="display:grid;gap:8px;margin-top:10px">' +
@@ -11356,11 +11368,16 @@ function acceptDPDPConsent() {
           '<label style="font-size:13px"><input id="tm-high" type="checkbox"> High priority</label>' +
           '<button class="btn btn-primary" onclick="teamAssign()">Assign task</button></div></div>';
       }
+      seg.a1 = h.length;
       var host = T.owner === uid;
       if (localStorage.getItem('dcp_push_on') !== '1') h = h.replace(/^/, '') + '<div style="' + CARD + 'border-color:#f59e0b"><b>🔔 Turn on alerts on this phone</b><p style="color:var(--muted);font-size:13px;margin:6px 0 10px">Without this you will not get a sound or notification when a task or message arrives.</p><button class="btn btn-primary btn-sm" onclick="cloudEnablePush()">Turn on notifications</button></div>';
+      seg.n1 = h.length;
       var lst = admin ? T.tasks : T.tasks.filter(function (t) { return t.assigned_to === uid || t.assigned_by === uid; });
-      h += '<div style="' + CARD + '"><b>' + (admin ? 'All team tasks' : 'Your tasks and tasks you assigned') + '</b>';
-      if (!lst.length) h += '<p style="color:var(--muted);font-size:13px;margin:8px 0 0">' + 'Nothing yet. Use “Assign a task” above, or say “Assign … to <name>”.' + '</p>';
+      var tf = T.tf || 'today', td = new Date(); td = td.getFullYear() + '-' + String(td.getMonth() + 1).padStart(2, '0') + '-' + String(td.getDate()).padStart(2, '0');
+      lst = lst.filter(function (t) { var dn = t.status === 'Done'; return tf === 'all' ? true : tf === 'done' ? dn : tf === 'open' ? !dn : (!dn && (!t.due_date || t.due_date <= td)); });
+      h += '<div style="' + CARD + '"><b>' + (admin ? 'Team tasks' : 'Your tasks and tasks you assigned') + '</b>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px">' + [['today', 'Today & overdue'], ['open', 'All open'], ['done', 'Done'], ['all', 'Everything']].map(function (f) { return '<button onclick="teamFilter(\'' + f[0] + '\')" style="border:1px solid var(--border);border-radius:99px;padding:5px 11px;font-size:12px;cursor:pointer;' + (tf === f[0] ? 'background:var(--accent);color:#fff;border-color:var(--accent)' : 'background:none;color:var(--muted)') + '">' + f[1] + '</button>'; }).join('') + '</div>';
+      if (!lst.length) h += '<p style="color:var(--muted);font-size:13px;margin:8px 0 0">' + (tf === 'today' ? 'Nothing due today. Tap ＋ to assign a task, or say “Assign … to <name>”.' : 'Nothing here.') + '</p>';
       lst.forEach(function (t) {
         var done = t.status === 'Done', canTick = t.assigned_to === uid || admin;
         h += '<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border)">' +
@@ -11375,9 +11392,9 @@ function acceptDPDPConsent() {
           '<button aria-label="Replies"' + (done ? ' disabled' : '') + ' onclick="teamReply(\'' + t.id + '\')" style="' + (done ? 'opacity:.35;' : '') + 'background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;position:relative">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + (T.cu && T.cu[t.id] ? '<span style="position:absolute;top:0;right:-2px;width:9px;height:9px;border-radius:50%;background:#ef4444"></span>' : '') + '</button>' +
           ((t.assigned_by === uid) ? '<button aria-label="Delete task" onclick="teamDelete(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">🗑️</button>' : '') + '</div>';
       });
-      h += '</div>';
-      h += '<div style="' + CARD + '">' + msgHtml(admin, uid) + '</div>';
-      h += '<div style="' + CARD + '">' + statsHtml(admin, uid) + '</div>';
+      h += '</div>'; seg.t1 = h.length;
+      h += '<div style="' + CARD + '">' + msgHtml(admin, uid) + '</div>'; seg.m1 = h.length;
+      h += '<div style="' + CARD + '">' + statsHtml(admin, uid) + '</div>'; seg.s1 = h.length;
       h += '<div style="' + CARD + '"><b>People</b>';
       T.members.forEach(function (m) {
         h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border)"><div style="width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
@@ -11393,6 +11410,11 @@ function acceptDPDPConsent() {
       }
       if (!host) h += '<div style="margin-top:10px"><button class="btn btn-secondary btn-sm" onclick="teamLeave()">Leave team</button></div>';
       h += '</div>';
+      var A = h.slice(seg.a0, seg.a1), N = h.slice(seg.a1, seg.n1), TK = h.slice(seg.n1, seg.t1), M = h.slice(seg.t1, seg.m1), ST = h.slice(seg.m1, seg.s1), PE = h.slice(seg.s1), sec = T.sec || 'tasks';
+      var nUn = unread(), SEG = [['tasks', '📋 Tasks'], ['chat', '💬 Chat' + (nUn ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + nUn + '</b>' : '')], ['people', '👥 People'], ['stats', '📊 Stats']];
+      var bar = '<div class="tm-seg" style="display:flex;gap:6px;margin:0 0 12px;overflow-x:auto">' + SEG.map(function (x) { return '<button onclick="teamSec(\'' + x[0] + '\')" style="flex:1;white-space:nowrap;border:1px solid var(--border);border-radius:10px;padding:8px 6px;font-size:13px;font-weight:600;cursor:pointer;' + (sec === x[0] ? 'background:var(--accent);color:#fff;border-color:var(--accent)' : 'background:var(--surface);color:var(--muted)') + '">' + x[1] + '</button>'; }).join('') + '</div>';
+      var asg = T.assignOpen ? A + '<div style="text-align:right;margin:-6px 0 12px"><button class="btn btn-secondary btn-sm" onclick="teamAssignClose()">Cancel</button></div>' : '<button class="btn btn-primary" style="width:100%;margin-bottom:12px" onclick="teamAssignOpen()">＋ Assign a task</button>';
+      h = h.slice(0, seg.a0) + bar + N + (sec === 'tasks' ? asg + TK : sec === 'chat' ? M : sec === 'stats' ? ST : PE);
     }
     el.innerHTML = h;
   }
@@ -11631,5 +11653,113 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     });
   }
   window.addEventListener('load', function () { setTimeout(start, 600); });
+})();
+// ═══ ADAPTIVE LAYOUT: bottom bar, More sheet, Personal | Team switch ═══
+(function () {
+  var css = document.createElement('style');
+  css.textContent = '.nav-tabs{display:none!important}body{padding-bottom:84px}' +
+    '#bnav{position:fixed;left:0;right:0;bottom:0;z-index:9990;display:flex;background:var(--surface);border-top:3px solid var(--accent);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}' +
+    'body.m-team #bnav{border-top-color:#22c55e}' +
+    '#bnav button{flex:1;border:none;background:none;color:var(--muted);font:600 11px Sora,sans-serif;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;position:relative;min-width:0}' +
+    '#bnav button .ic{font-size:20px;line-height:1}#bnav button.on{color:var(--accent)}body.m-team #bnav button.on{color:#22c55e}' +
+    '#bnav button.plus .ic{background:var(--accent);color:#fff;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;margin-top:-20px;box-shadow:0 4px 14px rgba(0,0,0,.45)}body.m-team #bnav button.plus .ic{background:#22c55e}' +
+    '#bnav .bdg{position:absolute;top:0;left:calc(50% + 6px);background:#ef4444;color:#fff;border-radius:10px;font-size:9px;padding:0 5px;font-weight:700}' +
+    '#mic-fab{bottom:96px!important}.toast-container{bottom:160px!important}' +
+    '#mode-switch{display:none;margin:10px 12px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:3px;gap:3px}' +
+    'body.m-personal #mode-switch,body.m-team #mode-switch{display:flex}' +
+    '#mode-switch button{flex:1;border:none;border-radius:9px;padding:9px 6px;font:600 13px Sora,sans-serif;background:none;color:var(--muted);cursor:pointer}' +
+    '#mode-switch button.on{background:var(--accent);color:#fff}body.m-team #mode-switch button.on{background:#22c55e}' +
+    'body.m-team .tm-seg{display:none!important}' +
+    '#more-sheet button.row{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:14px;margin-top:8px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font:600 15px Sora,sans-serif;cursor:pointer}';
+  document.head.appendChild(css);
+
+  var BARS = {
+    solo: [['today', '📅', 'Today'], ['all', '📋', 'Tasks'], ['add', '＋', 'Add', 1], ['kanban', '🗂️', 'Deals'], ['more', '⋯', 'More']],
+    tonly: [['today', '📅', 'Today'], ['all', '📋', 'All Tasks'], ['team2', '💬', 'Bubble'], ['settings', '⚙️', 'Settings']],
+    team: [['t:tasks', '📋', 'Tasks'], ['t:chat', '💬', 'Chat'], ['assign', '＋', 'Assign', 1], ['t:stats', '📊', 'Stats'], ['more', '⋯', 'More']]
+  };
+  BARS.personal = BARS.solo;
+
+  function ti() { try { return window.teamUi ? teamUi() : { inTeam: false, unread: 0, replies: 0 }; } catch (e) { return { inTeam: false, unread: 0, replies: 0 }; } }
+  function mode() {
+    if (document.body.classList.contains('teamonly')) return 'tonly';
+    if (ti().inTeam) return localStorage.getItem('dcp_mode') === 'team' ? 'team' : 'personal';
+    return 'solo';
+  }
+  function curPage() { var a = document.querySelector('.page.active'); return a ? a.id.replace('page-', '') : 'today'; }
+  function badgeN() { var u = ti(); return (u.unread || 0) + (u.replies || 0); }
+
+  function ensureDom() {
+    if (document.getElementById('bnav')) return;
+    var b = document.createElement('nav'); b.id = 'bnav'; b.setAttribute('aria-label', 'Main'); document.body.appendChild(b);
+    var m = document.createElement('div'); m.id = 'mode-switch';
+    var nav = document.querySelector('.nav-tabs'); if (nav && nav.parentNode) nav.parentNode.insertBefore(m, nav); else document.body.insertBefore(m, document.body.firstChild);
+  }
+  function sync() {
+    ensureDom();
+    var md = mode(), cl = document.body.classList;
+    ['m-solo', 'm-tonly', 'm-personal', 'm-team'].forEach(function (c) { cl.remove(c); }); cl.add('m-' + md);
+    var pg = curPage(), sec = ti().sec || 'tasks', n = badgeN();
+    var cur = md === 'team' ? (pg === 'team2' ? 't:' + sec : (pg === 'settings' ? 'more' : '')) : (BARS[md].some(function (x) { return x[0] === pg; }) ? pg : 'more');
+    if (md !== 'team' && pg === 'team2' && md !== 'tonly') cur = 'more';
+    var html = BARS[md].map(function (x) {
+      var bd = ((x[0] === 't:chat' || x[0] === 'team2') && n) ? '<span class="bdg">' + (n > 9 ? '9+' : n) + '</span>' : '';
+      return '<button class="' + (x[3] ? 'plus ' : '') + (cur === x[0] ? 'on' : '') + '" onclick="uiGo(\'' + x[0] + '\')" aria-label="' + x[2] + '"><span class="ic">' + x[1] + '</span><span>' + x[2] + '</span>' + bd + '</button>';
+    }).join('');
+    var sw = '<button class="' + (md === 'personal' ? 'on' : '') + '" onclick="uiMode(\'personal\')">👤 Personal</button><button class="' + (md === 'team' ? 'on' : '') + '" onclick="uiMode(\'team\')">👥 Team' + (n && md !== 'team' ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + (n > 9 ? '9+' : n) + '</b>' : '') + '</button>';
+    var bn = document.getElementById('bnav'), ms = document.getElementById('mode-switch');
+    if (bn.getAttribute('data-h') !== html) { bn.innerHTML = html; bn.setAttribute('data-h', html); }
+    if (ms.getAttribute('data-h') !== sw) { ms.innerHTML = sw; ms.setAttribute('data-h', sw); }
+  }
+  window.uiSync = sync;
+
+  function save(pg) { try { localStorage.setItem('dcp_last_' + mode(), pg === 'team2' ? 't:' + (ti().sec || 'tasks') : pg); } catch (e) {} }
+  window.uiGo = function (id) {
+    if (id === 'more') return openMore();
+    if (id === 'add') return openAddModal();
+    if (id === 'assign') { showPage('team2', null); return teamAssignOpen(); }
+    if (id.indexOf('t:') === 0) { showPage('team2', null); return teamSec(id.slice(2)); }
+    showPage(id, null);
+  };
+  window.uiMode = function (m) {
+    try { localStorage.setItem('dcp_mode', m); } catch (e) {}
+    var cl = document.body.classList; ['m-personal', 'm-team'].forEach(function (c) { cl.remove(c); }); cl.add('m-' + m);
+    if (m === 'team') { showPage('team2', null); if (window.teamSec) teamSec(ti().sec || 'tasks'); } else showPage('today', null);
+    sync();
+  };
+  function openMore() {
+    var md = mode(), old = document.getElementById('more-sheet'); if (old) old.remove();
+    var rows;
+    if (md === 'team') rows = [['t:people', '👥', 'People and invites'], ['settings', '⚙️', 'Settings'], ['mode:personal', '👤', 'Back to Personal']];
+    else {
+      rows = [['analytics', '📈', 'Analytics'], ['reminders', '⏰', 'Reminders'], ['ai-draft', '✍️', 'AI Draft'], ['settings', '⚙️', 'Settings']];
+      if (md === 'solo') rows.push(['team2', '💬', 'Team Bubble: create or join a team']);
+      if (md === 'personal') rows.push(['mode:team', '👥', 'Switch to Team']);
+    }
+    var d = document.createElement('div'); d.id = 'more-sheet';
+    d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px 12px 90px';
+    d.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px 14px 14px;width:100%;max-width:440px"><b>More</b>' +
+      rows.map(function (r) { return '<button class="row" data-g="' + r[0] + '"><span style="font-size:20px">' + r[1] + '</span>' + r[2] + '</button>'; }).join('') + '</div>';
+    d.addEventListener('click', function (e) {
+      if (e.target === d) return d.remove();
+      var b = e.target.closest('button.row'); if (!b) return; var g = b.getAttribute('data-g'); d.remove();
+      if (g.indexOf('mode:') === 0) uiMode(g.slice(5)); else uiGo(g);
+    });
+    document.body.appendChild(d);
+  }
+  var _sp = window.showPage;
+  window.showPage = function (p, el) { var r = _sp.apply(this, arguments); try { save(p); sync(); } catch (e) {} return r; };
+  document.addEventListener('team-state', function () { try { sync(); } catch (e) {} });
+  // open where you left off (not when a notification or link already chose a page)
+  function restore() {
+    if (/[?&](notif|snooze|snoozeLocal)=/.test(location.search)) return;
+    var md = mode(), last = null; try { last = localStorage.getItem('dcp_last_' + md); } catch (e) {}
+    if (!last || last === 'today') return;
+    if (md === 'team') { if (last.indexOf('t:') === 0) uiGo(last); return; }
+    if (last.indexOf('t:') === 0) return;
+    if (document.getElementById('page-' + last) && (md !== 'tonly' || ['today', 'all', 'team2', 'settings'].indexOf(last) >= 0)) showPage(last, null);
+  }
+  window.addEventListener('load', function () { setTimeout(function () { sync(); restore(); sync(); }, 900); });
+  setInterval(function () { try { sync(); } catch (e) {} }, 4000);
 })();
 </script>
