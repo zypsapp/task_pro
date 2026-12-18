@@ -2516,6 +2516,17 @@ document.addEventListener('DOMContentLoaded', function() {
             </div>
           </div>
 
+          <div id="digest-card" style="margin-top:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px">
+            <div style="font-weight:600;font-size:13px">☀️ Morning summary</div>
+            <div style="font-size:11px;color:var(--muted);margin:2px 0 10px">One short notification with your day: tasks due, overdue, and how yesterday went. Choose when you want it.</div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <label style="font-size:12px;display:flex;align-items:center;gap:6px"><input type="checkbox" id="dg-on" checked> On</label>
+              <input type="time" id="dg-time" value="08:30" step="900" min="05:00" max="12:00" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px">
+              <button class="btn btn-primary btn-sm" onclick="saveDigest()">Save</button>
+              <span id="dg-msg" style="font-size:11px;color:var(--muted)"></span>
+            </div>
+          </div>
+
           <div style="margin-top:16px">
             <p style="font-size:12px;color:var(--muted);margin-bottom:10px"><strong>Voice Commands You Can Use:</strong></p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -4714,7 +4725,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 18Dec-C';
+var WW_BUILD = 'build 18Dec-D';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11842,5 +11853,34 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   var _rt = window.renderToday;
   window.renderToday = function () { var r = _rt.apply(this, arguments); try { card(); } catch (e) {} return r; };
   window.addEventListener('load', function () { setTimeout(function () { try { card(); } catch (e) {} }, 1200); });
+})();
+
+// ═══ MORNING SUMMARY time (per person, saved in the cloud) ═══
+(function () {
+  function el(i) { return document.getElementById(i); }
+  function msg(t, bad) { var m = el('dg-msg'); if (m) { m.textContent = t; m.style.color = bad ? 'var(--danger)' : 'var(--muted)'; } }
+  function signedIn() { try { return !!(window.__sb && __sb.sess()); } catch (e) { return false; } }
+  window.loadDigest = async function () {
+    if (!el('dg-time')) return;
+    if (!signedIn()) { msg('Sign in with Google (Team Bubble) to choose a time. Default is 8:30 am.'); return; }
+    try {
+      var r = await __sb.api('/rest/v1/user_prefs?select=digest_on,digest_time&user_id=eq.' + __sb.sess().uid, { method: 'GET' });
+      var j = await r.json();
+      if (j && j[0]) { el('dg-on').checked = !!j[0].digest_on; el('dg-time').value = String(j[0].digest_time).slice(0, 5); msg(''); }
+      else { el('dg-on').checked = true; el('dg-time').value = '08:30'; msg('Using the default, 8:30 am.'); }
+    } catch (e) { msg('Could not load: ' + e.message, true); }
+  };
+  window.saveDigest = async function () {
+    if (!signedIn()) { msg('Sign in with Google first (Team Bubble).', true); return; }
+    var t = el('dg-time').value || '08:30', on = el('dg-on').checked;
+    if (t < '05:00' || t > '12:00') { msg('Pick a time between 5:00 am and 12:00 noon.', true); return; }
+    try {
+      var r = await __sb.api('/rest/v1/user_prefs', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ user_id: __sb.sess().uid, digest_on: on, digest_time: t }) });
+      if (!r.ok) throw new Error('error ' + r.status);
+      msg(on ? 'Saved. Your summary will arrive around ' + t + '.' : 'Saved. Morning summary is off.'); toast(on ? '☀️ Morning summary set for ' + t : 'Morning summary turned off', 'success');
+    } catch (e) { msg('Could not save: ' + e.message, true); }
+  };
+  var _sp2 = window.showPage;
+  window.showPage = function (p) { var r = _sp2.apply(this, arguments); if (p === 'settings') setTimeout(function () { try { loadDigest(); } catch (e) {} }, 150); return r; };
 })();
 </script>
