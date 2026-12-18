@@ -4714,7 +4714,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 18Dec-A';
+var WW_BUILD = 'build 18Dec-B';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11373,7 +11373,7 @@ function acceptDPDPConsent() {
       if (localStorage.getItem('dcp_push_on') !== '1') h = h.replace(/^/, '') + '<div style="' + CARD + 'border-color:#f59e0b"><b>🔔 Turn on alerts on this phone</b><p style="color:var(--muted);font-size:13px;margin:6px 0 10px">Without this you will not get a sound or notification when a task or message arrives.</p><button class="btn btn-primary btn-sm" onclick="cloudEnablePush()">Turn on notifications</button></div>';
       seg.n1 = h.length;
       var lst = admin ? T.tasks : T.tasks.filter(function (t) { return t.assigned_to === uid || t.assigned_by === uid; });
-      var tf = T.tf || 'today', td = new Date(); td = td.getFullYear() + '-' + String(td.getMonth() + 1).padStart(2, '0') + '-' + String(td.getDate()).padStart(2, '0');
+      var _all = lst.slice(), tf = T.tf || 'today', td = new Date(); td = td.getFullYear() + '-' + String(td.getMonth() + 1).padStart(2, '0') + '-' + String(td.getDate()).padStart(2, '0');
       lst = lst.filter(function (t) { var dn = t.status === 'Done'; return tf === 'all' ? true : tf === 'done' ? dn : tf === 'open' ? !dn : (!dn && (!t.due_date || t.due_date <= td)); });
       h += '<div style="' + CARD + '"><b>' + (admin ? 'Team tasks' : 'Your tasks and tasks you assigned') + '</b>' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px">' + [['today', 'Today & overdue'], ['open', 'All open'], ['done', 'Done'], ['all', 'Everything']].map(function (f) { return '<button onclick="teamFilter(\'' + f[0] + '\')" style="border:1px solid var(--border);border-radius:99px;padding:5px 11px;font-size:12px;cursor:pointer;' + (tf === f[0] ? 'background:var(--accent);color:#fff;border-color:var(--accent)' : 'background:none;color:var(--muted)') + '">' + f[1] + '</button>'; }).join('') + '</div>';
@@ -11414,7 +11414,15 @@ function acceptDPDPConsent() {
       var nUn = unread(), SEG = [['tasks', '📋 Tasks'], ['chat', '💬 Chat' + (nUn ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + nUn + '</b>' : '')], ['people', '👥 People'], ['stats', '📊 Stats']];
       var bar = '<div class="tm-seg" style="display:flex;gap:6px;margin:0 0 12px;overflow-x:auto">' + SEG.map(function (x) { return '<button onclick="teamSec(\'' + x[0] + '\')" style="flex:1;white-space:nowrap;border:1px solid var(--border);border-radius:10px;padding:8px 6px;font-size:13px;font-weight:600;cursor:pointer;' + (sec === x[0] ? 'background:var(--accent);color:#fff;border-color:var(--accent)' : 'background:var(--surface);color:var(--muted)') + '">' + x[1] + '</button>'; }).join('') + '</div>';
       var asg = T.assignOpen ? A + '<div style="text-align:right;margin:-6px 0 12px"><button class="btn btn-secondary btn-sm" onclick="teamAssignClose()">Cancel</button></div>' : '<button class="btn btn-primary" style="width:100%;margin-bottom:12px" onclick="teamAssignOpen()">＋ Assign a task</button>';
-      h = h.slice(0, seg.a0) + bar + N + (sec === 'tasks' ? asg + TK : sec === 'chat' ? M : sec === 'stats' ? ST : PE);
+      var ATT = '';
+      if (sec === 'tasks') {
+        var od = _all.filter(function (t) { return t.status !== 'Done' && t.due_date && t.due_date < td; }), rp = Object.keys(T.cu || {}).filter(function (k) { return T.cu[k] > 0; }), items = [];
+        if (od.length) items.push('<button onclick="teamFilter(\'today\')" class="att">⏰ <b>' + od.length + ' overdue</b> · ' + od.slice(0, 2).map(function (t) { return esc(String(t.title).slice(0, 22)) + ' (' + esc(who(t.assigned_to)) + ')'; }).join(', ') + (od.length > 2 ? '…' : '') + '</button>');
+        if (rp.length) items.push('<button onclick="teamReply(\'' + rp[0] + '\')" class="att">💬 <b>' + rp.length + ' ' + (rp.length === 1 ? 'task has' : 'tasks have') + ' new replies</b></button>');
+        if (nUn) items.push('<button onclick="teamSec(\'chat\')" class="att">📣 <b>' + nUn + ' unread ' + (nUn === 1 ? 'message' : 'messages') + '</b></button>');
+        if (items.length) ATT = '<div style="border:1px solid #f59e0b;background:rgba(245,158,11,.08);border-radius:14px;padding:8px 10px;margin-bottom:12px"><div style="font-size:12px;font-weight:700;color:#f59e0b;margin-bottom:4px">Needs attention</div>' + items.join('') + '</div>';
+      }
+      h = h.slice(0, seg.a0) + bar + N + (sec === 'tasks' ? ATT + asg + TK : sec === 'chat' ? M : sec === 'stats' ? ST : PE);
     }
     el.innerHTML = h;
   }
@@ -11669,7 +11677,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     'body.m-personal #mode-switch,body.m-team #mode-switch{display:flex}' +
     '#mode-switch button{flex:1;border:none;border-radius:9px;padding:9px 6px;font:600 13px Sora,sans-serif;background:none;color:var(--muted);cursor:pointer}' +
     '#mode-switch button.on{background:var(--accent);color:#fff}body.m-team #mode-switch button.on{background:#22c55e}' +
-    'body.m-team .tm-seg{display:none!important}' +
+    'body.m-team .tm-seg{display:none!important}body.lefty #mic-fab{right:auto!important;left:16px!important}.att{display:block;width:100%;text-align:left;background:none;border:none;color:var(--text);font-size:13px;padding:7px 2px;cursor:pointer}' +
     '#more-sheet button.row{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:14px;margin-top:8px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font:600 15px Sora,sans-serif;cursor:pointer}';
   document.head.appendChild(css);
 
@@ -11736,6 +11744,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
       if (md === 'solo') rows.push(['team2', '💬', 'Team Bubble: create or join a team']);
       if (md === 'personal') rows.push(['mode:team', '👥', 'Switch to Team']);
     }
+    rows.push(['lefty', '🖐️', 'Left-handed layout: ' + (document.body.classList.contains('lefty') ? 'On' : 'Off')]);
     var d = document.createElement('div'); d.id = 'more-sheet';
     d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px 12px 90px';
     d.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px 14px 14px;width:100%;max-width:440px"><b>More</b>' +
@@ -11743,10 +11752,12 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     d.addEventListener('click', function (e) {
       if (e.target === d) return d.remove();
       var b = e.target.closest('button.row'); if (!b) return; var g = b.getAttribute('data-g'); d.remove();
-      if (g.indexOf('mode:') === 0) uiMode(g.slice(5)); else uiGo(g);
+      if (g === 'lefty') { var on = !document.body.classList.contains('lefty'); document.body.classList.toggle('lefty', on); try { localStorage.setItem('dcp_lefty', on ? '1' : '0'); } catch (x) {} toast(on ? 'Mic button moved to the left' : 'Mic button on the right', 'success'); }
+      else if (g.indexOf('mode:') === 0) uiMode(g.slice(5)); else uiGo(g);
     });
     document.body.appendChild(d);
   }
+  try { if (localStorage.getItem('dcp_lefty') === '1') document.body.classList.add('lefty'); } catch (e) {}
   var _sp = window.showPage;
   window.showPage = function (p, el) { var r = _sp.apply(this, arguments); try { save(p); sync(); } catch (e) {} return r; };
   document.addEventListener('team-state', function () { try { sync(); } catch (e) {} });
@@ -11761,5 +11772,27 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   }
   window.addEventListener('load', function () { setTimeout(function () { sync(); restore(); sync(); }, 900); });
   setInterval(function () { try { sync(); } catch (e) {} }, 4000);
+})();
+
+// ═══ START MY DAY card (progress line + one-tap spoken briefing) ═══
+(function () {
+  function card() {
+    var host = document.getElementById('stats-row'); if (!host || !host.parentNode) return;
+    var c = document.getElementById('day-card');
+    if (!c) { c = document.createElement('div'); c.id = 'day-card'; c.style.cssText = 'background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:12px'; host.parentNode.insertBefore(c, host); }
+    var today = todayStr(), mine = tasks.filter(function (t) { return t.date === today && t.status !== 'Cancelled'; });
+    var done = mine.filter(function (t) { return t.status === 'Done'; }).length, total = mine.length;
+    var late = tasks.filter(function (t) { return t.status !== 'Done' && t.status !== 'Cancelled' && t.date && t.date < today; }).length;
+    var h = new Date().getHours(), g = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+    var pct = total ? Math.round(done * 100 / total) : 0;
+    var line = total ? (done === total ? 'All ' + total + ' done today. Well done!' : done + ' of ' + total + ' done today') : 'Nothing scheduled today';
+    c.innerHTML = '<div style="display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">' + g + '</div>' +
+      '<div style="font-size:12px;color:var(--muted);margin-top:2px">' + line + (late ? ' · <span style="color:var(--danger);font-weight:700">' + late + ' overdue</span>' : '') + '</div></div>' +
+      '<button class="btn btn-primary btn-sm" onclick="readMyDay()" style="white-space:nowrap">▶ Start my day</button></div>' +
+      '<div style="height:5px;background:var(--surface);border-radius:99px;overflow:hidden;margin-top:10px"><div style="height:100%;width:' + pct + '%;background:var(--success);border-radius:99px;transition:width .5s"></div></div>';
+  }
+  var _rt = window.renderToday;
+  window.renderToday = function () { var r = _rt.apply(this, arguments); try { card(); } catch (e) {} return r; };
+  window.addEventListener('load', function () { setTimeout(function () { try { card(); } catch (e) {} }, 1200); });
 })();
 </script>
