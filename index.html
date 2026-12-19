@@ -4725,7 +4725,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 19Dec-D';
+var WW_BUILD = 'build 19Dec-E';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11378,6 +11378,47 @@ function acceptDPDPConsent() {
       note('Exported ' + (rows.length - 1) + ' tasks', 'success');
     } catch (e) { note('Export failed: ' + e.message, 'error'); }
   };
+  window.teamReport = function () {
+    var IST = 19800000, DAY = 864e5, tasks = T.tasks || [];
+    var wk = function (ms) { var d = new Date(ms + IST); d = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * DAY); return d.toISOString().slice(0, 10); };
+    var nowW = wk(Date.now()), weeks = []; for (var i = 7; i >= 0; i--) weeks.push(wk(Date.parse(nowW + 'T00:00:00Z') - i * 7 * DAY - IST + IST));
+    var P = {}; // per person
+    tasks.forEach(function (t) {
+      var a = P[t.assigned_to] = P[t.assigned_to] || { id: t.assigned_to, open: 0, fin: 0, on: 0, hrs: 0, w: {} };
+      if (t.status !== 'Done') { a.open++; return; }
+      a.fin++;
+      var due = t.due_date ? Date.parse(t.due_date + 'T' + (t.due_time || '23:59') + ':00+05:30') : null, dn = t.done_at ? Date.parse(t.done_at) : null;
+      var on = due === null || (dn !== null && dn <= due); if (on) a.on++;
+      if (dn && t.created_at) a.hrs += (dn - Date.parse(t.created_at)) / 36e5;
+      if (dn) { var k = wk(dn), b = a.w[k] = a.w[k] || { f: 0, o: 0 }; b.f++; if (on) b.o++; }
+    });
+    var ppl = Object.keys(P).map(function (k) { return P[k]; }).sort(function (a, b) { return b.fin - a.fin; });
+    var COL = ['#2563eb', '#16a34a', '#d97706', '#9333ea', '#dc2626', '#0891b2', '#65a30d', '#db2777'];
+    var W = 340, H = 170, L = 30, B = 24, T0 = 8, step = (W - L - 8) / (weeks.length - 1);
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;max-width:560px;background:#fff"><g font-size="9" fill="#555">';
+    [0, 50, 100].forEach(function (v) { var y = T0 + (H - B - T0) * (1 - v / 100); svg += '<line x1="' + L + '" x2="' + (W - 8) + '" y1="' + y + '" y2="' + y + '" stroke="#ddd"/><text x="2" y="' + (y + 3) + '">' + v + '%</text>'; });
+    weeks.forEach(function (w, i) { svg += '<text x="' + (L + i * step - 10) + '" y="' + (H - 8) + '">' + w.slice(8) + '/' + w.slice(5, 7) + '</text>'; });
+    svg += '</g>';
+    ppl.slice(0, 8).forEach(function (a, pi) {
+      var pts = []; weeks.forEach(function (w, i) { var b = a.w[w]; if (b && b.f) pts.push([L + i * step, T0 + (H - B - T0) * (1 - b.o / b.f)]); });
+      if (pts.length) svg += '<polyline fill="none" stroke="' + COL[pi] + '" stroke-width="2" points="' + pts.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ') + '"/>' + pts.map(function (q) { return '<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="2.5" fill="' + COL[pi] + '"/>'; }).join('');
+    });
+    svg += '</svg>';
+    var TD = 'padding:5px 6px;border-bottom:1px solid #ddd;font-size:12px;text-align:left';
+    var rows = ppl.map(function (a, pi) { return '<tr><td style="' + TD + '"><span style="color:' + COL[pi % 8] + '">●</span> ' + esc(who(a.id)) + '</td><td style="' + TD + '">' + a.fin + '</td><td style="' + TD + '">' + a.open + '</td><td style="' + TD + '">' + (a.fin ? Math.round(a.on * 100 / a.fin) + '%' : '–') + '</td><td style="' + TD + '">' + (a.fin ? (a.hrs / a.fin < 24 ? Math.round(a.hrs / a.fin) + ' h' : (a.hrs / a.fin / 24).toFixed(1) + ' d') : '–') + '</td></tr>'; }).join('');
+    var fm = function (v) { return v ? new Date(v).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; };
+    var list = tasks.slice().sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); }).map(function (t) { return '<tr><td style="' + TD + '">' + esc(t.title) + '</td><td style="' + TD + '">' + esc(who(t.assigned_by)) + ' → ' + esc(who(t.assigned_to)) + '</td><td style="' + TD + '">' + esc(t.due_date || '') + '</td><td style="' + TD + '">' + esc(t.status) + (t.done_at ? '<br>' + fm(t.done_at) : '') + '</td><td style="' + TD + '">' + (t.ack_at ? (t.ack_auto ? '🤖 Auto ' : '✓ ') + fm(t.ack_at) : (t.status === 'Done' ? 'Waiting' : '')) + '</td></tr>'; }).join('');
+    var el = document.getElementById('rep-view'); if (el) el.remove();
+    el = document.createElement('div'); el.id = 'rep-view';
+    el.style.cssText = 'position:fixed;inset:0;z-index:100001;background:#fff;color:#111;overflow:auto;padding:14px;font-family:system-ui,sans-serif';
+    el.innerHTML = '<style>@media print{body>*:not(#rep-view){display:none!important}#rep-view{position:static!important;overflow:visible!important}.rep-no{display:none!important}}</style>' +
+      '<div class="rep-no" style="display:flex;gap:8px;margin-bottom:10px"><button class="btn btn-primary" onclick="window.print()">🖨️ Print / Save as PDF</button><button class="btn btn-secondary" onclick="document.getElementById(\'rep-view\').remove()">Close</button></div>' +
+      '<h2 style="margin:0 0 2px;font-size:18px">' + esc(T.team || 'Team') + ' · task report</h2><div style="font-size:12px;color:#555;margin-bottom:12px">Created ' + new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' · ' + tasks.length + ' tasks</div>' +
+      '<b style="font-size:13px">On-time finish rate by week</b>' + svg +
+      '<div style="overflow-x:auto;margin:10px 0 16px"><table style="width:100%;border-collapse:collapse"><tr><th style="' + TD + '">Person</th><th style="' + TD + '">Done</th><th style="' + TD + '">Open</th><th style="' + TD + '">On time</th><th style="' + TD + '">Avg time to finish</th></tr>' + rows + '</table></div>' +
+      '<b style="font-size:13px">All tasks</b><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><tr><th style="' + TD + '">Task</th><th style="' + TD + '">From → to</th><th style="' + TD + '">Due</th><th style="' + TD + '">Status</th><th style="' + TD + '">Acknowledged</th></tr>' + list + '</table></div>';
+    document.body.appendChild(el);
+  };
   window.teamAck = async function (msg) {
     var id = T.sheet; if (!id || T.posting) return; T.posting = true;
     try {
@@ -11486,7 +11527,7 @@ function acceptDPDPConsent() {
       });
       h += '</div>'; seg.t1 = h.length;
       h += '<div style="' + CARD + '">' + msgHtml(admin, uid) + '</div>'; seg.m1 = h.length;
-      h += '<div style="' + CARD + '">' + statsHtml(admin, uid) + (admin ? '<button class="btn btn-secondary btn-sm" style="margin-top:10px" onclick="teamExport()">⬇️ Export all tasks (CSV)</button>' : '') + '</div>'; seg.s1 = h.length;
+      h += '<div style="' + CARD + '">' + statsHtml(admin, uid) + (admin ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-secondary btn-sm" onclick="teamExport()">⬇️ Export all tasks (CSV)</button><button class="btn btn-secondary btn-sm" onclick="teamReport()">🖨️ Report (print / PDF)</button></div>' : '') + '</div>'; seg.s1 = h.length;
       h += '<div style="' + CARD + '"><b>People</b>';
       T.members.forEach(function (m) {
         h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border)"><div style="width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
