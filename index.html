@@ -4356,21 +4356,18 @@ function renderAll() {
   list.innerHTML = _groupedCards(filtered, true);
 }
 
-function _showLateTasksPopup() {
-  const now = new Date();
-  const todayS = now.toISOString().slice(0, 10);
+function _lateTasks() {
+  const now = new Date(), todayS = todayStr();
   const hhmm = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
-  const late = tasks.filter(t => {
-    if (t.status === 'Done') return false;
+  return tasks.filter(t => {
+    if (t.status === 'Done' || t.status === 'Cancelled') return false;
     if (!t.date || !t.time) return false;
-    // Past date, or today but time already passed
-    if (t.date < todayS) return true;
-    if (t.date === todayS && t.time < hhmm) return true;
-    return false;
-  });
-  if (!late.length) return; // nothing late — no popup
+    return t.date < todayS || (t.date === todayS && t.time < hhmm);
+  }).sort((a, b) => _taskKey(a) < _taskKey(b) ? -1 : _taskKey(a) > _taskKey(b) ? 1 : 0);
+}
+function _renderLateList(late) {
   document.getElementById('late-tasks-count').textContent = late.length;
-  document.getElementById('late-tasks-list').innerHTML = late.map((t, i) => {
+  document.getElementById('late-tasks-list').innerHTML = late.map((t) => {
     const realIdx = tasks.indexOf(t);
     const taskDate = new Date(t.date + 'T12:00:00').toLocaleDateString('en-IN', {weekday:'short', day:'2-digit', month:'short'});
     const [h, m] = t.time.split(':'); const hh = +h;
@@ -4385,15 +4382,18 @@ function _showLateTasksPopup() {
       <button onclick="markTaskDone(${realIdx});_refreshLateModal()" style="padding:5px 10px;border-radius:8px;border:none;background:#22c55e;color:#fff;font-size:11px;cursor:pointer;font-weight:600">✅</button>
     </div>`;
   }).join('');
+}
+function _showLateTasksPopup() {
+  const late = _lateTasks();
+  if (!late.length) return; // nothing late — no popup
+  _renderLateList(late);
   showModal('late-tasks-modal');
 }
+// after ticking one off: update the list in place, close only when nothing is left
 function _refreshLateModal() {
-  const now = new Date();
-  const todayS = now.toISOString().slice(0, 10);
-  const hhmm = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
-  const late = tasks.filter(t => !t.status==='Done' && t.date && t.time && (t.date < todayS || (t.date === todayS && t.time < hhmm)));
+  const late = _lateTasks();
   if (!late.length) { closeModal('late-tasks-modal'); return; }
-  document.getElementById('late-tasks-count').textContent = late.length;
+  _renderLateList(late);
 }
 
 function showDoneLog() {
@@ -4725,7 +4725,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 19Dec-A';
+var WW_BUILD = 'build 19Dec-B';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -10850,8 +10850,9 @@ function acceptDPDPConsent() {
 
   // ── push reminders (app closed) ──
   function u8(b64) { var p = '='.repeat((4 - b64.length % 4) % 4), s = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, function (c) { return c.charCodeAt(0); }); }
-  window.cloudEnablePush = async function () {
+  window.cloudEnablePush = async function (silent) {
     try {
+      if (silent === true && !(window.Notification && Notification.permission === 'granted')) return;
       if (!('serviceWorker' in navigator) || !('PushManager' in window)) return note('This browser cannot do push reminders', 'error');
       if ((await Notification.requestPermission()) !== 'granted') return note('Allow notifications to get reminders', 'error');
       var reg = await navigator.serviceWorker.ready;
@@ -10859,7 +10860,7 @@ function acceptDPDPConsent() {
       var j = sub.toJSON(), s = sess();
       var r = await api('/rest/v1/push_subscriptions?on_conflict=endpoint', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates' }, body: JSON.stringify({ user_id: s.uid, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }) });
       if (r.ok) { try { localStorage.setItem('dcp_push_on', '1'); } catch (x) {} try { teamRender && teamRender(); } catch (x) {} }
-      note(r.ok ? 'Reminders will arrive even when the app is closed' : 'Could not save reminder setup (' + r.status + ')', r.ok ? 'success' : 'error');
+      if (!(silent === true && r.ok)) note(r.ok ? 'Reminders will arrive even when the app is closed' : 'Could not save reminder setup (' + r.status + ')', r.ok ? 'success' : 'error');
     } catch (e) { note('Reminder setup failed: ' + e.message, 'error'); }
   };
 
@@ -10998,6 +10999,8 @@ function acceptDPDPConsent() {
           rest('/rest/v1/team_task_comments?select=task_id,author_id,created_at&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=500').catch(function () { return []; })
         ]);
         T.members = all[0]; T.tasks = all[1]; T.msgs = all[2]; cmUnreadFrom(all[3]);
+        try { var ps = await rest('/rest/v1/rpc/team_push_status', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId }) }); T.pushIds = {}; (ps || []).forEach(function (x) { T.pushIds[typeof x === 'string' ? x : (x && x.team_push_status)] = 1; }); } catch (e) { T.pushIds = null; }
+        if (!T._pushEnsured) { T._pushEnsured = 1; try { window.cloudEnablePush(true); } catch (e) {} }
         mirror(); markSeen(); badge();
       }
       T.err = '';
@@ -11089,7 +11092,7 @@ function acceptDPDPConsent() {
       var r = await rest('/rest/v1/team_tasks', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify(row) });
       note('Task assigned', 'success');
       ['tm-title', 'tm-agenda', 'tm-date', 'tm-time'].forEach(function (i) { $(i).value = ''; }); $('tm-high').checked = false;
-      if (r && r[0]) notify(r[0].id, 'assigned');
+      if (r && r[0]) { notify(r[0].id, 'assigned'); try { if (T.pushIds && r[0].assigned_to && !T.pushIds[r[0].assigned_to]) note('Assigned — but they have not turned on alerts yet, so ask them to open the app.', 'info'); } catch (e) {} }
       T.assignOpen = false; try { document.activeElement.blur(); } catch (e) {}
       await load(true); render();
     } catch (e) { note('Could not assign: ' + e.message, 'error'); }
@@ -11131,7 +11134,7 @@ function acceptDPDPConsent() {
   async function createFor(m, title, agenda, date, time, high) {
     var row = { team_id: T.teamId, assigned_by: me(), assigned_to: m.user_id, title: title, agenda: agenda || null, due_date: date || null, due_time: time || null, priority: high ? 'High' : 'Normal' };
     var r = await rest('/rest/v1/team_tasks', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify(row) });
-    if (r && r[0]) notify(r[0].id, 'assigned');
+    if (r && r[0]) { notify(r[0].id, 'assigned'); try { if (T.pushIds && r[0].assigned_to && !T.pushIds[r[0].assigned_to]) note('Assigned — but they have not turned on alerts yet, so ask them to open the app.', 'info'); } catch (e) {} }
     load(true);
     return r && r[0];
   }
@@ -11238,6 +11241,7 @@ function acceptDPDPConsent() {
   window.teamSec = function (sec) { T.sec = sec; if (sec === 'chat') markRead(); render(); document.dispatchEvent(new Event('team-state')); try { window.scrollTo(0, 0); } catch (e) {} };
   window.teamAssignOpen = function () { T.sec = 'tasks'; T.assignOpen = true; render(); document.dispatchEvent(new Event('team-state')); try { window.scrollTo(0, 0); var t = $('tm-title'); if (t) t.focus(); } catch (e) {} };
   window.teamAssignClose = function () { T.assignOpen = false; render(); };
+  function waNum(p) { var d = String(p || '').replace(/[^0-9]/g, ''); if (d.length === 10) d = '91' + d; return d; }
   window.teamFilter = function (f) { T.tf = f; render(); };
   function markRead() { if (T.teamId) { try { localStorage.setItem('dcp_msg_read_' + T.teamId, String(Date.now())); } catch (e) {} } badge(); }
   window.teamSend = async function () {
@@ -11350,13 +11354,23 @@ function acceptDPDPConsent() {
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="min-width:0"><b style="font-size:15px">' + esc(t.title) + '</b><div style="font-size:12px;color:var(--muted);margin-top:2px">' + esc(who(t.assigned_by)) + ' → ' + esc(who(t.assigned_to)) + ' · ' + esc(t.status === 'Done' ? 'Done' : 'Pending') + '</div></div>' +
       '<button aria-label="Close" onclick="teamReplyClose()" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer">✕</button></div>' +
       '<div id="tm-r-list" style="overflow:auto;flex:1;margin:10px 0;min-height:60px">' + (loading ? '<div style="font-size:12px;color:var(--muted)">Loading…</div>' : (list.length ? list.map(cmBubble).join('') : '<div style="font-size:12px;color:var(--muted)">No replies yet. Send the first one.</div>')) + '</div>' +
-      (t.status === 'Done' ? '<div style="font-size:12px;color:var(--muted);text-align:center;padding:8px 0">✓ This task is done, so replies are closed. Reopen it to reply.</div>' :
+      (t.status === 'Done' ? (t.assigned_by === uid && !t.ack_at ? '<div style="font-size:12px;color:var(--muted);margin-bottom:6px">✅ Finished. Acknowledge it once to close the loop.</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">' + ['👍 Well done', '✅ Thanks, noted'].map(function (c) { return '<button class="btn btn-secondary btn-sm" data-c="' + esc(c) + '" onclick="teamAck(this.dataset.c)">' + esc(c) + '</button>'; }).join('') + '</div><div style="display:flex;gap:6px"><input id="tm-r-in" maxlength="1000" placeholder="Write an acknowledgement" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-primary" onclick="teamAck(($(\'tm-r-in\')||{}).value)">Acknowledge</button></div>' : '<div style="font-size:12px;color:var(--muted);text-align:center;padding:8px 0">' + (t.ack_at ? '✓ Acknowledged. This task is closed.' : '✓ Done. Waiting for ' + esc(who(t.assigned_by)) + ' to acknowledge.') + '</div>') :
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">' + chips.map(function (c) { return '<button class="btn btn-secondary btn-sm" data-c="' + esc(c) + '" onclick="teamReplyQuick(this)">' + esc(c) + '</button>'; }).join('') + '</div>' +
       '<div style="display:flex;gap:6px"><input id="tm-r-in" maxlength="1000" placeholder="Write a reply" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-primary" onclick="teamReplySend()">Send</button></div>') + '</div>';
     var inp = $('tm-r-in'); if (inp) { inp.value = keep; inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') window.teamReplySend(); }); }
     var l = $('tm-r-list'); if (l) l.scrollTop = l.scrollHeight;
   }
   function refreshViews() { render(); try { renderToday(); renderAll(); } catch (e) {} }
+  window.teamAck = async function (msg) {
+    var id = T.sheet; if (!id || T.posting) return; T.posting = true;
+    try {
+      var cid = await rest('/rest/v1/rpc/ack_team_task', { method: 'POST', headers: H, body: JSON.stringify({ p_id: id, p_msg: (msg || '').trim().slice(0, 1000) || null }) });
+      if (typeof cid === 'string') notify(cid, 'comment');
+      var t = (T.tasks || []).filter(function (x) { return x.id === id; })[0]; if (t) t.ack_at = new Date().toISOString();
+      note('Acknowledged', 'success'); window.teamReplyClose(); load(true);
+    } catch (e) { note('Could not acknowledge: ' + e.message, 'error'); }
+    T.posting = false;
+  };
   window.teamReplyClose = function () { T.sheet = null; var el = document.getElementById('tm-reply-sheet'); if (el) el.remove(); refreshViews(); };
   window.teamReply = async function (id) {
     if (!T.teamId) { await load(true); }
@@ -11426,16 +11440,20 @@ function acceptDPDPConsent() {
       }
       seg.a1 = h.length;
       var host = T.owner === uid;
-      if (localStorage.getItem('dcp_push_on') !== '1') h = h.replace(/^/, '') + '<div style="' + CARD + 'border-color:#f59e0b"><b>🔔 Turn on alerts on this phone</b><p style="color:var(--muted);font-size:13px;margin:6px 0 10px">Without this you will not get a sound or notification when a task or message arrives.</p><button class="btn btn-primary btn-sm" onclick="cloudEnablePush()">Turn on notifications</button></div>';
+      if (localStorage.getItem('dcp_push_on') !== '1' || (window.Notification && Notification.permission !== 'granted')) h += '<div style="' + CARD + 'border-color:#ef4444;background:rgba(239,68,68,.08)"><b>🔔 You will miss tasks until alerts are on</b><p style="color:var(--muted);font-size:13px;margin:6px 0 10px">' + (window.Notification && Notification.permission === 'denied' ? 'Notifications are blocked for this app. Open Chrome menu ⋮ → Settings → Site settings → Notifications → task.zypsapp.com → Allow, then reopen the app.' : 'Without this you get no sound or notification when a task or message arrives.') + '</p>' + (window.Notification && Notification.permission === 'denied' ? '' : '<button class="btn btn-primary btn-sm" onclick="cloudEnablePush()">Turn on notifications</button>') + '</div>';
       seg.n1 = h.length;
       var lst = admin ? T.tasks : T.tasks.filter(function (t) { return t.assigned_to === uid || t.assigned_by === uid; });
-      var _all = lst.slice(), tf = T.tf || 'today', td = new Date(); td = td.getFullYear() + '-' + String(td.getMonth() + 1).padStart(2, '0') + '-' + String(td.getDate()).padStart(2, '0');
+      var _all = lst.slice(), tf = T.tf || 'open', td = new Date(); td = td.getFullYear() + '-' + String(td.getMonth() + 1).padStart(2, '0') + '-' + String(td.getDate()).padStart(2, '0');
       lst = lst.filter(function (t) { var dn = t.status === 'Done'; return tf === 'all' ? true : tf === 'done' ? dn : tf === 'open' ? !dn : (!dn && (!t.due_date || t.due_date <= td)); });
+      function gOf(t) { if (t.status === 'Done') return t.assigned_by === uid && !t.ack_at ? [5, '⏳ Awaiting your acknowledgement'] : [6, '✅ Done']; if (!t.due_date) return [4, 'No date']; if (t.due_date < td) return [1, '🔴 Overdue']; if (t.due_date === td) return [2, '📅 Today']; return [3, '🗓 Upcoming']; }
+      lst.sort(function (a, b) { var ga = gOf(a)[0], gb = gOf(b)[0]; if (ga !== gb) return ga - gb; if (ga >= 5) return String(b.done_at || '').localeCompare(String(a.done_at || '')); return String((a.due_date || '9') + (a.due_time || '')).localeCompare(String((b.due_date || '9') + (b.due_time || ''))); });
+      var _lg = '';
       h += '<div style="' + CARD + '"><b>' + (admin ? 'Team tasks' : 'Your tasks and tasks you assigned') + '</b>' +
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px">' + [['today', 'Today & overdue'], ['open', 'All open'], ['done', 'Done'], ['all', 'Everything']].map(function (f) { return '<button onclick="teamFilter(\'' + f[0] + '\')" style="border:1px solid var(--border);border-radius:99px;padding:5px 11px;font-size:12px;cursor:pointer;' + (tf === f[0] ? 'background:var(--accent);color:#fff;border-color:var(--accent)' : 'background:none;color:var(--muted)') + '">' + f[1] + '</button>'; }).join('') + '</div>';
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px">' + [['open', 'Open'], ['today', 'Today & overdue'], ['done', '✅ Done'], ['all', 'Everything']].map(function (f) { return '<button onclick="teamFilter(\'' + f[0] + '\')" style="border:1px solid var(--border);border-radius:99px;padding:5px 11px;font-size:12px;cursor:pointer;' + (tf === f[0] ? 'background:var(--accent);color:#fff;border-color:var(--accent)' : 'background:none;color:var(--muted)') + '">' + f[1] + '</button>'; }).join('') + '</div>';
       if (!lst.length) h += '<p style="color:var(--muted);font-size:13px;margin:8px 0 0">' + (tf === 'today' ? 'Nothing due today. Tap ＋ to assign a task, or say “Assign … to <name>”.' : 'Nothing here.') + '</p>';
       lst.forEach(function (t) {
-        var done = t.status === 'Done', canTick = t.assigned_to === uid || admin;
+        var done = t.status === 'Done', canTick = t.assigned_to === uid || admin, _g = gOf(t)[1];
+        if (_g !== _lg) { _lg = _g; h += '<div style="font-size:12px;font-weight:700;color:var(--muted);margin:14px 0 2px">' + _g + '</div>'; }
         h += '<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border)">' +
           (canTick ? '<button aria-label="' + (done ? 'Mark not done' : 'Mark done') + '" onclick="teamToggle(\'' + t.id + '\',' + (!done) + ')" style="flex-shrink:0;width:28px;height:28px;border-radius:50%;border:2px solid ' + (done ? 'var(--success)' : 'var(--muted)') + ';background:' + (done ? 'var(--success)' : 'transparent') + ';color:#fff;cursor:pointer">' + (done ? '✓' : '') + '</button>' : '') +
           '<div style="flex:1;min-width:0;cursor:pointer" onclick="teamExpand(\'' + t.id + '\')"><div style="font-weight:600;font-size:14px;' + (T.exp === t.id ? '' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;') + (done ? 'text-decoration:line-through;opacity:.6' : '') + '">' + esc(t.title) + '</div>' +
@@ -11445,7 +11463,7 @@ function acceptDPDPConsent() {
           (t.assigned_to === uid ? '<span>from ' + esc(who(t.assigned_by)) + '</span>' : '<span>→ ' + esc(who(t.assigned_to)) + '</span>') +
           (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
           (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + '</div>' + threadHtml(t) + '</div>' +
-          '<button aria-label="Replies"' + (done ? ' disabled' : '') + ' onclick="teamReply(\'' + t.id + '\')" style="' + (done ? 'opacity:.35;' : '') + 'background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;position:relative">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + (T.cu && T.cu[t.id] ? '<span style="position:absolute;top:0;right:-2px;width:9px;height:9px;border-radius:50%;background:#ef4444"></span>' : '') + '</button>' +
+          '<button aria-label="Replies"' + (done && !(t.assigned_by === uid && !t.ack_at) ? ' disabled' : '') + ' onclick="teamReply(\'' + t.id + '\')" style="' + (done && !(t.assigned_by === uid && !t.ack_at) ? 'opacity:.35;' : '') + 'background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;position:relative">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + (T.cu && T.cu[t.id] ? '<span style="position:absolute;top:0;right:-2px;width:9px;height:9px;border-radius:50%;background:#ef4444"></span>' : '') + '</button>' +
           ((t.assigned_by === uid) ? '<button aria-label="Delete task" onclick="teamDelete(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">🗑️</button>' : '') + '</div>';
       });
       h += '</div>'; seg.t1 = h.length;
@@ -11456,6 +11474,7 @@ function acceptDPDPConsent() {
         h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border)"><div style="width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
           '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis">' + esc(nm(m)) + (m.user_id === uid ? ' (you)' : '') + '</div><div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">' + esc([m.title, m.email].filter(Boolean).join(' · ')) + '</div>' + (m.phone ? '<a href="tel:' + esc(String(m.phone).replace(/[^0-9+]/g, '')) + '" style="font-size:11px;color:var(--accent)">📞 ' + esc(m.phone) + '</a>' : '') + '</div>' +
           (m.user_id === T.owner ? chip('Host', '#a855f7') : (m.role === 'admin' ? chip('Admin', '#3b82f6') : '')) + (m.status === 'invited' ? chip('Invited', '#f59e0b') : '') +
+          (m.status === 'active' && m.user_id !== uid && T.pushIds && !T.pushIds[m.user_id] ? chip('🔕 No alerts', '#ef4444') + (m.phone ? '<a aria-label="Nudge on WhatsApp" href="https://wa.me/' + esc(waNum(m.phone)) + '?text=' + encodeURIComponent('Hi ' + nm(m) + ', please open Zyps Task Pro → Team Bubble and tap “Turn on notifications” so you get my tasks instantly.') + '" target="_blank" rel="noopener" style="font-size:15px;text-decoration:none">💬</a>' : '') : '') +
           (host ? '<button aria-label="Edit member" onclick="teamEditMember(\'' + m.id + '\')" style="background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer">✏️</button>' : '') +
           (host && m.status === 'active' && m.user_id !== uid ? '<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:4px 8px" onclick="teamSetRole(\'' + m.id + '\',\'' + (m.role === 'admin' ? 'member' : 'admin') + '\')">' + (m.role === 'admin' ? 'Remove admin' : 'Make admin') + '</button>' : '') +
           (admin && m.user_id !== uid && (host || m.role === 'member') ? '<button aria-label="Remove" onclick="teamRemove(\'' + m.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">✕</button>' : '') + '</div>';
