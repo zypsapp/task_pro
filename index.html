@@ -4734,7 +4734,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 19Dec-G';
+var WW_BUILD = 'build 19Dec-H';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -5229,11 +5229,12 @@ function _speak(text, onDone) {
     window.speechSynthesis.cancel();
     const _doSpeak = function() {
       const u = new SpeechSynthesisUtterance(text);
-      u.lang   = 'en-IN';
+      var _hi = /[\u0900-\u097F]/.test(text);
+      u.lang   = _hi ? 'hi-IN' : 'en-IN';
       u.rate   = _tone().r;
       u.pitch  = _tone().p;
       u.volume = _tone().v;
-      const indianVoice = _getIndianVoice();
+      const indianVoice = _hi ? (window.speechSynthesis.getVoices().find(function (v) { return /^hi/i.test(v.lang); }) || null) : _getIndianVoice();
       if (indianVoice) u.voice = indianVoice;
       u.onend = _done; u.onerror = _done;
       window.speechSynthesis.speak(u);
@@ -11341,11 +11342,20 @@ function acceptDPDPConsent() {
   window.teamCm = function (tid) { return { n: (T.cc && T.cc[tid]) || 0, u: (T.cu && T.cu[tid]) || 0 }; };
   async function cmLoad(id) {
     var rows = await rest('/rest/v1/team_task_comments?select=id,author_id,body,created_at&task_id=eq.' + id + '&order=created_at.asc');
+    try { T.ed = T.ed || {}; T.ed[id] = await rest('/rest/v1/team_task_edits?select=id,editor_id,changes,created_at&task_id=eq.' + id + '&order=created_at.asc'); } catch (e) { (T.ed = T.ed || {})[id] = []; }
     T.cm[id] = rows; T.cc[id] = rows.length;
     if (rows.length) { var m = seenMap(); m[id] = Date.parse(rows[rows.length - 1].created_at) || Date.now(); try { localStorage.setItem('dcp_cm_seen', JSON.stringify(m)); } catch (e) {} }
     delete T.cu[id]; badge();
   }
+  function edLine(c) {
+    var ch = c.changes || {}, p = [], q = function (v) { return v == null || v === '' ? 'none' : v; };
+    if (ch.title) p.push('name “' + esc(ch.title[0]) + '” → “' + esc(ch.title[1]) + '”');
+    if (ch.date) p.push('date ' + esc(q(ch.date[0])) + ' → ' + esc(q(ch.date[1])));
+    if (ch.time) p.push('time ' + esc(q(ch.time[0])) + ' → ' + esc(q(ch.time[1])));
+    return '<div style="text-align:center;margin:8px 0;font-size:11px;color:var(--muted)">✏️ ' + esc(who(c.editor_id)) + ' changed ' + p.join(', ') + ' · ' + new Date(c.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>';
+  }
   function cmBubble(c) {
+    if (c.sys) return edLine(c);
     var mine = c.author_id === me();
     return '<div style="display:flex;justify-content:' + (mine ? 'flex-end' : 'flex-start') + ';margin:6px 0"><div style="max-width:82%;padding:8px 11px;border-radius:12px;font-size:13px;line-height:1.35;' + (mine ? 'background:var(--accent);color:#fff' : 'background:var(--surface);border:1px solid var(--border);color:var(--text)') + '">' +
       (mine ? '' : '<div style="font-size:11px;font-weight:700;opacity:.75;margin-bottom:2px">' + esc(who(c.author_id)) + '</div>') + esc(c.body) +
@@ -11359,7 +11369,7 @@ function acceptDPDPConsent() {
       el.addEventListener('click', function (e) { if (e.target === el) window.teamReplyClose(); });
       document.body.appendChild(el);
     }
-    var keep = ($('tm-r-in') || {}).value || '', list = T.cm[t.id] || [], chips = t.assigned_to === uid ? CH_TO : CH_BY;
+    var keep = ($('tm-r-in') || {}).value || '', list = (T.cm[t.id] || []).concat(((T.ed || {})[t.id] || []).map(function (e) { return { sys: true, changes: e.changes, editor_id: e.editor_id, created_at: e.created_at }; })).sort(function (a, b) { return String(a.created_at).localeCompare(String(b.created_at)); }), chips = t.assigned_to === uid ? CH_TO : CH_BY;
     el.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:440px;max-height:85vh;display:flex;flex-direction:column">' +
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="min-width:0"><b style="font-size:15px">' + esc(t.title) + '</b><div style="font-size:12px;color:var(--muted);margin-top:2px">' + esc(who(t.assigned_by)) + ' → ' + esc(who(t.assigned_to)) + ' · ' + esc(t.status === 'Done' ? 'Done' : 'Pending') + '</div></div>' +
       '<button aria-label="Close" onclick="teamReplyClose()" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer">✕</button></div>' +
@@ -11565,7 +11575,7 @@ function acceptDPDPConsent() {
           '<div style="font-size:11px;color:var(--muted);margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
           (t.assigned_to === uid ? '<span>from ' + esc(who(t.assigned_by)) + '</span>' : '<span>→ ' + esc(who(t.assigned_to)) + '</span>') +
           (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
-          (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + (t.edited_at && !done ? chip('✏️ edited ' + new Date(t.edited_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }), '#64748b') : '') + '</div>' + threadHtml(t) + '</div>' +
+          (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + (t.edited_at && !done && t.assigned_by === uid && !t.seen_at ? chip('⏳ update not seen yet', '#f59e0b') : '') + (t.edited_at && !done ? chip('✏️ edited ' + new Date(t.edited_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }), '#64748b') : '') + '</div>' + threadHtml(t) + '</div>' +
           '<button aria-label="Replies"' + (done && !(t.assigned_by === uid && !t.ack_at) ? ' disabled' : '') + ' onclick="teamReply(\'' + t.id + '\')" style="' + (done && !(t.assigned_by === uid && !t.ack_at) ? 'opacity:.35;' : '') + 'background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;position:relative">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + (T.cu && T.cu[t.id] ? '<span style="position:absolute;top:0;right:-2px;width:9px;height:9px;border-radius:50%;background:#ef4444"></span>' : '') + '</button>' +
           ((t.assigned_by === uid && !done) ? '<button aria-label="Edit task" onclick="teamEditTask(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer">✏️</button>' : '') +
           ((t.assigned_by === uid) ? '<button aria-label="Delete task" onclick="teamDelete(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">🗑️</button>' : '') + '</div>';
@@ -12051,5 +12061,23 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   };
   var _sp2 = window.showPage;
   window.showPage = function (p) { var r = _sp2.apply(this, arguments); if (p === 'settings') setTimeout(function () { try { var tl = document.getElementById('task-lang'); if (tl) tl.value = localStorage.getItem('dcp_task_lang') || 'same'; } catch (e) {} try { loadDigest(); } catch (e) {} }, 150); return r; };
+})();
+
+(function () {
+  var ORDER = ['same', 'en', 'hi'], LBL = { same: 'अ/A', en: 'EN', hi: 'हि' }, NAME = { same: 'Same as I speak', en: 'Always English', hi: 'Always Hindi' };
+  function cur() { try { return localStorage.getItem('dcp_task_lang') || 'same'; } catch (e) { return 'same'; } }
+  function draw() { var b = document.getElementById('lang-chip'); if (b) b.textContent = '🌐 ' + LBL[cur()]; }
+  window.cycleTaskLang = function () {
+    var n = ORDER[(ORDER.indexOf(cur()) + 1) % ORDER.length]; try { localStorage.setItem('dcp_task_lang', n); } catch (e) {}
+    draw(); try { toast('Task language: ' + NAME[n], 'info'); } catch (e) {}
+    var tl = document.getElementById('task-lang'); if (tl) tl.value = n;
+  };
+  function mount() {
+    if (document.getElementById('lang-chip') || !document.getElementById('mic-fab')) return;
+    var st = document.createElement('style'); st.textContent = '#lang-chip{position:fixed;right:12px;bottom:162px;z-index:9000;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:99px;padding:5px 10px;font-size:12px;cursor:pointer;opacity:.9}body.lefty #lang-chip{right:auto;left:12px}';
+    document.head.appendChild(st);
+    var b = document.createElement('button'); b.id = 'lang-chip'; b.setAttribute('aria-label', 'Task language'); b.onclick = cycleTaskLang; document.body.appendChild(b); draw();
+  }
+  setInterval(mount, 1500);
 })();
 </script>
