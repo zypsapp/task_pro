@@ -4734,7 +4734,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 19Dec-I';
+var WW_BUILD = 'build 19Dec-J';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -10998,10 +10998,10 @@ function acceptDPDPConsent() {
     if (T.busy) return; T.busy = true;
     try {
       await rest('/rest/v1/rpc/claim_invites', { method: 'POST', headers: H, body: '{}' });
-      var mine = await rest('/rest/v1/team_members?select=team_id,role,teams(name,owner_id)&user_id=eq.' + me() + '&status=eq.active&limit=1');
-      if (!mine.length) { try { localStorage.setItem('dcp_in_team', '0'); } catch (e) {} T.team = T.teamId = T.role = null; T.members = []; T.tasks = []; T.msgs = []; }
+      var mine = await rest('/rest/v1/team_members?select=team_id,role,teams(name,owner_id,logo)&user_id=eq.' + me() + '&status=eq.active&limit=1');
+      if (!mine.length) { try { localStorage.setItem('dcp_in_team', '0'); localStorage.removeItem('dcp_team_logo'); } catch (e) {} try { window.zypsBrand && zypsBrand(); } catch (e) {} T.team = T.teamId = T.role = null; T.members = []; T.tasks = []; T.msgs = []; }
       else {
-        try { localStorage.setItem('dcp_in_team', '1'); } catch (e) {} T.teamId = mine[0].team_id; T.role = mine[0].role; T.team = mine[0].teams && mine[0].teams.name; T.owner = mine[0].teams && mine[0].teams.owner_id;
+        try { localStorage.setItem('dcp_in_team', '1'); } catch (e) {} T.teamId = mine[0].team_id; T.role = mine[0].role; T.team = mine[0].teams && mine[0].teams.name; T.owner = mine[0].teams && mine[0].teams.owner_id; T.logo = (mine[0].teams && mine[0].teams.logo) || ''; try { if (T.logo) localStorage.setItem('dcp_team_logo', T.logo); else localStorage.removeItem('dcp_team_logo'); } catch (e) {} try { window.zypsBrand && zypsBrand(); } catch (e) {}
         var all = await Promise.all([
           rest('/rest/v1/team_members?select=id,user_id,email,name,role,status,phone,title&team_id=eq.' + T.teamId + '&order=created_at'),
           rest('/rest/v1/team_tasks?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=200'),
@@ -11388,6 +11388,32 @@ function acceptDPDPConsent() {
     el.innerHTML = '<div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">✓ Sent to ' + esc(who(t.assigned_to)) + ': ' + esc(t.title) + '</div><button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'tm-undo\').remove();teamEditTask(\'' + t.id + '\')">✏️ Edit</button>';
     document.body.appendChild(el); setTimeout(function () { if (el.parentNode) el.remove(); }, 9000);
   }
+  window.teamLogoPick = function () {
+    var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/png,image/jpeg,image/webp';
+    f.onchange = function () {
+      var file = f.files && f.files[0]; if (!file) return;
+      if (file.size > 8e6) return note('Pick an image under 8 MB', 'error');
+      var img = new Image(), u = URL.createObjectURL(file);
+      img.onload = function () {
+        var m = 256, k = Math.min(1, m / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        var d = c.toDataURL('image/png'); if (d.length > 140000) d = c.toDataURL('image/webp', 0.85);
+        if (d.length > 140000) return note('That logo is too detailed. Try a simpler image.', 'error');
+        teamLogoSave(d);
+      };
+      img.onerror = function () { note('Could not read that image', 'error'); };
+      img.src = u;
+    };
+    f.click();
+  };
+  window.teamLogoSave = async function (d) {
+    try {
+      await rest('/rest/v1/rpc/set_team_logo', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId, p_logo: d || '' }) });
+      T.logo = d || ''; try { if (d) localStorage.setItem('dcp_team_logo', d); else localStorage.removeItem('dcp_team_logo'); } catch (e) {}
+      try { zypsBrand(); } catch (e) {} render(); note(d ? 'Team logo saved' : 'Team logo removed', 'success');
+    } catch (e) { note('Could not save logo: ' + e.message, 'error'); }
+  };
   window.teamEditTask = function (id) {
     var t = (T.tasks || []).filter(function (x) { return x.id === id; })[0]; if (!t) return;
     var el = document.getElementById('tm-tedit'); if (el) el.remove();
@@ -11585,7 +11611,7 @@ function acceptDPDPConsent() {
       h += '</div>'; seg.t1 = h.length;
       h += '<div style="' + CARD + '">' + msgHtml(admin, uid) + '</div>'; seg.m1 = h.length;
       h += '<div style="' + CARD + '">' + statsHtml(admin, uid) + (admin ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-secondary btn-sm" onclick="teamExport()">⬇️ Export all tasks (CSV)</button><button class="btn btn-secondary btn-sm" onclick="teamReport()">🖨️ Report (print / PDF)</button></div>' : '') + '</div>'; seg.s1 = h.length;
-      h += '<div style="' + CARD + '"><b>People</b>';
+      h += '<div style="' + CARD + '"><b>People</b>' + (host ? '<div style="margin:8px 0 4px;display:flex;gap:8px;align-items:center">' + (T.logo ? '<img src="' + T.logo + '" alt="" style="height:34px;max-width:90px;object-fit:contain;border-radius:6px;background:#fff">' : '') + '<button class="btn btn-secondary btn-sm" onclick="teamLogoPick()">🖼️ ' + (T.logo ? 'Change' : 'Add') + ' team logo</button>' + (T.logo ? '<button class="btn btn-secondary btn-sm" onclick="teamLogoSave(\'\')">Remove</button>' : '') + '</div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">Your logo replaces the Zyps logo for everyone in the team. Only “Powered by ZypsApp” stays.</div>' : '');
       T.members.forEach(function (m) {
         h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border)"><div style="width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
           '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis">' + esc(nm(m)) + (m.user_id === uid ? ' (you)' : '') + '</div><div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">' + esc([m.title, m.email].filter(Boolean).join(' · ')) + '</div>' + (m.phone ? '<a href="tel:' + esc(String(m.phone).replace(/[^0-9+]/g, '')) + '" style="font-size:11px;color:var(--accent)">📞 ' + esc(m.phone) + '</a>' : '') + '</div>' +
@@ -12081,5 +12107,26 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     var b = document.createElement('button'); b.id = 'lang-chip'; b.setAttribute('aria-label', 'Task language'); b.onclick = cycleTaskLang; document.body.appendChild(b); draw();
   }
   setInterval(mount, 1500);
+})();
+
+(function () {
+  var st = document.createElement('style');
+  st.textContent = 'body.branded .logo-text{display:block!important;font-size:11px!important;font-weight:600;color:var(--muted);letter-spacing:.2px}body.branded .logo-text span{color:var(--accent)}body.branded .logo-small img{object-fit:contain;width:100%;height:100%}body.branded #team-logo-banner{display:none!important}';
+  document.head.appendChild(st);
+  var orig = null;
+  window.zypsBrand = function () {
+    var logo = ''; try { logo = localStorage.getItem('dcp_team_logo') || ''; } catch (e) {}
+    var inTeam = false; try { inTeam = localStorage.getItem('dcp_in_team') === '1'; } catch (e) {}
+    var teamView = document.body.classList.contains('m-team') || document.body.classList.contains('m-tonly');
+    var on = !!(logo && inTeam && teamView);
+    var img = document.querySelector('.logo-small img'), tx = document.querySelector('.logo-text');
+    if (!img || !tx) return;
+    if (!orig) orig = { src: img.getAttribute('src'), html: tx.innerHTML };
+    if (on) { if (img.getAttribute('src') !== logo) img.setAttribute('src', logo); tx.innerHTML = 'Powered by <span>ZypsApp</span>'; }
+    else { if (img.getAttribute('src') !== orig.src) img.setAttribute('src', orig.src); if (tx.innerHTML !== orig.html) tx.innerHTML = orig.html; }
+    document.body.classList.toggle('branded', on);
+  };
+  new MutationObserver(function () { try { zypsBrand(); } catch (e) {} }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  setTimeout(function () { try { zypsBrand(); } catch (e) {} }, 800);
 })();
 </script>
