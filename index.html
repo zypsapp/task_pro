@@ -4734,7 +4734,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 19Dec-P';
+var WW_BUILD = 'build 19Dec-Q';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11017,6 +11017,12 @@ function acceptDPDPConsent() {
         T.members = all[0]; T.tasks = all[1]; T.msgs = all[2]; cmUnreadFrom(all[3]);
         try { var ps = await rest('/rest/v1/rpc/team_push_status', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId }) }); T.pushIds = {}; (ps || []).forEach(function (x) { T.pushIds[typeof x === 'string' ? x : (x && x.team_push_status)] = 1; }); } catch (e) { T.pushIds = null; }
         T.quiet = 0; if (T.role !== 'member') { try { var qn = await rest('/rest/v1/rpc/team_quiet_count', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId }) }); T.quiet = typeof qn === 'number' ? qn : 0; } catch (e) {} }
+        try {
+          var qp = await rest('/rest/v1/user_prefs?select=quiet_from,quiet_to,tz&user_id=eq.' + me()), q0 = (qp && qp[0]) || {}, tzNow = null;
+          try { tzNow = Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (e) {}
+          T.myQuiet = (q0.quiet_from != null && q0.quiet_to != null) ? { f: q0.quiet_from, t: q0.quiet_to } : null;
+          if (T.myQuiet && tzNow && q0.tz !== tzNow) { rest('/rest/v1/rpc/set_quiet_hours', { method: 'POST', headers: H, body: JSON.stringify({ p_from: q0.quiet_from, p_to: q0.quiet_to, p_tz: tzNow }) }).catch(function () {}); }
+        } catch (e) { T.myQuiet = null; }
         if (!T._pushEnsured) { T._pushEnsured = 1; try { window.cloudEnablePush(true); } catch (e) {} }
         T.other = []; if (T.teams.length > 1) { try { T.other = await rest('/rest/v1/team_tasks?select=*&assigned_to=eq.' + me() + '&team_id=neq.' + T.teamId + '&status=neq.Done&order=created_at.desc&limit=100'); } catch (e) { T.other = []; } }
         try { var td = todayStr(), uid0 = me(), cnt = T.tasks.filter(function (t) { return t.assigned_to === uid0 && t.status !== 'Done' && t.due_date && t.due_date <= td; }).length + (T.other || []).filter(function (t) { return t.due_date && t.due_date <= td; }).length; localStorage.setItem('dcp_team_cnt', String(cnt)); localStorage.setItem('dcp_team_mute', cur.mutedUntil || ''); window.zypsBrand && zypsBrand(); } catch (e) {}
@@ -11424,7 +11430,7 @@ function acceptDPDPConsent() {
   };
   window.teamQuiet = async function () {
     var f = ($('qh-from') || {}).value, t = ($('qh-to') || {}).value, off = f === '' || t === '' || f === t;
-    try { await rest('/rest/v1/rpc/set_quiet_hours', { method: 'POST', headers: H, body: JSON.stringify({ p_from: off ? null : +f, p_to: off ? null : +t, p_tz: (function(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||null}catch(e){return null}})() }) }); note(off ? 'Quiet hours off' : 'Quiet hours saved', 'success'); }
+    try { await rest('/rest/v1/rpc/set_quiet_hours', { method: 'POST', headers: H, body: JSON.stringify({ p_from: off ? null : +f, p_to: off ? null : +t, p_tz: (function(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||null}catch(e){return null}})() }) }); T.myQuiet = off ? null : { f: +f, t: +t }; note(off ? 'Quiet hours off' : 'Quiet hours saved', 'success'); }
     catch (e) { note('Could not save: ' + e.message, 'error'); }
   };
   window.teamDrive = function () { try { localStorage.setItem('dcp_driving', String(Date.now() + 4 * 3600000)); } catch (e) {} teamMute(240); try { _speak('Driving mode on. I will read new tasks aloud.'); } catch (e) {} };
@@ -11656,6 +11662,7 @@ function acceptDPDPConsent() {
   // ── view ──
   var IN = 'width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:14px;';
   var CARD = 'background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px;';
+  function hr12(h) { return (h % 12 || 12) + (h < 12 ? ' am' : ' pm'); }
   function chip(t, c) { return '<span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;background:' + c + '22;color:' + c + '">' + esc(t) + '</span>'; }
   function who(id) { var m = T.members.filter(function (x) { return x.user_id === id; })[0]; return m ? nm(m) : 'Someone'; }
   function render() {
@@ -11725,6 +11732,7 @@ function acceptDPDPConsent() {
         h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border)"><div style="width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
           '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis">' + esc(nm(m)) + (m.user_id === uid ? ' (you)' : '') + '</div><div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">' + esc([m.title, m.email].filter(Boolean).join(' · ')) + '</div>' + (m.phone ? '<a href="tel:' + esc(String(m.phone).replace(/[^0-9+]/g, '')) + '" style="font-size:11px;color:var(--accent)">📞 ' + esc(m.phone) + '</a>' : '') + '</div>' +
           (m.user_id === T.owner ? chip('Host', '#a855f7') : (m.role === 'admin' ? chip('Admin', '#3b82f6') : '')) + (m.status === 'invited' ? chip('Invited', '#f59e0b') : '') +
+          (m.user_id === uid && T.myQuiet ? chip('🌙 Your quiet hours ' + hr12(T.myQuiet.f) + ' to ' + hr12(T.myQuiet.t), '#6366f1') : '') +
           (m.status === 'active' && m.user_id !== uid && m.muted_until && Date.parse(m.muted_until) > Date.now() ? chip('🔕 Muted until ' + new Date(m.muted_until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), '#f59e0b') : '') +
           (m.status === 'active' && m.user_id !== uid && T.pushIds && !T.pushIds[m.user_id] ? chip('🔕 No alerts', '#ef4444') + (m.phone ? '<a aria-label="Nudge on WhatsApp" href="https://wa.me/' + esc(waNum(m.phone)) + '?text=' + encodeURIComponent('Hi ' + nm(m) + ', please open Zyps Task Pro → Team Bubble and tap “Turn on notifications” so you get my tasks instantly.') + '" target="_blank" rel="noopener" style="font-size:15px;text-decoration:none">💬</a>' : '') : '') +
           (host ? '<button aria-label="Edit member" onclick="teamEditMember(\'' + m.id + '\')" style="background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer">✏️</button>' : '') +
