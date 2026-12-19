@@ -4725,7 +4725,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 18Dec-D';
+var WW_BUILD = 'build 19Dec-A';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -5545,6 +5545,7 @@ function _runVoiceCommand(text) {
   _wwLog('cmd → "' + text + '"');
   var before = tasks.length;
   try { if (window.teamLocalVoice && teamLocalVoice(text)) { _wwLog('team assignment'); return; } } catch (e) {}
+  try { if (document.body.classList.contains('m-team') && window.teamAskWho) { teamAskWho(null, text); return; } } catch (e) {}
   if (localStorage.getItem('dcp_team_only') === '1') { toast('With the Teams plan, voice can assign tasks to teammates only, e.g. “Assign call Sumit to Meena at 4”. Get a personal plan for your own tasks.', 'info'); return; }
   try { processVoiceCommand(text); }
   catch (e) { _wwLog('❌ command failed: ' + (e && e.message)); logError('processVoiceCommand', e); toast('Voice command failed: ' + (e && e.message), 'error'); return; }
@@ -10903,6 +10904,7 @@ function acceptDPDPConsent() {
       if (j.error === 'personal_plan_required') { note('With the Teams plan, voice can assign tasks to teammates only, e.g. “Assign call Sumit to Meena at 4”. Get a personal plan for your own tasks.', 'info'); return; }
       if (k && k.intent === 'cancel') { note('Cancelled'); return; }
       if (k && k.intent === 'add_task' && k.assignee && window.teamAssignVoice) { await teamAssignVoice(k, j.transcript); return; }
+      if (k && k.intent === 'add_task' && document.body.classList.contains('m-team') && window.teamAskWho) { teamAskWho(k, j.transcript); return; }
       if (k && k.intent === 'add_task' && (k.agenda || k.contact)) {
         var contact = k.kind === 'crm' ? (k.contact || '') : '';
         var m = (k.action || '').toLowerCase();
@@ -10990,7 +10992,7 @@ function acceptDPDPConsent() {
       else {
         try { localStorage.setItem('dcp_in_team', '1'); } catch (e) {} T.teamId = mine[0].team_id; T.role = mine[0].role; T.team = mine[0].teams && mine[0].teams.name; T.owner = mine[0].teams && mine[0].teams.owner_id;
         var all = await Promise.all([
-          rest('/rest/v1/team_members?select=id,user_id,email,name,role,status&team_id=eq.' + T.teamId + '&order=created_at'),
+          rest('/rest/v1/team_members?select=id,user_id,email,name,role,status,phone,title&team_id=eq.' + T.teamId + '&order=created_at'),
           rest('/rest/v1/team_tasks?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=200'),
           rest('/rest/v1/team_messages?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=60'),
           rest('/rest/v1/team_task_comments?select=task_id,author_id,created_at&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=500').catch(function () { return []; })
@@ -11171,6 +11173,49 @@ function acceptDPDPConsent() {
     var go = function (m) { createFor(m, what.replace(/\s+(?:by|at|on|today|tomorrow|in)\b.*$/i, '').trim().slice(0, 200), '', dt.date, dt.time, false).then(function () { note('✅ Assigned to ' + nm(m), 'success'); }).catch(function (e) { note(e.message, 'error'); }); };
     if (list.length === 1) go(list[0]); else pick(list, go);
     return true;
+  };
+  // Team mode: a spoken task with no teammate named is still a team task: ask who gets it (never a personal task)
+  window.teamAskWho = function (k, transcript) {
+    if (!T.teamId) { note('Open Team Bubble once to load your team, then try again.', 'error'); return true; }
+    var title = String((k && (k.agenda || k.contact)) ? ((k.agenda || '') + (k.contact && (k.agenda || '').toLowerCase().indexOf(String(k.contact).toLowerCase()) < 0 ? (k.agenda ? ' — ' : '') + k.contact : '')) : (transcript || '')).trim();
+    if (!title) { note('I did not catch the task. Try again.', 'error'); return true; }
+    var dt = { date: (k && k.date) || '', time: (k && k.time) || '' };
+    if (!k) { try { dt = parseNaturalDateTime(transcript) || dt; } catch (e) {} }
+    try { _speak('Who should get this task?'); } catch (e) {}
+    pick(active(), function (m) {
+      createFor(m, title.slice(0, 200), '', dt.date, dt.time, false)
+        .then(function () { note('✅ Assigned to ' + nm(m), 'success'); try { _speak('Assigned to ' + nm(m)); } catch (e) {} })
+        .catch(function (e) { note('Could not assign: ' + e.message, 'error'); });
+    });
+    return true;
+  };
+
+  // Host edits a member's details
+  window.teamEditMember = function (id) {
+    var m = (T.members || []).filter(function (x) { return x.id === id; })[0]; if (!m) return;
+    if (T.owner !== me()) return note('Only the host can edit members', 'error');
+    var old = document.getElementById('tm-edit'); if (old) old.remove();
+    var inv = m.status === 'invited', d = document.createElement('div'); d.id = 'tm-edit';
+    d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px';
+    var F = function (lbl, idn, val, ph, extra) { return '<label style="display:block;font-size:12px;color:var(--muted);margin-top:10px">' + lbl + '</label><input id="' + idn + '" value="' + esc(val || '') + '" placeholder="' + ph + '" ' + (extra || '') + ' style="' + IN + 'padding:10px;font-size:14px">'; };
+    d.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:420px;max-height:90vh;overflow:auto"><b style="font-size:15px">Edit member</b>' +
+      F('Name', 'tme-name', m.name || '', 'Full name', 'maxlength="80"') + F('Designation (optional)', 'tme-title', m.title || '', 'e.g. Sales executive', 'maxlength="60"') + F('Mobile (optional)', 'tme-phone', m.phone || '', '+91 98xxxxxx', 'maxlength="20" inputmode="tel"') +
+      (inv ? F('Gmail (not signed in yet, so you can fix a typo)', 'tme-email', m.email, 'name@gmail.com', 'maxlength="200" inputmode="email"') : '<div style="font-size:12px;color:var(--muted);margin-top:10px">Gmail: <b>' + esc(m.email) + '</b> (fixed once they sign in)</div>') +
+      '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-primary" style="flex:1" onclick="teamEditSave(\'' + id + '\')">Save</button><button class="btn btn-secondary" style="flex:1" onclick="document.getElementById(\'tm-edit\').remove()">Cancel</button></div></div>';
+    d.addEventListener('click', function (e) { if (e.target === d) d.remove(); });
+    document.body.appendChild(d);
+  };
+  window.teamEditSave = async function (id) {
+    var g = function (i) { var e = $(i); return e ? e.value.trim() : null; };
+    var body = { p_member: id, p_name: g('tme-name') || '', p_phone: g('tme-phone') || '', p_title: g('tme-title') || '', p_email: g('tme-email') };
+    try {
+      await rest('/rest/v1/rpc/update_team_member', { method: 'POST', headers: H, body: JSON.stringify(body) });
+      var d = document.getElementById('tm-edit'); if (d) d.remove();
+      note('Member updated', 'success'); await load(true); render();
+    } catch (e) {
+      var map = { only_host: 'Only the host can edit members', bad_phone: 'Enter a valid mobile number (digits, + and spaces)', bad_email: 'Enter a valid Gmail address', name_too_long: 'Name is too long' };
+      note(map[e.message] || (/duplicate|unique/i.test(e.message) ? 'That Gmail is already in the team' : e.message), 'error');
+    }
   };
   window.teamSetRole = async function (id, role) {
     try { await rest('/rest/v1/rpc/set_member_role', { method: 'POST', headers: H, body: JSON.stringify({ p_member: id, p_role: role }) }); note(role === 'admin' ? 'Made admin' : 'Admin removed', 'success'); await load(true); }
@@ -11409,8 +11454,9 @@ function acceptDPDPConsent() {
       h += '<div style="' + CARD + '"><b>People</b>';
       T.members.forEach(function (m) {
         h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border)"><div style="width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
-          '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis">' + esc(nm(m)) + (m.user_id === uid ? ' (you)' : '') + '</div><div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">' + esc(m.email) + '</div></div>' +
+          '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis">' + esc(nm(m)) + (m.user_id === uid ? ' (you)' : '') + '</div><div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">' + esc([m.title, m.email].filter(Boolean).join(' · ')) + '</div>' + (m.phone ? '<a href="tel:' + esc(String(m.phone).replace(/[^0-9+]/g, '')) + '" style="font-size:11px;color:var(--accent)">📞 ' + esc(m.phone) + '</a>' : '') + '</div>' +
           (m.user_id === T.owner ? chip('Host', '#a855f7') : (m.role === 'admin' ? chip('Admin', '#3b82f6') : '')) + (m.status === 'invited' ? chip('Invited', '#f59e0b') : '') +
+          (host ? '<button aria-label="Edit member" onclick="teamEditMember(\'' + m.id + '\')" style="background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer">✏️</button>' : '') +
           (host && m.status === 'active' && m.user_id !== uid ? '<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:4px 8px" onclick="teamSetRole(\'' + m.id + '\',\'' + (m.role === 'admin' ? 'member' : 'admin') + '\')">' + (m.role === 'admin' ? 'Remove admin' : 'Make admin') + '</button>' : '') +
           (admin && m.user_id !== uid && (host || m.role === 'member') ? '<button aria-label="Remove" onclick="teamRemove(\'' + m.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">✕</button>' : '') + '</div>';
       });
