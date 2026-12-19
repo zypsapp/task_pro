@@ -4274,7 +4274,7 @@ function taskCard(t, showDate) {
     t.followup ? '🔁 Follow-up ' + esc(t.followup) : '', t.nextAction ? '➡️ ' + esc(t.nextAction) : '',
     t.comments ? '💬 ' + esc(t.comments) : ''
   ].filter(Boolean).join('<br>');
-  return `<div class="tcard ${t.isPersonal ? 'personal' : ''} ${late ? 'late' : ''} ${isDone ? 'done' : ''}" onclick="toggleCard(event,this)">
+  return `<div class="tcard ${t.isPersonal ? 'personal' : ''} ${late ? 'late' : ''} ${isDone ? 'done' : ''}" ${(t.teamTaskId && /^#[0-9a-fA-F]{6}$/.test(t.teamColor || '')) ? 'style="border-left:4px solid ' + t.teamColor + '"' : ''} onclick="toggleCard(event,this)">
     <div class="tcard-time"><b>${_fmtTime(t)}</b><span>${_fmtAmPm(t)}${dateTxt ? (t.time ? '<br>' : '') + dateTxt : ''}</span></div>
     <div class="tcard-body">
       <div class="tcard-title">${esc(title)}</div>
@@ -4734,7 +4734,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 19Dec-K';
+var WW_BUILD = 'build 19Dec-L';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11017,6 +11017,7 @@ function acceptDPDPConsent() {
         T.members = all[0]; T.tasks = all[1]; T.msgs = all[2]; cmUnreadFrom(all[3]);
         try { var ps = await rest('/rest/v1/rpc/team_push_status', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId }) }); T.pushIds = {}; (ps || []).forEach(function (x) { T.pushIds[typeof x === 'string' ? x : (x && x.team_push_status)] = 1; }); } catch (e) { T.pushIds = null; }
         if (!T._pushEnsured) { T._pushEnsured = 1; try { window.cloudEnablePush(true); } catch (e) {} }
+        T.other = []; if (T.teams.length > 1) { try { T.other = await rest('/rest/v1/team_tasks?select=*&assigned_to=eq.' + me() + '&team_id=neq.' + T.teamId + '&status=neq.Done&order=created_at.desc&limit=100'); } catch (e) { T.other = []; } }
         mirror(); markSeen(); badge();
       }
       T.err = '';
@@ -11030,12 +11031,13 @@ function acceptDPDPConsent() {
   // my assigned tasks also live in the normal Today/All lists so reminders and ticking work the same
   function mirror() {
     var uid = me(), changed = false;
-    T.tasks.filter(function (t) { return t.assigned_to === uid; }).forEach(function (t) {
+    T.tasks.filter(function (t) { return t.assigned_to === uid; }).concat(T.other || []).forEach(function (t) {
+      var tm = (T.teams || []).filter(function (x) { return x.id === t.team_id; })[0] || {};
       var loc = tasks.filter(function (x) { return x.teamTaskId === t.id; })[0];
       if (!loc) {
         tasks.push({
           id: Date.now() + Math.floor(Math.random() * 1000), teamTaskId: t.id, teamBy: t.assigned_by, date: t.due_date || todayStr(), time: t.due_time || '',
-          isPersonal: false, contact: t.title, designation: 'Team task', org: T.team || '', mobile: '', email: '', linkedin: '',
+          isPersonal: false, contact: t.title, designation: 'Team task', org: tm.name || T.team || '', teamColor: /^#[0-9a-fA-F]{6}$/.test(tm.color || '') ? tm.color : '#64748b', mobile: '', email: '', linkedin: '',
           agenda: t.agenda || '', meeting: 'Other', status: t.status, nextAction: '', followup: '', priority: t.priority === 'High' ? 'High' : 'Normal',
           comments: '', personPhoto: null, cardPhoto: null
         });
@@ -11409,7 +11411,7 @@ function acceptDPDPConsent() {
     var rows = (T.teams || []).map(function (x) { var cur = x.id === T.teamId; return '<button class="btn ' + (cur ? 'btn-primary' : 'btn-secondary') + '" style="width:100%;display:flex;align-items:center;gap:10px;margin-bottom:6px;text-align:left" onclick="teamPick(\'' + x.id + '\')">' + (x.logo ? '<img src="' + x.logo + '" alt="" style="height:26px;width:26px;object-fit:contain;border-radius:5px;background:#fff">' : '<span style="font-size:18px">🏢</span>') + '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">' + esc(x.name) + '</span><span style="font-size:11px;opacity:.8">' + (x.owner === me() ? 'Host' : x.role === 'admin' ? 'Admin' : 'Member') + (cur ? ' ✓' : '') + '</span></button>'; }).join('');
     el.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:440px;max-height:80vh;overflow:auto"><b>Your teams</b><p style="font-size:12px;color:var(--muted);margin:4px 0 10px">Tap a team to switch. Each team keeps its own tasks, people and logo.</p>' + rows +
       '<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px"><div style="font-size:12px;color:var(--muted);margin-bottom:6px">Start another team</div><div style="display:flex;gap:6px"><input id="tm-sw-new" maxlength="40" placeholder="Team name, e.g. Pune Sales" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-primary" onclick="teamCreateMore()">Create</button></div></div>' +
-      (host ? '<div style="margin-top:10px;display:flex;gap:6px"><input id="tm-sw-ren" maxlength="40" value="' + esc(T.team || '') + '" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-secondary" onclick="teamRename()">Rename</button></div>' : '') +
+      (host ? '<div style="margin-top:10px;display:flex;gap:6px"><input id="tm-sw-dup" maxlength="40" placeholder="Copy this team as…" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-secondary" onclick="teamDuplicate()">Duplicate</button></div><div style="font-size:11px;color:var(--muted);margin:4px 0 0">Copies the people (as invites), logo and colour. Tasks are not copied.</div><div style="margin-top:10px;display:flex;gap:6px"><input id="tm-sw-ren" maxlength="40" value="' + esc(T.team || '') + '" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-secondary" onclick="teamRename()">Rename</button></div>' : '') +
       '<div style="text-align:right;margin-top:10px"><button class="btn btn-secondary" onclick="document.getElementById(\'tm-switch\').remove()">Close</button></div></div>';
     document.body.appendChild(el);
   };
@@ -11423,6 +11425,11 @@ function acceptDPDPConsent() {
     var n = (($('tm-sw-new') || {}).value || '').trim(); if (n.length < 2) return note('Give the team a name', 'error');
     try { var id = await rest('/rest/v1/rpc/create_team', { method: 'POST', headers: H, body: JSON.stringify({ p_name: n }) }); if (typeof id === 'string') localStorage.setItem('dcp_team_sel', id); var el = document.getElementById('tm-switch'); if (el) el.remove(); note('Team created', 'success'); load(); }
     catch (e) { note('Could not create team: ' + e.message, 'error'); }
+  };
+  window.teamDuplicate = async function () {
+    var n = (($('tm-sw-dup') || {}).value || '').trim(); if (n.length < 2) return note('Name the new team', 'error');
+    try { var id = await rest('/rest/v1/rpc/duplicate_team', { method: 'POST', headers: H, body: JSON.stringify({ p_src: T.teamId, p_name: n }) }); if (typeof id === 'string') localStorage.setItem('dcp_team_sel', id); var el = document.getElementById('tm-switch'); if (el) el.remove(); note('Team copied. People were invited.', 'success'); load(); }
+    catch (e) { note('Could not copy: ' + e.message, 'error'); }
   };
   window.teamRename = async function () {
     var n = (($('tm-sw-ren') || {}).value || '').trim(); if (n.length < 2) return note('Name is too short', 'error');
