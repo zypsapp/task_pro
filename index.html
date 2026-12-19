@@ -4725,7 +4725,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 19Dec-E';
+var WW_BUILD = 'build 19Dec-F';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11024,7 +11024,8 @@ function acceptDPDPConsent() {
           comments: '', personPhoto: null, cardPhoto: null
         });
         changed = true;
-      } else if (t.status === 'Done' && loc.status !== 'Done') { loc.status = 'Done'; changed = true; }
+      } else if (t.status !== 'Done' && (loc.contact !== t.title || (loc.agenda || '') !== (t.agenda || '') || (t.due_date && loc.date !== t.due_date) || (loc.time || '') !== (t.due_time || ''))) { loc.contact = t.title; loc.agenda = t.agenda || ''; if (t.due_date) loc.date = t.due_date; loc.time = t.due_time || ''; changed = true; }
+      else if (t.status === 'Done' && loc.status !== 'Done') { loc.status = 'Done'; changed = true; }
       else if (t.status === 'Pending' && loc.status === 'Done' && known[t.id] !== 'Pending') { loc.status = 'Pending'; changed = true; }
       known[t.id] = t.status;
     });
@@ -11361,6 +11362,28 @@ function acceptDPDPConsent() {
     var l = $('tm-r-list'); if (l) l.scrollTop = l.scrollHeight;
   }
   function refreshViews() { render(); try { renderToday(); renderAll(); } catch (e) {} }
+  window.teamEditTask = function (id) {
+    var t = (T.tasks || []).filter(function (x) { return x.id === id; })[0]; if (!t) return;
+    var el = document.getElementById('tm-tedit'); if (el) el.remove();
+    el = document.createElement('div'); el.id = 'tm-tedit';
+    el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px';
+    el.addEventListener('click', function (e) { if (e.target === el) el.remove(); });
+    el.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:440px"><b>Edit task</b><p style="font-size:12px;color:var(--muted);margin:4px 0 8px">Fix what the voice caught wrong. ' + esc(who(t.assigned_to)) + ' sees the change.</p>' +
+      '<input id="tte-t" maxlength="300" value="' + esc(t.title) + '" style="' + IN + 'padding:10px;font-size:14px;margin-bottom:6px">' +
+      '<div style="display:flex;gap:6px;margin-bottom:6px"><input id="tte-d" type="date" value="' + esc(t.due_date || '') + '" style="' + IN + 'padding:10px;font-size:14px"><input id="tte-h" type="time" value="' + esc(t.due_time || '') + '" style="' + IN + 'padding:10px;font-size:14px"></div>' +
+      '<input id="tte-a" maxlength="1000" placeholder="Notes (optional)" value="' + esc(t.agenda || '') + '" style="' + IN + 'padding:10px;font-size:14px;margin-bottom:10px">' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-secondary" onclick="document.getElementById(\'tm-tedit\').remove()">Cancel</button><button class="btn btn-primary" onclick="teamEditTaskSave(\'' + id + '\')">Save</button></div></div>';
+    document.body.appendChild(el);
+  };
+  window.teamEditTaskSave = async function (id) {
+    var v = function (k) { return ($(k) || {}).value || ''; }, title = v('tte-t').trim();
+    if (!title) return note('Task name cannot be empty', 'error');
+    try {
+      await rest('/rest/v1/rpc/edit_team_task', { method: 'POST', headers: H, body: JSON.stringify({ p_id: id, p_title: title, p_due: v('tte-d') || null, p_time: v('tte-h') || '', p_agenda: v('tte-a') }) });
+      var el = document.getElementById('tm-tedit'); if (el) el.remove();
+      note('Task updated', 'success'); await load(true);
+    } catch (e) { note('Could not update: ' + e.message, 'error'); }
+  };
   window.teamExport = async function () {
     try {
       var cm = await rest('/rest/v1/team_task_comments?select=task_id,author_id,body,created_at&team_id=eq.' + T.teamId + '&order=created_at.asc&limit=5000');
@@ -11394,7 +11417,7 @@ function acceptDPDPConsent() {
     });
     var ppl = Object.keys(P).map(function (k) { return P[k]; }).sort(function (a, b) { return b.fin - a.fin; });
     var COL = ['#2563eb', '#16a34a', '#d97706', '#9333ea', '#dc2626', '#0891b2', '#65a30d', '#db2777'];
-    var W = 340, H = 170, L = 30, B = 24, T0 = 8, step = (W - L - 8) / (weeks.length - 1);
+    var W = 340, H = 170, L = 30, B = 24, T0 = 8, step = (W - L - 22) / (weeks.length - 1);
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;max-width:560px;background:#fff"><g font-size="9" fill="#555">';
     [0, 50, 100].forEach(function (v) { var y = T0 + (H - B - T0) * (1 - v / 100); svg += '<line x1="' + L + '" x2="' + (W - 8) + '" y1="' + y + '" y2="' + y + '" stroke="#ddd"/><text x="2" y="' + (y + 3) + '">' + v + '%</text>'; });
     weeks.forEach(function (w, i) { svg += '<text x="' + (L + i * step - 10) + '" y="' + (H - 8) + '">' + w.slice(8) + '/' + w.slice(5, 7) + '</text>'; });
@@ -11411,13 +11434,16 @@ function acceptDPDPConsent() {
     var el = document.getElementById('rep-view'); if (el) el.remove();
     el = document.createElement('div'); el.id = 'rep-view';
     el.style.cssText = 'position:fixed;inset:0;z-index:100001;background:#fff;color:#111;overflow:auto;padding:14px;font-family:system-ui,sans-serif';
-    el.innerHTML = '<style>@media print{body>*:not(#rep-view){display:none!important}#rep-view{position:static!important;overflow:visible!important}.rep-no{display:none!important}}</style>' +
-      '<div class="rep-no" style="display:flex;gap:8px;margin-bottom:10px"><button class="btn btn-primary" onclick="window.print()">🖨️ Print / Save as PDF</button><button class="btn btn-secondary" onclick="document.getElementById(\'rep-view\').remove()">Close</button></div>' +
-      '<h2 style="margin:0 0 2px;font-size:18px">' + esc(T.team || 'Team') + ' · task report</h2><div style="font-size:12px;color:#555;margin-bottom:12px">Created ' + new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' · ' + tasks.length + ' tasks</div>' +
+    el.innerHTML = '<h2 style="margin:0 0 2px;font-size:18px">' + esc(T.team || 'Team') + ' · task report</h2><div style="font-size:12px;color:#555;margin-bottom:12px">Created ' + new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' · ' + tasks.length + ' tasks</div>' +
       '<b style="font-size:13px">On-time finish rate by week</b>' + svg +
       '<div style="overflow-x:auto;margin:10px 0 16px"><table style="width:100%;border-collapse:collapse"><tr><th style="' + TD + '">Person</th><th style="' + TD + '">Done</th><th style="' + TD + '">Open</th><th style="' + TD + '">On time</th><th style="' + TD + '">Avg time to finish</th></tr>' + rows + '</table></div>' +
       '<b style="font-size:13px">All tasks</b><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><tr><th style="' + TD + '">Task</th><th style="' + TD + '">From → to</th><th style="' + TD + '">Due</th><th style="' + TD + '">Status</th><th style="' + TD + '">Acknowledged</th></tr>' + list + '</table></div>';
+    var doc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Team report</title><style>@page{size:A4;margin:15mm}*{box-sizing:border-box}body{margin:0;padding:14px;font-family:system-ui,sans-serif;color:#111;background:#fff}table{width:100%;border-collapse:collapse}td,th{overflow-wrap:anywhere}svg{width:100%;height:auto}@media print{body{padding:0}table{table-layout:fixed;font-size:9.5pt}tr{page-break-inside:avoid}}</style></head><body>' + el.innerHTML.replace(/overflow-x:auto/g, 'overflow-x:auto') + '</body></html>';
+    window._repDoc = doc;
+    el.style.cssText = 'position:fixed;inset:0;z-index:100001;background:#fff;display:flex;flex-direction:column';
+    el.innerHTML = '<div style="display:flex;gap:8px;padding:10px;border-bottom:1px solid #ddd;background:#f4f4f5"><button class="btn btn-primary" onclick="document.getElementById(\'rep-frame\').contentWindow.print()">🖨️ Print / Save as PDF</button><button class="btn btn-secondary" onclick="document.getElementById(\'rep-view\').remove()">Close</button></div><iframe id="rep-frame" style="flex:1;border:0;width:100%;background:#fff"></iframe>';
     document.body.appendChild(el);
+    document.getElementById('rep-frame').srcdoc = doc;
   };
   window.teamAck = async function (msg) {
     var id = T.sheet; if (!id || T.posting) return; T.posting = true;
@@ -11523,6 +11549,7 @@ function acceptDPDPConsent() {
           (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
           (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + '</div>' + threadHtml(t) + '</div>' +
           '<button aria-label="Replies"' + (done && !(t.assigned_by === uid && !t.ack_at) ? ' disabled' : '') + ' onclick="teamReply(\'' + t.id + '\')" style="' + (done && !(t.assigned_by === uid && !t.ack_at) ? 'opacity:.35;' : '') + 'background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;position:relative">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + (T.cu && T.cu[t.id] ? '<span style="position:absolute;top:0;right:-2px;width:9px;height:9px;border-radius:50%;background:#ef4444"></span>' : '') + '</button>' +
+          ((t.assigned_by === uid && !done) ? '<button aria-label="Edit task" onclick="teamEditTask(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer">✏️</button>' : '') +
           ((t.assigned_by === uid) ? '<button aria-label="Delete task" onclick="teamDelete(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">🗑️</button>' : '') + '</div>';
       });
       h += '</div>'; seg.t1 = h.length;
