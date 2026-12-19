@@ -4734,7 +4734,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 19Dec-J';
+var WW_BUILD = 'build 19Dec-K';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -10998,10 +10998,16 @@ function acceptDPDPConsent() {
     if (T.busy) return; T.busy = true;
     try {
       await rest('/rest/v1/rpc/claim_invites', { method: 'POST', headers: H, body: '{}' });
-      var mine = await rest('/rest/v1/team_members?select=team_id,role,teams(name,owner_id,logo)&user_id=eq.' + me() + '&status=eq.active&limit=1');
-      if (!mine.length) { try { localStorage.setItem('dcp_in_team', '0'); localStorage.removeItem('dcp_team_logo'); } catch (e) {} try { window.zypsBrand && zypsBrand(); } catch (e) {} T.team = T.teamId = T.role = null; T.members = []; T.tasks = []; T.msgs = []; }
+      var mine = await rest('/rest/v1/team_members?select=team_id,role,teams(name,owner_id,logo,brand_color,show_name)&user_id=eq.' + me() + '&status=eq.active&order=created_at');
+      if (!mine.length) { try { localStorage.setItem('dcp_in_team', '0'); localStorage.removeItem('dcp_team_logo'); localStorage.removeItem('dcp_team_color'); localStorage.removeItem('dcp_team_shown'); } catch (e) {} try { window.zypsBrand && zypsBrand(); } catch (e) {} T.team = T.teamId = T.role = null; T.members = []; T.tasks = []; T.msgs = []; }
       else {
-        try { localStorage.setItem('dcp_in_team', '1'); } catch (e) {} T.teamId = mine[0].team_id; T.role = mine[0].role; T.team = mine[0].teams && mine[0].teams.name; T.owner = mine[0].teams && mine[0].teams.owner_id; T.logo = (mine[0].teams && mine[0].teams.logo) || ''; try { if (T.logo) localStorage.setItem('dcp_team_logo', T.logo); else localStorage.removeItem('dcp_team_logo'); } catch (e) {} try { window.zypsBrand && zypsBrand(); } catch (e) {}
+        T.teams = mine.map(function (x) { var t = x.teams || {}; return { id: x.team_id, role: x.role, name: t.name || 'Team', owner: t.owner_id, logo: t.logo || '', color: t.brand_color || '', show: !!t.show_name }; });
+        var want = ''; try { want = localStorage.getItem('dcp_team_sel') || ''; } catch (e) {}
+        var cur = T.teams.filter(function (x) { return x.id === want; })[0] || T.teams[0];
+        try { localStorage.setItem('dcp_in_team', '1'); } catch (e) {}
+        T.teamId = cur.id; T.role = cur.role; T.team = cur.name; T.owner = cur.owner; T.logo = cur.logo; T.color = cur.color; T.showName = cur.show;
+        try { localStorage.setItem('dcp_team_logo', T.logo); localStorage.setItem('dcp_team_name', T.team); localStorage.setItem('dcp_team_color', T.color); localStorage.setItem('dcp_team_shown', T.showName ? '1' : ''); if (!T.logo) localStorage.removeItem('dcp_team_logo'); } catch (e) {}
+        try { window.zypsBrand && zypsBrand(); } catch (e) {}
         var all = await Promise.all([
           rest('/rest/v1/team_members?select=id,user_id,email,name,role,status,phone,title&team_id=eq.' + T.teamId + '&order=created_at'),
           rest('/rest/v1/team_tasks?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=200'),
@@ -11233,7 +11239,7 @@ function acceptDPDPConsent() {
   };
   window.teamSetRole = async function (id, role) {
     try { await rest('/rest/v1/rpc/set_member_role', { method: 'POST', headers: H, body: JSON.stringify({ p_member: id, p_role: role }) }); note(role === 'admin' ? 'Made admin' : 'Admin removed', 'success'); await load(true); }
-    catch (e) { note(e.message === 'only_host' ? 'Only the host can do this' : e.message, 'error'); }
+    catch (e) { note(e.message === 'only_host' ? 'Only the host can do this' : /admin_limit/.test(e.message) ? 'Your plan size allows only ' + ((e.message.match(/admin_limit:?\s*(\d+)/) || [])[1] || 'a limited number of') + ' admins including the host. Remove an admin first, or add seats.' : e.message, 'error'); }
   };
 
 
@@ -11245,9 +11251,10 @@ function acceptDPDPConsent() {
     var n = unread() + Object.keys(T.cu || {}).reduce(function (a, k) { return a + T.cu[k]; }, 0); document.dispatchEvent(new Event('team-state')); var sp = t.querySelector('span'); if (sp) sp.innerHTML = '💬 Team Bubble' + (n ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + (n > 9 ? '9+' : n) + '</b>' : '');
   }
   window.teamUi = function () {
+    try { localStorage.setItem('dcp_team_host', T.owner && T.owner === me() ? '1' : ''); } catch (e) {}
     var c = Object.keys(T.cu || {}).reduce(function (a, k) { return a + T.cu[k]; }, 0), inT = !!T.teamId;
     if (!T.ready) { try { inT = localStorage.getItem('dcp_in_team') === '1'; } catch (e) {} }
-    return { inTeam: inT, unread: (T.teamId ? unread() : 0), replies: c, role: T.role, host: !!T.teamId && T.owner === me(), sec: T.sec || 'tasks' };
+    return { inTeam: inT, unread: (T.teamId ? unread() : 0), replies: c, role: T.role, host: !!T.teamId && T.owner === me(), multi: (T.teams || []).length > 1, sec: T.sec || 'tasks' };
   };
   window.teamSec = function (sec) { T.sec = sec; if (sec === 'chat') markRead(); render(); document.dispatchEvent(new Event('team-state')); try { window.scrollTo(0, 0); } catch (e) {} };
   window.teamAssignOpen = function () { T.sec = 'tasks'; T.assignOpen = true; render(); document.dispatchEvent(new Event('team-state')); try { window.scrollTo(0, 0); var t = $('tm-title'); if (t) t.focus(); } catch (e) {} };
@@ -11388,6 +11395,72 @@ function acceptDPDPConsent() {
     el.innerHTML = '<div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">✓ Sent to ' + esc(who(t.assigned_to)) + ': ' + esc(t.title) + '</div><button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'tm-undo\').remove();teamEditTask(\'' + t.id + '\')">✏️ Edit</button>';
     document.body.appendChild(el); setTimeout(function () { if (el.parentNode) el.remove(); }, 9000);
   }
+  function adminCap(n) { return n <= 10 ? 2 : n <= 50 ? 4 : 10; }
+  function adminInfo() {
+    var seats = (T.members || []).filter(function (m) { return m.status === 'active' || m.status === 'invited'; }).length, ad = (T.members || []).filter(function (m) { return m.status === 'active' && m.role === 'admin'; }).length;
+    return 'Admins (including you): ' + ad + ' of ' + adminCap(seats) + ' allowed for ' + seats + ' seats. Up to 10 seats = 2, up to 50 = 4, above 50 = 10.';
+  }
+  window.teamSwitch = function () {
+    var el = document.getElementById('tm-switch'); if (el) el.remove();
+    el = document.createElement('div'); el.id = 'tm-switch';
+    el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px';
+    el.addEventListener('click', function (e) { if (e.target === el) el.remove(); });
+    var host = T.owner === me();
+    var rows = (T.teams || []).map(function (x) { var cur = x.id === T.teamId; return '<button class="btn ' + (cur ? 'btn-primary' : 'btn-secondary') + '" style="width:100%;display:flex;align-items:center;gap:10px;margin-bottom:6px;text-align:left" onclick="teamPick(\'' + x.id + '\')">' + (x.logo ? '<img src="' + x.logo + '" alt="" style="height:26px;width:26px;object-fit:contain;border-radius:5px;background:#fff">' : '<span style="font-size:18px">🏢</span>') + '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">' + esc(x.name) + '</span><span style="font-size:11px;opacity:.8">' + (x.owner === me() ? 'Host' : x.role === 'admin' ? 'Admin' : 'Member') + (cur ? ' ✓' : '') + '</span></button>'; }).join('');
+    el.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:440px;max-height:80vh;overflow:auto"><b>Your teams</b><p style="font-size:12px;color:var(--muted);margin:4px 0 10px">Tap a team to switch. Each team keeps its own tasks, people and logo.</p>' + rows +
+      '<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px"><div style="font-size:12px;color:var(--muted);margin-bottom:6px">Start another team</div><div style="display:flex;gap:6px"><input id="tm-sw-new" maxlength="40" placeholder="Team name, e.g. Pune Sales" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-primary" onclick="teamCreateMore()">Create</button></div></div>' +
+      (host ? '<div style="margin-top:10px;display:flex;gap:6px"><input id="tm-sw-ren" maxlength="40" value="' + esc(T.team || '') + '" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-secondary" onclick="teamRename()">Rename</button></div>' : '') +
+      '<div style="text-align:right;margin-top:10px"><button class="btn btn-secondary" onclick="document.getElementById(\'tm-switch\').remove()">Close</button></div></div>';
+    document.body.appendChild(el);
+  };
+  window.teamPick = function (id) {
+    try { localStorage.setItem('dcp_team_sel', id); } catch (e) {}
+    var el = document.getElementById('tm-switch'); if (el) el.remove();
+    T.tasks = []; T.members = []; T.msgs = []; T.cm = {}; T.cu = {}; T.cc = {}; T.ed = {}; T.pushIds = null; T.sheet = null;
+    load(); note('Switched team', 'success');
+  };
+  window.teamCreateMore = async function () {
+    var n = (($('tm-sw-new') || {}).value || '').trim(); if (n.length < 2) return note('Give the team a name', 'error');
+    try { var id = await rest('/rest/v1/rpc/create_team', { method: 'POST', headers: H, body: JSON.stringify({ p_name: n }) }); if (typeof id === 'string') localStorage.setItem('dcp_team_sel', id); var el = document.getElementById('tm-switch'); if (el) el.remove(); note('Team created', 'success'); load(); }
+    catch (e) { note('Could not create team: ' + e.message, 'error'); }
+  };
+  window.teamRename = async function () {
+    var n = (($('tm-sw-ren') || {}).value || '').trim(); if (n.length < 2) return note('Name is too short', 'error');
+    try { await rest('/rest/v1/rpc/rename_team', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId, p_name: n }) }); var el = document.getElementById('tm-switch'); if (el) el.remove(); note('Team renamed', 'success'); load(); }
+    catch (e) { note('Could not rename: ' + e.message, 'error'); }
+  };
+  var BR = null, PAL = ['#2563eb', '#16a34a', '#dc2626', '#9333ea', '#ea580c', '#0d9488', '#db2777', '#334155'];
+  function brPreview() {
+    var pv = $('br-prev'); if (!pv || !BR) return;
+    pv.innerHTML = '<div style="width:44px;height:44px;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0"><img src="' + (BR.logo || (document.querySelector('.logo-small img') || {}).src || '') + '" alt="" style="max-width:100%;max-height:100%;object-fit:contain"></div><div style="min-width:0">' + (BR.show ? '<b style="display:block;font-size:14px">' + esc(T.team || '') + '</b>' : '') + '<span style="font-size:11px;color:var(--muted)">Powered by <span style="color:' + (BR.color || 'var(--accent)') + '">ZypsApp</span></span></div><span style="margin-left:auto;background:' + (BR.color || 'var(--accent)') + ';color:#fff;border-radius:8px;padding:6px 10px;font-size:12px">Button</span>';
+    var sw = document.querySelectorAll('#br-sw button'); sw.forEach(function (b) { b.style.outline = (b.dataset.c || '') === (BR.color || '') ? '3px solid var(--text)' : 'none'; });
+  }
+  window.teamBrandSheet = function () {
+    BR = { logo: T.logo || '', color: T.color || '', show: !!T.showName, changedLogo: false };
+    var el = document.getElementById('tm-brand'); if (el) el.remove();
+    el = document.createElement('div'); el.id = 'tm-brand';
+    el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px';
+    el.addEventListener('click', function (e) { if (e.target === el) el.remove(); });
+    el.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:440px;max-height:88vh;overflow:auto"><b>Team branding</b><p style="font-size:12px;color:var(--muted);margin:4px 0 10px">Everyone in this team sees it. Only “Powered by ZypsApp” stays from us.</p>' +
+      '<div id="br-prev" style="display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:10px"></div>' +
+      '<div style="display:flex;gap:6px;margin-bottom:10px"><button class="btn btn-secondary btn-sm" onclick="teamLogoPick()">🖼️ Upload logo</button><button class="btn btn-secondary btn-sm" onclick="teamLogoDraft(\'\')">Remove logo</button></div>' +
+      '<label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:10px"><input type="checkbox" id="br-show" ' + (BR.show ? 'checked' : '') + ' onchange="BRshow(this.checked)"> Show the team name next to the logo</label>' +
+      '<div style="font-size:12px;color:var(--muted);margin-bottom:6px">Accent colour</div><div id="br-sw" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button data-c="" onclick="BRcolor(\'\')" style="width:32px;height:32px;border-radius:50%;border:1px solid var(--border);background:var(--surface);font-size:10px;color:var(--text)">Auto</button>' + PAL.map(function (c) { return '<button data-c="' + c + '" onclick="BRcolor(\'' + c + '\')" aria-label="' + c + '" style="width:32px;height:32px;border-radius:50%;border:none;background:' + c + '"></button>'; }).join('') + '</div>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-secondary" onclick="document.getElementById(\'tm-brand\').remove()">Cancel</button><button class="btn btn-primary" onclick="teamBrandSave()">Save</button></div></div>';
+    document.body.appendChild(el); brPreview();
+  };
+  window.BRshow = function (v) { if (BR) { BR.show = !!v; brPreview(); } };
+  window.BRcolor = function (c) { if (BR) { BR.color = c; brPreview(); } };
+  window.teamLogoDraft = function (d) { if (!BR) return; BR.logo = d; BR.changedLogo = true; brPreview(); };
+  window.teamBrandSave = async function () {
+    if (!BR) return;
+    try {
+      if (BR.changedLogo) await rest('/rest/v1/rpc/set_team_logo', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId, p_logo: BR.logo || '' }) });
+      await rest('/rest/v1/rpc/set_team_brand', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId, p_color: BR.color || '', p_show_name: !!BR.show }) });
+      var el = document.getElementById('tm-brand'); if (el) el.remove();
+      note('Branding saved', 'success'); await load(true);
+    } catch (e) { note('Could not save: ' + e.message, 'error'); }
+  };
   window.teamLogoPick = function () {
     var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/png,image/jpeg,image/webp';
     f.onchange = function () {
@@ -11400,7 +11473,7 @@ function acceptDPDPConsent() {
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
         var d = c.toDataURL('image/png'); if (d.length > 140000) d = c.toDataURL('image/webp', 0.85);
         if (d.length > 140000) return note('That logo is too detailed. Try a simpler image.', 'error');
-        teamLogoSave(d);
+        if (BR) teamLogoDraft(d); else teamLogoSave(d);
       };
       img.onerror = function () { note('Could not read that image', 'error'); };
       img.src = u;
@@ -11453,7 +11526,7 @@ function acceptDPDPConsent() {
       });
       var csv = '\ufeff' + rows.map(function (r) { return r.map(q).join(','); }).join('\r\n');
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      a.download = 'team-tasks-' + new Date().toISOString().slice(0, 10) + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      a.download = (String(T.team || 'team').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'team') + '-tasks-' + new Date().toISOString().slice(0, 10) + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
       note('Exported ' + (rows.length - 1) + ' tasks', 'success');
     } catch (e) { note('Export failed: ' + e.message, 'error'); }
   };
@@ -11490,7 +11563,7 @@ function acceptDPDPConsent() {
     var el = document.getElementById('rep-view'); if (el) el.remove();
     el = document.createElement('div'); el.id = 'rep-view';
     el.style.cssText = 'position:fixed;inset:0;z-index:100001;background:#fff;color:#111;overflow:auto;padding:14px;font-family:system-ui,sans-serif';
-    el.innerHTML = '<h2 style="margin:0 0 2px;font-size:18px">' + esc(T.team || 'Team') + ' · task report</h2><div style="font-size:12px;color:#555;margin-bottom:12px">Created ' + new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' · ' + tasks.length + ' tasks</div>' +
+    el.innerHTML = (T.logo ? '<img src="' + T.logo + '" alt="" style="height:44px;max-width:160px;object-fit:contain;margin-bottom:6px"><br>' : '') + '<h2 style="margin:0 0 2px;font-size:18px">' + esc(T.team || 'Team') + ' · task report</h2><div style="font-size:12px;color:#555;margin-bottom:12px">Created ' + new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' · ' + tasks.length + ' tasks</div>' +
       '<b style="font-size:13px">On-time finish rate by week</b>' + svg +
       '<div style="overflow-x:auto;margin:10px 0 16px"><table style="width:100%;border-collapse:collapse"><tr><th style="' + TD + '">Person</th><th style="' + TD + '">Done</th><th style="' + TD + '">Open</th><th style="' + TD + '">On time</th><th style="' + TD + '">Avg time to finish</th></tr>' + rows + '</table></div>' +
       '<b style="font-size:13px">All tasks</b><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><tr><th style="' + TD + '">Task</th><th style="' + TD + '">From → to</th><th style="' + TD + '">Due</th><th style="' + TD + '">Status</th><th style="' + TD + '">Acknowledged</th></tr>' + list + '</table></div>';
@@ -11611,7 +11684,7 @@ function acceptDPDPConsent() {
       h += '</div>'; seg.t1 = h.length;
       h += '<div style="' + CARD + '">' + msgHtml(admin, uid) + '</div>'; seg.m1 = h.length;
       h += '<div style="' + CARD + '">' + statsHtml(admin, uid) + (admin ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-secondary btn-sm" onclick="teamExport()">⬇️ Export all tasks (CSV)</button><button class="btn btn-secondary btn-sm" onclick="teamReport()">🖨️ Report (print / PDF)</button></div>' : '') + '</div>'; seg.s1 = h.length;
-      h += '<div style="' + CARD + '"><b>People</b>' + (host ? '<div style="margin:8px 0 4px;display:flex;gap:8px;align-items:center">' + (T.logo ? '<img src="' + T.logo + '" alt="" style="height:34px;max-width:90px;object-fit:contain;border-radius:6px;background:#fff">' : '') + '<button class="btn btn-secondary btn-sm" onclick="teamLogoPick()">🖼️ ' + (T.logo ? 'Change' : 'Add') + ' team logo</button>' + (T.logo ? '<button class="btn btn-secondary btn-sm" onclick="teamLogoSave(\'\')">Remove</button>' : '') + '</div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">Your logo replaces the Zyps logo for everyone in the team. Only “Powered by ZypsApp” stays.</div>' : '');
+      h += '<div style="' + CARD + '"><b>People</b>' + (host ? '<div style="margin:8px 0 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + (T.logo ? '<img src="' + T.logo + '" alt="" style="height:34px;max-width:90px;object-fit:contain;border-radius:6px;background:#fff">' : '') + '<button class="btn btn-secondary btn-sm" onclick="teamBrandSheet()">🎨 Team branding</button><button class="btn btn-secondary btn-sm" onclick="teamSwitch()">🏢 Teams</button></div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">' + adminInfo() + '</div>' : '');
       T.members.forEach(function (m) {
         h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border)"><div style="width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
           '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis">' + esc(nm(m)) + (m.user_id === uid ? ' (you)' : '') + '</div><div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">' + esc([m.title, m.email].filter(Boolean).join(' · ')) + '</div>' + (m.phone ? '<a href="tel:' + esc(String(m.phone).replace(/[^0-9+]/g, '')) + '" style="font-size:11px;color:var(--accent)">📞 ' + esc(m.phone) + '</a>' : '') + '</div>' +
@@ -12115,18 +12188,25 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   document.head.appendChild(st);
   var orig = null;
   window.zypsBrand = function () {
-    var logo = ''; try { logo = localStorage.getItem('dcp_team_logo') || ''; } catch (e) {}
-    var inTeam = false; try { inTeam = localStorage.getItem('dcp_in_team') === '1'; } catch (e) {}
+    var g = function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+    var logo = g('dcp_team_logo'), color = g('dcp_team_color'), nm = g('dcp_team_name'), shown = g('dcp_team_shown') === '1', inTeam = g('dcp_in_team') === '1';
     var teamView = document.body.classList.contains('m-team') || document.body.classList.contains('m-tonly');
-    var on = !!(logo && inTeam && teamView);
+    var active = inTeam && teamView;
+    var on = !!(active && (logo || (shown && nm)));
     var img = document.querySelector('.logo-small img'), tx = document.querySelector('.logo-text');
     if (!img || !tx) return;
     if (!orig) orig = { src: img.getAttribute('src'), html: tx.innerHTML };
-    if (on) { if (img.getAttribute('src') !== logo) img.setAttribute('src', logo); tx.innerHTML = 'Powered by <span>ZypsApp</span>'; }
-    else { if (img.getAttribute('src') !== orig.src) img.setAttribute('src', orig.src); if (tx.innerHTML !== orig.html) tx.innerHTML = orig.html; }
+    var src = on && logo ? logo : orig.src;
+    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+    var html = on ? (shown && nm ? '<b style="display:block;font-size:14px;color:var(--text)">' + nm.replace(/[<>&"]/g, '') + '</b>' : '') + 'Powered by <span>ZypsApp</span>' : orig.html;
+    if (tx.innerHTML !== html) tx.innerHTML = html;
     document.body.classList.toggle('branded', on);
+    if (active && color) document.body.style.setProperty('--accent', color); else document.body.style.removeProperty('--accent');
+    var chip = document.getElementById('team-chip');
+    if (chip) { var many = false; try { many = (window.teamUi && teamUi().multi) || false; } catch (e) {} chip.style.display = active && (many || g('dcp_team_host') === '1') ? 'inline-block' : 'none'; chip.textContent = '🏢 ' + (nm || 'Team') + ' ▾'; }
   };
   new MutationObserver(function () { try { zypsBrand(); } catch (e) {} }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  (function () { var h = document.querySelector('.header-left'); if (h && !document.getElementById('team-chip')) { var c = document.createElement('button'); c.id = 'team-chip'; c.setAttribute('aria-label', 'Switch team'); c.onclick = function () { if (window.teamSwitch) teamSwitch(); }; c.style.cssText = 'display:none;margin-left:8px;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:99px;padding:5px 10px;font-size:12px;cursor:pointer;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'; h.appendChild(c); } })();
   setTimeout(function () { try { zypsBrand(); } catch (e) {} }, 800);
 })();
 </script>
