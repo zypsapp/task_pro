@@ -4734,7 +4734,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 19Dec-L';
+var WW_BUILD = 'build 19Dec-M';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -10998,10 +10998,10 @@ function acceptDPDPConsent() {
     if (T.busy) return; T.busy = true;
     try {
       await rest('/rest/v1/rpc/claim_invites', { method: 'POST', headers: H, body: '{}' });
-      var mine = await rest('/rest/v1/team_members?select=team_id,role,teams(name,owner_id,logo,brand_color,show_name)&user_id=eq.' + me() + '&status=eq.active&order=created_at');
+      var mine = await rest('/rest/v1/team_members?select=team_id,role,muted_until,teams(name,owner_id,logo,brand_color,show_name)&user_id=eq.' + me() + '&status=eq.active&order=created_at');
       if (!mine.length) { try { localStorage.setItem('dcp_in_team', '0'); localStorage.removeItem('dcp_team_logo'); localStorage.removeItem('dcp_team_color'); localStorage.removeItem('dcp_team_shown'); } catch (e) {} try { window.zypsBrand && zypsBrand(); } catch (e) {} T.team = T.teamId = T.role = null; T.members = []; T.tasks = []; T.msgs = []; }
       else {
-        T.teams = mine.map(function (x) { var t = x.teams || {}; return { id: x.team_id, role: x.role, name: t.name || 'Team', owner: t.owner_id, logo: t.logo || '', color: t.brand_color || '', show: !!t.show_name }; });
+        T.teams = mine.map(function (x) { var t = x.teams || {}; return { id: x.team_id, role: x.role, name: t.name || 'Team', owner: t.owner_id, logo: t.logo || '', color: t.brand_color || '', show: !!t.show_name, mutedUntil: x.muted_until || '' }; });
         var want = ''; try { want = localStorage.getItem('dcp_team_sel') || ''; } catch (e) {}
         var cur = T.teams.filter(function (x) { return x.id === want; })[0] || T.teams[0];
         try { localStorage.setItem('dcp_in_team', '1'); } catch (e) {}
@@ -11018,6 +11018,7 @@ function acceptDPDPConsent() {
         try { var ps = await rest('/rest/v1/rpc/team_push_status', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId }) }); T.pushIds = {}; (ps || []).forEach(function (x) { T.pushIds[typeof x === 'string' ? x : (x && x.team_push_status)] = 1; }); } catch (e) { T.pushIds = null; }
         if (!T._pushEnsured) { T._pushEnsured = 1; try { window.cloudEnablePush(true); } catch (e) {} }
         T.other = []; if (T.teams.length > 1) { try { T.other = await rest('/rest/v1/team_tasks?select=*&assigned_to=eq.' + me() + '&team_id=neq.' + T.teamId + '&status=neq.Done&order=created_at.desc&limit=100'); } catch (e) { T.other = []; } }
+        try { var td = todayStr(), uid0 = me(), cnt = T.tasks.filter(function (t) { return t.assigned_to === uid0 && t.status !== 'Done' && t.due_date && t.due_date <= td; }).length + (T.other || []).filter(function (t) { return t.due_date && t.due_date <= td; }).length; localStorage.setItem('dcp_team_cnt', String(cnt)); localStorage.setItem('dcp_team_mute', cur.mutedUntil || ''); window.zypsBrand && zypsBrand(); } catch (e) {}
         mirror(); markSeen(); badge();
       }
       T.err = '';
@@ -11409,11 +11410,27 @@ function acceptDPDPConsent() {
     el.addEventListener('click', function (e) { if (e.target === el) el.remove(); });
     var host = T.owner === me();
     var rows = (T.teams || []).map(function (x) { var cur = x.id === T.teamId; return '<button class="btn ' + (cur ? 'btn-primary' : 'btn-secondary') + '" style="width:100%;display:flex;align-items:center;gap:10px;margin-bottom:6px;text-align:left" onclick="teamPick(\'' + x.id + '\')">' + (x.logo ? '<img src="' + x.logo + '" alt="" style="height:26px;width:26px;object-fit:contain;border-radius:5px;background:#fff">' : '<span style="font-size:18px">🏢</span>') + '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">' + esc(x.name) + '</span><span style="font-size:11px;opacity:.8">' + (x.owner === me() ? 'Host' : x.role === 'admin' ? 'Admin' : 'Member') + (cur ? ' ✓' : '') + '</span></button>'; }).join('');
+    var curT = (T.teams || []).filter(function (x) { return x.id === T.teamId; })[0] || {}, isMuted = curT.mutedUntil && Date.parse(curT.mutedUntil) > Date.now();
+    var muteRow = '<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px"><div style="font-size:12px;color:var(--muted);margin-bottom:6px">Alerts from ' + esc(T.team || 'this team') + '</div>' + (isMuted ? '<button class="btn btn-primary" style="width:100%" onclick="teamMute(0)">🔔 Muted until ' + new Date(curT.mutedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '. Tap to turn back on</button>' : '<div style="display:flex;gap:6px"><button class="btn btn-secondary" style="flex:1" onclick="teamMute(60)">🔕 Mute 1 hour</button><button class="btn btn-secondary" style="flex:1" onclick="teamMute(480)">🔕 Mute 8 hours</button></div><div style="font-size:11px;color:var(--muted);margin:4px 0 0">You still see everything when you open the app.</div>') + '</div>';
     el.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:440px;max-height:80vh;overflow:auto"><b>Your teams</b><p style="font-size:12px;color:var(--muted);margin:4px 0 10px">Tap a team to switch. Each team keeps its own tasks, people and logo.</p>' + rows +
-      '<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px"><div style="font-size:12px;color:var(--muted);margin-bottom:6px">Start another team</div><div style="display:flex;gap:6px"><input id="tm-sw-new" maxlength="40" placeholder="Team name, e.g. Pune Sales" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-primary" onclick="teamCreateMore()">Create</button></div></div>' +
+      muteRow + (host ? '<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px"><button class="btn btn-secondary" style="width:100%" onclick="teamBackup()">💾 Download team backup</button><div style="font-size:11px;color:var(--muted);margin:4px 0 0">One file with people, tasks, replies, edits and chat. Keep it somewhere safe.</div></div>' : '') + '<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px"><div style="font-size:12px;color:var(--muted);margin-bottom:6px">Start another team</div><div style="display:flex;gap:6px"><input id="tm-sw-new" maxlength="40" placeholder="Team name, e.g. Pune Sales" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-primary" onclick="teamCreateMore()">Create</button></div></div>' +
       (host ? '<div style="margin-top:10px;display:flex;gap:6px"><input id="tm-sw-dup" maxlength="40" placeholder="Copy this team as…" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-secondary" onclick="teamDuplicate()">Duplicate</button></div><div style="font-size:11px;color:var(--muted);margin:4px 0 0">Copies the people (as invites), logo and colour. Tasks are not copied.</div><div style="margin-top:10px;display:flex;gap:6px"><input id="tm-sw-ren" maxlength="40" value="' + esc(T.team || '') + '" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-secondary" onclick="teamRename()">Rename</button></div>' : '') +
       '<div style="text-align:right;margin-top:10px"><button class="btn btn-secondary" onclick="document.getElementById(\'tm-switch\').remove()">Close</button></div></div>';
     document.body.appendChild(el);
+  };
+  window.teamMute = async function (min) {
+    try { var v = await rest('/rest/v1/rpc/set_team_mute', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId, p_minutes: min }) }); var cur = (T.teams || []).filter(function (x) { return x.id === T.teamId; })[0]; if (cur) cur.mutedUntil = (typeof v === 'string' ? v : '') || ''; try { localStorage.setItem('dcp_team_mute', (cur && cur.mutedUntil) || ''); zypsBrand(); } catch (e) {} var el = document.getElementById('tm-switch'); if (el) el.remove(); note(min ? 'Alerts from this team are off for ' + (min >= 60 ? min / 60 + ' hour' + (min > 60 ? 's' : '') : min + ' min') : 'Alerts are back on', 'success'); }
+    catch (e) { note('Could not change alerts: ' + e.message, 'error'); }
+  };
+  window.teamBackup = async function () {
+    try {
+      var q = '&team_id=eq.' + T.teamId, out = { app: 'Zyps Task Pro', team: T.team, saved_at: new Date().toISOString() };
+      var parts = { members: 'team_members?select=email,name,role,status,phone,title,created_at', tasks: 'team_tasks?select=*&order=created_at', comments: 'team_task_comments?select=*&order=created_at', edits: 'team_task_edits?select=*&order=created_at', messages: 'team_messages?select=*&order=created_at' };
+      for (var k in parts) { try { out[k] = await rest('/rest/v1/' + parts[k] + (parts[k].indexOf('?') > -1 ? '&' : '?') + q.slice(1) + '&limit=5000'); } catch (e) { out[k] = []; out[k + '_error'] = e.message; } }
+      var b = new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }), a = document.createElement('a');
+      a.href = URL.createObjectURL(b); a.download = (T.team || 'team').replace(/[^A-Za-z0-9 _-]/g, '') + '-backup-' + todayStr() + '.json'; document.body.appendChild(a); a.click(); a.remove();
+      note('Backup saved to your downloads', 'success');
+    } catch (e) { note('Backup failed: ' + e.message, 'error'); }
   };
   window.teamPick = function (id) {
     try { localStorage.setItem('dcp_team_sel', id); } catch (e) {}
@@ -12210,7 +12227,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     document.body.classList.toggle('branded', on);
     if (active && color) document.body.style.setProperty('--accent', color); else document.body.style.removeProperty('--accent');
     var chip = document.getElementById('team-chip');
-    if (chip) { var many = false; try { many = (window.teamUi && teamUi().multi) || false; } catch (e) {} chip.style.display = active && (many || g('dcp_team_host') === '1') ? 'inline-block' : 'none'; chip.textContent = '🏢 ' + (nm || 'Team') + ' ▾'; }
+    if (chip) { var many = false; try { many = (window.teamUi && teamUi().multi) || false; } catch (e) {} chip.style.display = active && (many || g('dcp_team_host') === '1') ? 'inline-block' : 'none'; var cn = parseInt(g('dcp_team_cnt') || '0', 10) || 0, mu = g('dcp_team_mute'), muted = mu && Date.parse(mu) > Date.now(); chip.textContent = (muted ? '🔕 ' : '🏢 ') + (nm || 'Team') + (cn ? ' · ' + cn : '') + ' ▾'; }
   };
   new MutationObserver(function () { try { zypsBrand(); } catch (e) {} }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   (function () { var h = document.querySelector('.header-left'); if (h && !document.getElementById('team-chip')) { var c = document.createElement('button'); c.id = 'team-chip'; c.setAttribute('aria-label', 'Switch team'); c.onclick = function () { if (window.teamSwitch) teamSwitch(); }; c.style.cssText = 'display:none;margin-left:8px;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:99px;padding:5px 10px;font-size:12px;cursor:pointer;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'; h.appendChild(c); } })();
