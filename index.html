@@ -2525,6 +2525,10 @@ document.addEventListener('DOMContentLoaded', function() {
               <option value="hi">Always Hindi (हिन्दी)</option>
             </select>
           </div>
+          <div id="bill-card" style="margin-top:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px">
+            <strong>💳 Plan &amp; billing</strong>
+            <div id="bill-body" style="font-size:12px;color:var(--muted);margin-top:6px">Loading…</div>
+          </div>
           <div id="digest-card" style="margin-top:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px">
             <div style="font-weight:600;font-size:13px">☀️ Morning summary</div>
             <div style="font-size:11px;color:var(--muted);margin:2px 0 10px">One short notification with your day: tasks due, overdue, and how yesterday went. Choose when you want it.</div>
@@ -4734,7 +4738,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 19Dec-Q';
+var WW_BUILD = 'build 20Dec-A';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -12253,5 +12257,77 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   new MutationObserver(function () { try { zypsBrand(); } catch (e) {} }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   (function () { var h = document.querySelector('.header-left'); if (h && !document.getElementById('team-chip')) { var c = document.createElement('button'); c.id = 'team-chip'; c.setAttribute('aria-label', 'Switch team'); c.onclick = function () { if (window.teamSwitch) teamSwitch(); }; c.style.cssText = 'display:none;margin-left:8px;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:99px;padding:5px 10px;font-size:12px;cursor:pointer;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'; h.appendChild(c); } })();
   setTimeout(function () { try { zypsBrand(); } catch (e) {} }, 800);
+})();
+
+// ===== Plan & billing (Cashfree) =====
+(function () {
+  var S = function () { return window.__sb; };
+  var IN = 'width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:14px;font-family:inherit;box-sizing:border-box;';
+  var BL = { quote: null, q: null };
+  function rs(p) { return '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 }); }
+  function esc2(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function body() { return document.getElementById('bill-body'); }
+  function fmtDate(d) { try { return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } }
+  async function rpc(name, args) { var r = await S().api('/rest/v1/rpc/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) }); var j = null; try { j = await r.json(); } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.error)) || ('error ' + r.status)); return j; }
+  window.billRender = async function () {
+    var el = body(); if (!el) return;
+    if (!S() || !S().sess || !S().sess()) { el.innerHTML = 'Sign in with Google (Team Bubble tab) to see plans and pay.'; return; }
+    var b; try { b = await rpc('my_billing'); } catch (e) { el.textContent = 'Could not load billing: ' + e.message; return; }
+    var st;
+    if (b && b.active) {
+      var left = Math.max(0, Math.ceil((Date.parse(b.expires) - Date.now()) / 86400000));
+      st = b.plan === 'trial' ? '🎁 Free trial: <b>' + left + ' day' + (left === 1 ? '' : 's') + ' left</b> (everything included)' : '✅ <b>' + (b.plan === 'team' ? 'Team Bubble' + (b.seats ? ', ' + b.seats + ' seat' + (b.seats > 1 ? 's' : '') : '') : 'Personal') + '</b>, active until ' + fmtDate(b.expires);
+    } else if (b && b.expires) st = '⚠️ Your plan ended on ' + fmtDate(b.expires); else st = 'No plan yet.';
+    var h = '<div style="color:var(--text);font-size:13px;margin-bottom:8px">' + st + '</div>';
+    if (b && b.trial_available) h += '<button class="btn btn-primary" style="width:100%;margin-bottom:10px" onclick="billTrial()">Start 14-day free trial</button>';
+    var ph = ''; try { ph = localStorage.getItem('dcp_bill_phone') || ''; } catch (e) {}
+    h += '<div style="color:var(--text);font-weight:600;margin:6px 0">' + (b && b.active && b.plan !== 'trial' ? 'Renew or change plan' : 'Choose a plan') + '</div>' +
+      '<div style="display:flex;gap:6px;margin-bottom:6px"><select id="bl-kind" onchange="billQuote()" style="' + IN + '"><option value="personal">Personal (just me)</option><option value="team">Team Bubble</option></select>' +
+      '<select id="bl-period" onchange="billQuote()" style="' + IN + '"><option value="monthly">Monthly</option><option value="annual">Annual (2 months free)</option></select></div>' +
+      '<div id="bl-seatrow" style="display:none;margin-bottom:6px"><input id="bl-seats" type="number" min="1" max="5000" value="5" oninput="billQuote()" placeholder="Number of people, including you" style="' + IN + '"></div>' +
+      '<input id="bl-phone" type="tel" inputmode="numeric" maxlength="14" value="' + esc2(ph) + '" placeholder="Your mobile number (needed by the payment page)" style="' + IN + 'margin-bottom:6px">' +
+      '<div id="bl-price" style="color:var(--text);margin:6px 0"></div>' +
+      '<button class="btn btn-primary" id="bl-pay" style="width:100%" onclick="billPay()">Pay securely</button>' +
+      '<div style="font-size:11px;margin-top:6px">Team price per person per month: first 10 ₹80, next 40 ₹70, after that ₹60, plus 18% GST. Payment by UPI, cards or net banking through Cashfree.</div>';
+    el.innerHTML = h; billQuote();
+  };
+  window.billQuote = async function () {
+    var k = (document.getElementById('bl-kind') || {}).value, p = (document.getElementById('bl-period') || {}).value, sr = document.getElementById('bl-seatrow'), n = parseInt((document.getElementById('bl-seats') || {}).value, 10) || 1;
+    if (sr) sr.style.display = k === 'team' ? 'block' : 'none';
+    var pr = document.getElementById('bl-price'); if (!pr || !k) return;
+    var key = k + '|' + n + '|' + p; BL.key = key;
+    try { var q = await rpc('quote_price', { p_kind: k, p_seats: k === 'team' ? n : 1, p_period: p }); if (BL.key !== key) return; BL.q = q; pr.innerHTML = '<b style="font-size:16px">' + rs(q.total_paise) + '</b> ' + (p === 'annual' ? 'for a year' : 'for a month') + '<div style="font-size:11px;color:var(--muted)">' + rs(q.base_paise) + ' + ' + rs(q.gst_paise) + ' GST' + (k === 'team' ? ' for ' + q.seats + ' seat' + (q.seats > 1 ? 's' : '') : '') + '</div>'; }
+    catch (e) { pr.textContent = 'Could not work out the price: ' + e.message; }
+  };
+  window.billTrial = async function () {
+    try { await rpc('start_trial'); note('Your 14-day free trial has started', 'success'); billRender(); } catch (e) { note('Could not start the trial: ' + e.message, 'error'); }
+  };
+  window.billPay = async function () {
+    var k = document.getElementById('bl-kind').value, p = document.getElementById('bl-period').value, n = parseInt(document.getElementById('bl-seats').value, 10) || 1, ph = (document.getElementById('bl-phone').value || '').trim();
+    if (!/^(\+?91)?[6-9]\d{9}$/.test(ph.replace(/[\s-]/g, ''))) return note('Enter a 10-digit mobile number', 'error');
+    try { localStorage.setItem('dcp_bill_phone', ph); } catch (e) {}
+    var btn = document.getElementById('bl-pay'); if (btn) { btn.disabled = true; btn.textContent = 'Opening payment page…'; }
+    try {
+      var r = await S().api('/functions/v1/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: k, seats: n, period: p, phone: ph }) });
+      var j = await r.json();
+      if (!r.ok || !j.link_url) { var m = { bad_phone: 'Check the mobile number', too_many_attempts: 'Too many attempts. Try again in an hour.', cashfree_refused: 'The payment page could not be created (' + (j.code || '') + ')' }; throw new Error(m[j.error] || j.error || ('error ' + r.status)); }
+      location.href = j.link_url;
+    } catch (e) { note('Payment: ' + e.message, 'error'); if (btn) { btn.disabled = false; btn.textContent = 'Pay securely'; } }
+  };
+  async function afterReturn() {
+    var id = ''; try { id = new URLSearchParams(location.search).get('paid') || ''; } catch (e) {}
+    if (!/^zp[0-9a-f]{8}_[0-9a-z]{4,12}$/.test(id)) return;
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    note('Checking your payment…', 'info');
+    for (var i = 0; i < 8; i++) {
+      try { var r = await S().api('/functions/v1/payment-status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ link_id: id }) }); var j = await r.json();
+        if (j.status === 'paid') { note('✅ Payment received. Thank you!', 'success'); billRender(); return; }
+        if (j.status === 'failed') { note('The payment did not go through. You were not charged.', 'error'); billRender(); return; } } catch (e) {}
+      await new Promise(function (r) { setTimeout(r, 3000); });
+    }
+    note('Still waiting for the bank. Your plan updates by itself once it confirms.', 'info'); billRender();
+  }
+  setTimeout(function () { try { billRender(); afterReturn(); } catch (e) {} }, 2500);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { try { billRender(); } catch (e) {} } });
 })();
 </script>
