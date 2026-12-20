@@ -2024,6 +2024,7 @@ document.addEventListener('DOMContentLoaded', function() {
           <button class="btn btn-primary" onclick="openAddModal()">＋ Add Task</button>
         </div>
       </div>
+      <div id="plan-strip" style="display:none;margin:0 0 10px"></div>
       <div class="tcard-list" id="today-list"></div>
       <div class="empty-state" id="today-empty" style="display:none">
         <div class="empty-icon">✨</div>
@@ -2798,8 +2799,10 @@ document.addEventListener('DOMContentLoaded', function() {
             <button onclick="showDPDPConsent()" class="btn btn-secondary btn-sm" style="text-align:left;justify-content:flex-start">
               🛡️ Data Protection (DPDP Act 2023)
             </button>
+            <button onclick="dataExport()" class="btn btn-secondary btn-sm" style="text-align:left;justify-content:flex-start">⬇️ Download my data</button>
+            <button onclick="dataDelete()" class="btn btn-secondary btn-sm" style="text-align:left;justify-content:flex-start;color:var(--danger)">🗑️ Delete my account and data</button>
             <div style="font-size:11px;color:var(--muted);padding:6px 2px;line-height:1.6">
-              Zyps Task Pro stores your data in Google Sheets linked to your account. We do not sell or share your data with any third party. You may request data deletion at any time via email.
+              Your tasks sit on this phone and, when you sign in, in our database in India. Voice and AI features use Google and Deepgram, and payments go through Cashfree. We do not sell your data. Read the full notice above.
             </div>
             <div style="font-size:11px;color:var(--muted);padding:0 2px">
               Grievance Officer: <a onclick="var m='zypsapp';var d='gmail.com';window.open('ma'+('ilto:'+m+'@'+d))" href="javascript:void(0)" style="color:var(--accent)">zypsapp@gmail.com</a>
@@ -4743,7 +4746,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 20Dec-B';
+var WW_BUILD = 'build 20Dec-C';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -10591,6 +10594,7 @@ function showDPDPConsent() {
 
 function acceptDPDPConsent() {
   localStorage.setItem('zyps_dpdp_consent', new Date().toISOString());
+  try { window.recordConsentServer && recordConsentServer(); } catch (e) {}
   document.getElementById('dpdp-consent-modal').style.display = 'none';
   toast('✅ Consent recorded. Thank you!', 'success');
 }
@@ -12279,10 +12283,20 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   async function rpc(name, args) { var r = await S().api('/rest/v1/rpc/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) }); var j = null; try { j = await r.json(); } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.error)) || ('error ' + r.status)); return j; }
   async function get(path) { var r = await S().api('/rest/v1/' + path, { method: 'GET' }); var j = null; try { j = await r.json(); } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.error)) || ('error ' + r.status)); return j; }
 
+  function billStrip(b) {
+    var el = document.getElementById('plan-strip'); if (!el) return;
+    var days = b && b.expires ? Math.ceil((Date.parse(b.expires) - Date.now()) / 86400000) : null;
+    if (days === null || days > 7) { el.style.display = 'none'; return; }
+    var gone = days <= 0, c = gone ? 'var(--danger)' : 'var(--warning, #f5a623)';
+    el.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid ' + c + ';border-radius:10px;background:var(--surface)"><div style="flex:1;font-size:13px;color:var(--text)">' + (gone ? '⚠️ Your plan has ended.' : '⏰ Your plan ends in ' + days + (days === 1 ? ' day.' : ' days.')) + '</div><button class="btn btn-primary btn-sm" onclick="billOpen()">Renew</button></div>';
+    el.style.display = 'block';
+  }
+  window.billOpen = function () { try { showPage('settings'); } catch (e) {} setTimeout(function () { var c = document.getElementById('bill-card'); if (c) c.scrollIntoView({ block: 'start' }); }, 400); };
   window.billRender = async function () {
     var el = body(); if (!el) return;
     if (!S() || !S().sess || !S().sess()) { el.innerHTML = 'Sign in with Google (Team Bubble tab) to see plans and pay.'; var rb0 = document.getElementById('ref-body'); if (rb0) rb0.textContent = 'Sign in with Google to get your referral code.'; return; }
     var b; try { b = await rpc('my_billing'); } catch (e) { el.textContent = 'Could not load billing: ' + e.message; return; }
+    billStrip(b);
     var st;
     if (b && b.active) {
       var left = Math.max(0, Math.ceil((Date.parse(b.expires) - Date.now()) / 86400000));
@@ -12428,5 +12442,45 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   }
   setTimeout(function () { try { billRender(); afterReturn(); openBillingFromAlert(); } catch (e) {} }, 2500);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !(document.activeElement && /^(INPUT|SELECT)$/.test(document.activeElement.tagName))) { try { billRender(); } catch (e) {} } });
+})();
+
+// ===== Your data: export, erase, consent record (DPDP) =====
+(function () {
+  var NOTICE = '2026-12-20';
+  function S() { return window.__sb; }
+  function signed() { return !!(S() && S().sess && S().sess()); }
+  async function rpc(name, args) { var r = await S().api('/rest/v1/rpc/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) }); var j = null; try { j = await r.json(); } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.error)) || ('error ' + r.status)); return j; }
+  window.dataExport = async function () {
+    if (!signed()) return note('Sign in with Google (Team Bubble tab) first, so we know whose data to export. Tasks that are only on this phone can be saved with Export in Settings.', 'info');
+    try {
+      var j = await rpc('export_my_data');
+      var blob = new Blob([JSON.stringify(j, null, 2)], { type: 'application/json' }), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'zyps-my-data-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      note('Your data file was downloaded', 'success');
+    } catch (e) { note('Could not export: ' + e.message, 'error'); }
+  };
+  window.dataDelete = async function () {
+    if (!signed()) return note('Sign in with Google first. Data only on this phone can be cleared from your phone settings or by clearing site data.', 'info');
+    var t = prompt('This permanently deletes your account, your cloud tasks, your team messages and comments, and your reminders. Payment records stay, because tax law needs them, but they carry no name or email.\n\nTasks stored only on this phone are not touched.\n\nType DELETE to confirm.');
+    if (t === null) return;
+    if (String(t).trim() !== 'DELETE') return note('Not deleted. You must type DELETE exactly.', 'info');
+    try {
+      var r = await S().api('/functions/v1/delete-account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'DELETE' }) });
+      var j = {}; try { j = await r.json(); } catch (e) {}
+      if (j.error === 'host_has_members') return note('You host a team that still has other people. Remove them, or delete the team, and try again.', 'error');
+      if (!r.ok) return note('Could not delete (' + (j.error || r.status) + '). Email zypsapp@gmail.com and we will do it within 30 days.', 'error');
+      ['dcp_sb_session', 'dcp_cloud_linked', 'dcp_team_id'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+      alert('Your account and cloud data are deleted.');
+      location.href = location.pathname;
+    } catch (e) { note('Could not delete: ' + e.message, 'error'); }
+  };
+  window.recordConsentServer = async function () {
+    try {
+      if (!signed() || !localStorage.getItem('zyps_dpdp_consent')) return;
+      var k = 'zyps_consent_logged_' + NOTICE; if (localStorage.getItem(k)) return;
+      await rpc('record_consent', { p_version: NOTICE }); localStorage.setItem(k, '1');
+    } catch (e) {}
+  };
+  setTimeout(recordConsentServer, 6000);
 })();
 </script>
