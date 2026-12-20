@@ -524,6 +524,7 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
   }
   .modal { box-sizing:border-box; min-width:0; max-width:min(780px,100%); }
   .modal * { min-width:0; }
+  #dashboard-ref-banner { display:none !important; }
   body.lean .adv-only, body.lean #stats-row, body.lean #dashboard-ref-banner, body.lean #ww-float { display:none !important; }
   .nav-tab.adv-tab { }
   body.lean .nav-tab.adv-tab { display:none !important; }
@@ -1489,8 +1490,8 @@ document.addEventListener('DOMContentLoaded', function() {
         <div id="ob-google-status" style="font-size:11px;color:var(--success);margin-top:6px;min-height:14px;text-align:center"></div>
       </div>
 
-      <!-- C — Own referral code -->
-      <div style="background:rgba(139,92,246,.07);border:1px solid rgba(139,92,246,.18);border-radius:12px;padding:14px;margin-bottom:16px">
+      <!-- C — Own referral code (old, hidden: referrals now live in Settings → Plan & billing) -->
+      <div id="ob-ref-block" style="display:none;background:rgba(139,92,246,.07);border:1px solid rgba(139,92,246,.18);border-radius:12px;padding:14px;margin-bottom:16px">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
           <div style="font-size:22px">🤝</div>
           <div>
@@ -2529,6 +2530,10 @@ document.addEventListener('DOMContentLoaded', function() {
             <strong>💳 Plan &amp; billing</strong>
             <div id="bill-body" style="font-size:12px;color:var(--muted);margin-top:6px">Loading…</div>
           </div>
+          <div id="ref-card" style="margin-top:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px">
+            <strong>🎁 Refer &amp; earn</strong>
+            <div id="ref-body" style="font-size:12px;color:var(--muted);margin-top:6px">Loading…</div>
+          </div>
           <div id="digest-card" style="margin-top:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px">
             <div style="font-weight:600;font-size:13px">☀️ Morning summary</div>
             <div style="font-size:11px;color:var(--muted);margin:2px 0 10px">One short notification with your day: tasks due, overdue, and how yesterday went. Choose when you want it.</div>
@@ -2727,7 +2732,7 @@ document.addEventListener('DOMContentLoaded', function() {
           </div>
         </div>
 
-        <div class="settings-section">
+        <div class="settings-section" id="old-ref-section" style="display:none">
           <h3>🎁 Refer &amp; Earn</h3>
           <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.7">Share your code · Every <strong style="color:var(--text)">2 who subscribe</strong> = <strong style="color:var(--success)">1 month free</strong> for you</p>
           <div style="background:var(--surface);border-radius:12px;padding:16px;margin-bottom:10px">
@@ -4738,7 +4743,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 20Dec-A';
+var WW_BUILD = 'build 20Dec-B';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11098,7 +11103,7 @@ function acceptDPDPConsent() {
         body: JSON.stringify(em.map(function (e) { return { team_id: T.teamId, email: e, role: 'member', status: 'invited' }; })) });
       $('tm-emails').value = ''; note('Invited ' + em.length + '. Ask them to sign in with that Google account.', 'success'); await load(true);
       window.__lastInvite = em;
-    } catch (e) { note('Invite failed: ' + e.message, 'error'); }
+    } catch (e) { var sl = String(e.message).match(/seat_limit:?\s*(\d+)/); note(sl ? 'Your plan covers ' + sl[1] + ' people. Add seats in Settings → Plan & billing to invite more.' : 'Invite failed: ' + e.message, 'error'); }
   };
   window.teamShare = function () {
     var txt = 'Join my team "' + T.team + '" on Zyps Task Pro.\n1) Open https://task.zypsapp.com\n2) Settings → Cloud account → Sign in with Google (use the Gmail I invited)\nYour team tasks will appear in the Team tab.';
@@ -12263,57 +12268,145 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
 (function () {
   var S = function () { return window.__sb; };
   var IN = 'width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:14px;font-family:inherit;box-sizing:border-box;';
-  var BL = { quote: null, q: null };
+  var BL = { q: null, code: '' };
+  var ERR = { coupon_invalid: 'This code is not valid or has run out.', coupon_used: 'You have already used this code.', coupon_wrong_plan: 'This code is not for this plan.', coupon_needs_checkout: 'Use this code when you pay.', amount_too_small: 'The amount after the discount is too small. Try a different code.',
+    referral_not_found: 'No one has this referral code.', referral_self: 'You cannot use your own code.', referral_already_set: 'You have already added a referral code.', referral_too_late: 'Referral codes can only be added before your first payment.', referral_same_team: 'Referrals do not count between people in the same team.' };
   function rs(p) { return '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 }); }
   function esc2(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function body() { return document.getElementById('bill-body'); }
   function fmtDate(d) { try { return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } }
+  function nice(e) { var m = String(e.message || e).match(/coupon_[a-z_]+|referral_[a-z_]+|amount_too_small/); return m && ERR[m[0]] ? ERR[m[0]] : (e.message || String(e)); }
   async function rpc(name, args) { var r = await S().api('/rest/v1/rpc/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) }); var j = null; try { j = await r.json(); } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.error)) || ('error ' + r.status)); return j; }
+  async function get(path) { var r = await S().api('/rest/v1/' + path, { method: 'GET' }); var j = null; try { j = await r.json(); } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.error)) || ('error ' + r.status)); return j; }
+
   window.billRender = async function () {
     var el = body(); if (!el) return;
-    if (!S() || !S().sess || !S().sess()) { el.innerHTML = 'Sign in with Google (Team Bubble tab) to see plans and pay.'; return; }
+    if (!S() || !S().sess || !S().sess()) { el.innerHTML = 'Sign in with Google (Team Bubble tab) to see plans and pay.'; var rb0 = document.getElementById('ref-body'); if (rb0) rb0.textContent = 'Sign in with Google to get your referral code.'; return; }
     var b; try { b = await rpc('my_billing'); } catch (e) { el.textContent = 'Could not load billing: ' + e.message; return; }
     var st;
     if (b && b.active) {
       var left = Math.max(0, Math.ceil((Date.parse(b.expires) - Date.now()) / 86400000));
-      st = b.plan === 'trial' ? '🎁 Free trial: <b>' + left + ' day' + (left === 1 ? '' : 's') + ' left</b> (everything included)' : '✅ <b>' + (b.plan === 'team' ? 'Team Bubble' + (b.seats ? ', ' + b.seats + ' seat' + (b.seats > 1 ? 's' : '') : '') : 'Personal') + '</b>, active until ' + fmtDate(b.expires);
+      var seatTxt = b.plan === 'team' && b.seats ? ' · ' + (b.used_seats || 0) + ' of ' + b.seats + ' seats used' : (b.plan === 'trial' ? ' · ' + (b.used_seats || 0) + ' of 10 seats used' : '');
+      st = b.plan === 'trial' ? '🎁 Free trial: <b>' + left + ' day' + (left === 1 ? '' : 's') + ' left</b> (everything included)' + seatTxt : '✅ <b>' + (b.plan === 'team' ? 'Team Bubble' : b.plan === 'personal' ? 'Personal' : 'Active') + '</b>, until ' + fmtDate(b.expires) + (b.plan === 'team' ? seatTxt : '');
     } else if (b && b.expires) st = '⚠️ Your plan ended on ' + fmtDate(b.expires); else st = 'No plan yet.';
     var h = '<div style="color:var(--text);font-size:13px;margin-bottom:8px">' + st + '</div>';
     if (b && b.trial_available) h += '<button class="btn btn-primary" style="width:100%;margin-bottom:10px" onclick="billTrial()">Start 14-day free trial</button>';
     var ph = ''; try { ph = localStorage.getItem('dcp_bill_phone') || ''; } catch (e) {}
+    BL.code = '';
     h += '<div style="color:var(--text);font-weight:600;margin:6px 0">' + (b && b.active && b.plan !== 'trial' ? 'Renew or change plan' : 'Choose a plan') + '</div>' +
       '<div style="display:flex;gap:6px;margin-bottom:6px"><select id="bl-kind" onchange="billQuote()" style="' + IN + '"><option value="personal">Personal (just me)</option><option value="team">Team Bubble</option></select>' +
       '<select id="bl-period" onchange="billQuote()" style="' + IN + '"><option value="monthly">Monthly</option><option value="annual">Annual (2 months free)</option></select></div>' +
-      '<div id="bl-seatrow" style="display:none;margin-bottom:6px"><input id="bl-seats" type="number" min="1" max="5000" value="5" oninput="billQuote()" placeholder="Number of people, including you" style="' + IN + '"></div>' +
+      '<div id="bl-seatrow" style="display:none;margin-bottom:6px"><input id="bl-seats" type="number" min="1" max="5000" value="' + Math.max(5, (b && b.used_seats) || 5) + '" oninput="billQuote()" placeholder="Number of people, including you" style="' + IN + '"></div>' +
+      '<div style="display:flex;gap:6px;margin-bottom:6px"><input id="bl-code" maxlength="30" autocapitalize="characters" placeholder="Coupon code (optional)" style="' + IN + 'text-transform:uppercase"><button class="btn btn-secondary" onclick="billApplyCode()">Apply</button></div>' +
       '<input id="bl-phone" type="tel" inputmode="numeric" maxlength="14" value="' + esc2(ph) + '" placeholder="Your mobile number (needed by the payment page)" style="' + IN + 'margin-bottom:6px">' +
       '<div id="bl-price" style="color:var(--text);margin:6px 0"></div>' +
       '<button class="btn btn-primary" id="bl-pay" style="width:100%" onclick="billPay()">Pay securely</button>' +
-      '<div style="font-size:11px;margin-top:6px">Team price per person per month: first 10 ₹80, next 40 ₹70, after that ₹60, plus 18% GST. Payment by UPI, cards or net banking through Cashfree.</div>';
-    el.innerHTML = h; billQuote();
+      '<div style="font-size:11px;margin-top:6px">Team price per person per month: first 10 ₹80, next 40 ₹70, after that ₹60, plus 18% GST. Payment by UPI, cards or net banking through Cashfree.</div>' +
+      '<div id="bl-rcpts"></div>';
+    el.innerHTML = h; billQuote(); billReceipts(); billReferral(b);
   };
+
   window.billQuote = async function () {
     var k = (document.getElementById('bl-kind') || {}).value, p = (document.getElementById('bl-period') || {}).value, sr = document.getElementById('bl-seatrow'), n = parseInt((document.getElementById('bl-seats') || {}).value, 10) || 1;
     if (sr) sr.style.display = k === 'team' ? 'block' : 'none';
     var pr = document.getElementById('bl-price'); if (!pr || !k) return;
-    var key = k + '|' + n + '|' + p; BL.key = key;
-    try { var q = await rpc('quote_price', { p_kind: k, p_seats: k === 'team' ? n : 1, p_period: p }); if (BL.key !== key) return; BL.q = q; pr.innerHTML = '<b style="font-size:16px">' + rs(q.total_paise) + '</b> ' + (p === 'annual' ? 'for a year' : 'for a month') + '<div style="font-size:11px;color:var(--muted)">' + rs(q.base_paise) + ' + ' + rs(q.gst_paise) + ' GST' + (k === 'team' ? ' for ' + q.seats + ' seat' + (q.seats > 1 ? 's' : '') : '') + '</div>'; }
-    catch (e) { pr.textContent = 'Could not work out the price: ' + e.message; }
+    var key = k + '|' + n + '|' + p + '|' + BL.code; BL.key = key;
+    try {
+      var q = await rpc('price_quote', { p_kind: k, p_seats: k === 'team' ? n : 1, p_period: p, p_code: BL.code || null });
+      if (BL.key !== key) return; BL.q = q;
+      var orig = q.base_paise + Math.round(q.base_paise * 0.18);
+      pr.innerHTML = (q.discount_paise > 0 ? '<s style="color:var(--muted)">' + rs(orig) + '</s> ' : '') + '<b style="font-size:16px">' + (q.total_paise === 0 ? 'Free' : rs(q.total_paise)) + '</b> ' + (p === 'annual' ? 'for a year' : 'for a month') +
+        '<div style="font-size:11px;color:var(--muted)">' + rs(q.net_paise) + ' + ' + rs(q.gst_paise) + ' GST' + (k === 'team' ? ' for ' + q.seats + ' seat' + (q.seats > 1 ? 's' : '') : '') + '</div>' + (q.label ? '<div style="font-size:12px;color:var(--success);margin-top:2px">🏷 ' + esc2(q.label) + '</div>' : '');
+      var btn = document.getElementById('bl-pay'); if (btn) btn.textContent = q.total_paise === 0 ? 'Activate for free' : 'Pay securely';
+    } catch (e) { if (BL.code) { BL.code = ''; pr.innerHTML = '<span style="color:var(--danger)">' + esc2(nice(e)) + '</span>'; } else pr.textContent = 'Could not work out the price: ' + e.message; }
   };
+
+  window.billApplyCode = async function () {
+    var inp = document.getElementById('bl-code'), c = ((inp || {}).value || '').trim().toUpperCase();
+    if (!c) { BL.code = ''; return billQuote(); }
+    var k = document.getElementById('bl-kind').value, p = document.getElementById('bl-period').value, n = parseInt(document.getElementById('bl-seats').value, 10) || 1;
+    try { await rpc('price_quote', { p_kind: k, p_seats: k === 'team' ? n : 1, p_period: p, p_code: c }); BL.code = c; billQuote(); }
+    catch (e) {
+      if (/coupon_is_free_days/.test(e.message)) {
+        try { var until = await rpc('redeem_coupon', { p_code: c }); note('🎉 Code accepted. Your plan now runs until ' + fmtDate(until), 'success'); billRender(); } catch (e2) { note(nice(e2), 'error'); }
+      } else { BL.code = ''; note(nice(e), 'error'); billQuote(); }
+    }
+  };
+
   window.billTrial = async function () {
     try { await rpc('start_trial'); note('Your 14-day free trial has started', 'success'); billRender(); } catch (e) { note('Could not start the trial: ' + e.message, 'error'); }
   };
+
   window.billPay = async function () {
     var k = document.getElementById('bl-kind').value, p = document.getElementById('bl-period').value, n = parseInt(document.getElementById('bl-seats').value, 10) || 1, ph = (document.getElementById('bl-phone').value || '').trim();
-    if (!/^(\+?91)?[6-9]\d{9}$/.test(ph.replace(/[\s-]/g, ''))) return note('Enter a 10-digit mobile number', 'error');
-    try { localStorage.setItem('dcp_bill_phone', ph); } catch (e) {}
-    var btn = document.getElementById('bl-pay'); if (btn) { btn.disabled = true; btn.textContent = 'Opening payment page…'; }
+    var free = BL.q && BL.q.total_paise === 0;
+    if (!free && !/^(\+?91)?[6-9]\d{9}$/.test(ph.replace(/[\s-]/g, ''))) return note('Enter a 10-digit mobile number', 'error');
+    if (ph) { try { localStorage.setItem('dcp_bill_phone', ph); } catch (e) {} }
+    var btn = document.getElementById('bl-pay'); if (btn) { btn.disabled = true; btn.textContent = 'Please wait…'; }
     try {
-      var r = await S().api('/functions/v1/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: k, seats: n, period: p, phone: ph }) });
+      var r = await S().api('/functions/v1/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: k, seats: n, period: p, phone: ph || '9999999999', coupon: BL.code || undefined }) });
       var j = await r.json();
-      if (!r.ok || !j.link_url) { var m = { bad_phone: 'Check the mobile number', too_many_attempts: 'Too many attempts. Try again in an hour.', cashfree_refused: 'The payment page could not be created (' + (j.code || '') + ')' }; throw new Error(m[j.error] || j.error || ('error ' + r.status)); }
+      if (j.free) { note('✅ Done. Your plan is active.', 'success'); billRender(); return; }
+      if (!r.ok || !j.link_url) { var m = { bad_phone: 'Check the mobile number', too_many_attempts: 'Too many attempts. Try again in an hour.', cashfree_refused: 'The payment page could not be created (' + (j.code || '') + ')' }; throw new Error(m[j.error] || ERR[j.error] || j.error || ('error ' + r.status)); }
       location.href = j.link_url;
-    } catch (e) { note('Payment: ' + e.message, 'error'); if (btn) { btn.disabled = false; btn.textContent = 'Pay securely'; } }
+    } catch (e) { note('Payment: ' + e.message, 'error'); if (btn) { btn.disabled = false; btn.textContent = free ? 'Activate for free' : 'Pay securely'; } }
   };
+
+  // ---- receipts ----
+  window.billReceipts = async function () {
+    var box = document.getElementById('bl-rcpts'); if (!box) return;
+    try {
+      var rows = await get('payments?select=receipt_no,paid_at,kind,seats,period,total_paise&order=paid_at.desc&limit=12');
+      if (!rows.length) return;
+      box.innerHTML = '<div style="color:var(--text);font-weight:600;margin:12px 0 4px">Your payments</div>' + rows.map(function (r) {
+        return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--border)"><div style="flex:1;font-size:12px;color:var(--text)">' + fmtDate(r.paid_at) + ' · ' + (r.kind === 'team' ? 'Team, ' + r.seats + ' seat' + (r.seats > 1 ? 's' : '') : 'Personal') + ' · ' + rs(r.total_paise) + '</div><button class="btn btn-secondary btn-sm" onclick="billReceipt(' + r.receipt_no + ')">Receipt</button></div>';
+      }).join('');
+    } catch (e) {}
+  };
+  window.billReceipt = async function (no) {
+    try {
+      var rs0 = await get('payments?select=*&receipt_no=eq.' + no), p = rs0[0]; if (!p) return;
+      var bsr = await get('billing_settings?select=*&id=eq.1').catch(function () { return []; }), bs = bsr[0] || {};
+      var ss = S().sess ? S().sess() : null, who = (ss && (ss.email || (ss.user && ss.user.email))) || '';
+      var net = p.base_paise - (p.discount_paise || 0), gstin = bs.gstin || '', title = gstin ? 'Tax invoice' : 'Payment receipt';
+      var noTxt = 'ZP-' + new Date(p.paid_at).getFullYear() + '-' + String(p.receipt_no).padStart(6, '0');
+      var row = function (a, b2, bold) { return '<tr><td style="padding:6px 0;' + (bold ? 'font-weight:700;border-top:1px solid #333' : '') + '">' + a + '</td><td style="padding:6px 0;text-align:right;' + (bold ? 'font-weight:700;border-top:1px solid #333' : '') + '">' + b2 + '</td></tr>'; };
+      var doc = '<!doctype html><html><head><meta charset="utf-8"><title>' + noTxt + '</title><style>@page{size:A4;margin:15mm}body{font:14px/1.5 Arial,sans-serif;color:#111;margin:0;padding:18px}h1{font-size:22px;margin:0 0 4px}table{width:100%;border-collapse:collapse}small{color:#555}.box{margin:14px 0}</style></head><body>' +
+        '<h1>' + title + '</h1><small>No. ' + noTxt + ' · ' + fmtDate(p.paid_at) + '</small>' +
+        '<div class="box"><b>' + esc2(bs.seller_name || 'Zyps Task Pro') + '</b><br>' + (bs.address ? esc2(bs.address).replace(/\n/g, '<br>') + '<br>' : '') + (gstin ? 'GSTIN: ' + esc2(gstin) + '<br>' : '') + (bs.email ? esc2(bs.email) + ' ' : '') + (bs.phone ? esc2(bs.phone) : '') + '</div>' +
+        (who ? '<div class="box"><small>Billed to</small><br>' + esc2(who) + '</div>' : '') +
+        '<div class="box"><b>Zyps Task Pro: ' + (p.kind === 'team' ? 'Team Bubble, ' + p.seats + ' seat' + (p.seats > 1 ? 's' : '') : 'Personal') + ', ' + p.period + '</b><br><small>Valid ' + fmtDate(p.valid_from) + ' to ' + fmtDate(p.valid_until) + '</small></div>' +
+        '<table>' + row('Amount', rs(p.base_paise)) + (p.discount_paise ? row('Discount' + (p.coupon ? ' (' + esc2(p.coupon) + ')' : ''), '− ' + rs(p.discount_paise)) : '') + row('Taxable value', rs(net)) + row('GST @ 18%', rs(p.gst_paise)) + row('Total paid', rs(p.total_paise), true) + '</table>' +
+        '<p><small>Paid online through Cashfree. This is a computer-generated document.' + (gstin ? '' : ' The seller’s GST number has not been added yet.') + '</small></p></body></html>';
+      var old = document.getElementById('bill-rcpt'); if (old) old.remove();
+      var ov = document.createElement('div'); ov.id = 'bill-rcpt'; ov.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.7);display:flex;flex-direction:column;padding:10px';
+      ov.innerHTML = '<div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:8px"><button class="btn btn-primary" id="bill-rcpt-print">Print / Save PDF</button><button class="btn btn-secondary" onclick="document.getElementById(\'bill-rcpt\').remove()">Close</button></div><iframe id="bill-rcpt-f" style="flex:1;background:#fff;border:0;border-radius:8px"></iframe>';
+      document.body.appendChild(ov); var f = document.getElementById('bill-rcpt-f'); f.srcdoc = doc;
+      document.getElementById('bill-rcpt-print').onclick = function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { note('Printing is not available here', 'error'); } };
+    } catch (e) { note('Could not open the receipt: ' + e.message, 'error'); }
+  };
+
+  // ---- referrals ----
+  window.billReferral = async function (b) {
+    var el = document.getElementById('ref-body'); if (!el) return;
+    try {
+      var code = await rpc('my_ref_code'), r = await rpc('my_referrals');
+      try { localStorage.setItem('dcp_ref_code', code); } catch (e) {}
+      var perk = r.next_kind === 'free_month' ? '🎉 Your next month is free (applied automatically when you renew monthly).' : r.next_kind === 'half_off' ? '🎉 Your next month is 50% off (applied automatically when you renew monthly).' : '';
+      el.innerHTML = '<div style="display:flex;gap:8px;align-items:center;margin:4px 0 8px"><div style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px;font-family:monospace;font-size:18px;font-weight:700;color:var(--text);text-align:center;letter-spacing:2px">' + esc2(code) + '</div>' +
+        '<button class="btn btn-secondary" onclick="billRefCopy()">Copy</button><button class="btn btn-primary" onclick="billRefShare()">WhatsApp</button></div>' +
+        '<div style="color:var(--text);margin-bottom:4px">Friends referred: <b>' + r.referred + '</b> · Rewards earned: <b>' + r.rewards + '</b></div>' + (perk ? '<div style="color:var(--success);margin-bottom:6px">' + perk + '</div>' : '') +
+        '<div style="font-size:11px;line-height:1.6">When a friend you refer pays for the first time: for a <b>Personal</b> plan you get <b>50% off</b> your next month; for a <b>Team</b> plan you get <b>1 month free</b>. One reward is used per month, and unused rewards wait for you. You cannot refer people in your own team.</div>' +
+        (!r.was_referred ? '<div style="display:flex;gap:6px;margin-top:10px"><input id="ref-in" maxlength="12" autocapitalize="characters" placeholder="Got a friend’s referral code?" style="' + IN + 'text-transform:uppercase"><button class="btn btn-secondary" onclick="billRefClaim()">Add</button></div>' : '<div style="font-size:11px;margin-top:8px">✅ You joined through a friend’s referral.</div>');
+    } catch (e) { el.textContent = 'Could not load referrals: ' + e.message; }
+  };
+  window.billRefCopy = function () { var c = (document.querySelector('#ref-body div div') || {}).textContent || ''; try { navigator.clipboard.writeText(c).then(function () { note('Referral code copied', 'success'); }); } catch (e) {} };
+  window.billRefShare = function () { var c = (document.querySelector('#ref-body div div') || {}).textContent || ''; window.open('https://wa.me/?text=' + encodeURIComponent('I use *Zyps Task Pro* for my sales tasks and it is great. Use my referral code *' + c + '* when you sign up.\n\nGet it here: https://task.zypsapp.com'), '_blank'); };
+  window.billRefClaim = async function () {
+    var c = ((document.getElementById('ref-in') || {}).value || '').trim(); if (!c) return;
+    try { await rpc('claim_referral', { p_code: c }); note('Referral added. Thank you!', 'success'); billRender(); } catch (e) { note(nice(e), 'error'); }
+  };
+
   async function afterReturn() {
     var id = ''; try { id = new URLSearchParams(location.search).get('paid') || ''; } catch (e) {}
     if (!/^zp[0-9a-f]{8}_[0-9a-z]{4,12}$/.test(id)) return;
@@ -12327,7 +12420,13 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     }
     note('Still waiting for the bank. Your plan updates by itself once it confirms.', 'info'); billRender();
   }
-  setTimeout(function () { try { billRender(); afterReturn(); } catch (e) {} }, 2500);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { try { billRender(); } catch (e) {} } });
+  // tapping the "plan ends soon" alert opens Settings at the billing card
+  function openBillingFromAlert() {
+    if (!/[?&]notif=billing/.test(location.search)) return;
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    setTimeout(function () { try { showPage('settings'); } catch (e) {} setTimeout(function () { var c = document.getElementById('bill-card'); if (c) c.scrollIntoView({ block: 'start' }); }, 400); }, 1200);
+  }
+  setTimeout(function () { try { billRender(); afterReturn(); openBillingFromAlert(); } catch (e) {} }, 2500);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !(document.activeElement && /^(INPUT|SELECT)$/.test(document.activeElement.tagName))) { try { billRender(); } catch (e) {} } });
 })();
 </script>
