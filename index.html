@@ -4762,7 +4762,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-O';
+var WW_BUILD = 'build 21Dec-P';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -12015,13 +12015,19 @@ function acceptDPDPConsent() {
   async function fetchAudio(text) {
     var k = key(text); if (mem[k]) return mem[k];
     var b = await cached(k); if (b) return (mem[k] = b);
-    var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 7000);
+    var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, text.length <= 14 ? 3500 : 7000);
     try {
       var r = await __sb.api('/functions/v1/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, voice: settings.ttsSrvVoice || 'Kore', pace: settings.ttsPace || 'normal' }), signal: ctl.signal });
       if (!r.ok) throw new Error('tts ' + r.status);
       var j = await r.json(); if (!j.audio) throw new Error('empty');
       var bin = atob(j.audio), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-      b = new Blob([u], { type: j.mime || 'audio/mpeg' }); mem[k] = b; store(k, b); fails = 0; return b;
+      var mt = j.mime || 'audio/mpeg';
+      if (/wav|L16|pcm/i.test(mt) && bin.slice(0, 4) !== 'RIFF') {
+        var hd = new DataView(new ArrayBuffer(44)), W = function (o, t) { for (var q = 0; q < t.length; q++) hd.setUint8(o + q, t.charCodeAt(q)); };
+        W(0, 'RIFF'); hd.setUint32(4, 36 + u.length, true); W(8, 'WAVE'); W(12, 'fmt '); hd.setUint32(16, 16, true); hd.setUint16(20, 1, true); hd.setUint16(22, 1, true); hd.setUint32(24, 24000, true); hd.setUint32(28, 48000, true); hd.setUint16(32, 2, true); hd.setUint16(34, 16, true); W(36, 'data'); hd.setUint32(40, u.length, true);
+        u = (function (a1, a2) { var o2 = new Uint8Array(a1.length + a2.length); o2.set(a1, 0); o2.set(a2, a1.length); return o2; })(new Uint8Array(hd.buffer), u); mt = 'audio/wav';
+      }
+      b = new Blob([u], { type: mt }); mem[k] = b; store(k, b); fails = 0; return b;
     } finally { clearTimeout(to); }
   }
   window._speak = function (text, onDone) {
@@ -12031,10 +12037,10 @@ function acceptDPDPConsent() {
     fetchAudio(text).then(function (b) {
       try { if (cur) cur.pause(); } catch (e) {}
       var url = URL.createObjectURL(b); cur = new Audio(url); cur.onended = function () { URL.revokeObjectURL(url); done(); };
-      cur.onerror = function () { fails++; dev(text, done); };
-      var pr = cur.play(); if (pr && pr.catch) pr.catch(function () { dev(text, done); });
-      setTimeout(done, Math.max(12000, text.length * 150));
-    }).catch(function () { fails++; dev(text, done); });
+      cur.onerror = function () { fails++; try { _wwLog('🔊 server voice could not play → phone voice'); } catch (e) {} dev(text, done); };
+      var pr = cur.play(); if (pr && pr.catch) pr.catch(function (e) { try { _wwLog('🔊 play blocked (' + (e && e.name) + ') → phone voice'); } catch (e2) {} dev(text, done); });
+      setTimeout(done, Math.max(4500, text.length * 150));
+    }).catch(function (e) { fails++; try { _wwLog('🔊 server voice failed (' + (e && e.message) + ') → phone voice'); } catch (e2) {} dev(text, done); });
   };
   // warm the cache for the lines used most, a few seconds apart so the free quota isn't burst
   var warm = ['Task saved.', 'Done.', 'Cancelled.', 'New task assigned.', 'Yes?', 'Snoozed.', 'Repeat set.'];
