@@ -2461,6 +2461,9 @@ document.addEventListener('DOMContentLoaded', function() {
               <select class="btn btn-secondary btn-sm" onchange="settings.ttsPace=this.value;safeSave('dcp_settings',JSON.stringify(settings));_speak('Yes? This is how fast I speak.')" aria-label="Speed"><option value="slow">Speed: Slow</option><option value="normal">Speed: Normal</option><option value="fast">Speed: Fast</option></select>
               <button class="btn btn-secondary btn-sm" id="srv-tts-btn" onclick="settings.serverTts=(settings.serverTts!==true);safeSave('dcp_settings',JSON.stringify(settings));phoneVoiceUI();toast(settings.serverTts===true?'Server voice on (needs internet, sign-in and a Google key)':'Using this phone\'s voice (free)','info')">🇮🇳 Server voice: Off</button>
               <button class="btn btn-secondary btn-sm" onclick="cycleTone()">🎚️ Tone</button>
+              <select class="btn btn-secondary btn-sm" onchange="settings.wakeCue=this.value;safeSave('dcp_settings',JSON.stringify(settings))" aria-label="Wake cue"><option value="both">Wake cue: chime + voice</option><option value="chime">Wake cue: chime only</option><option value="voice">Wake cue: voice only</option></select>
+              <button class="btn btn-secondary btn-sm" onclick="soundCheck()">🔔 Sound check</button>
+              <button class="btn btn-secondary btn-sm" onclick="copyWakeLog()">📋 Copy wake log</button>
             </div>
             <!-- Mic volume tip -->
             <div style="margin-top:12px;background:rgba(59,130,246,.07);border:1px solid rgba(59,130,246,.2);border-radius:10px;padding:11px 13px;font-size:11px;color:var(--muted);line-height:1.7">
@@ -4772,7 +4775,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-Y';
+var WW_BUILD = 'build 21Dec-Z';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -5263,6 +5266,7 @@ function phoneVoiceUI() {
     };
     fill('ph-voice', en, settings.ttsVoice, 'Voice: automatic');
     fill('ph-hi', hi, settings.ttsPhHi, 'Hindi voice: automatic');
+    var wc = document.querySelector('select[aria-label="Wake cue"]'); if (wc) wc.value = settings.wakeCue || 'both';
     var n = document.getElementById('ph-note');
     if (n) n.textContent = !vs.length ? 'No voices found yet. Wait a moment and reopen Settings.' : en.length < 2 ? 'Only one English voice on this phone. To add more: 1) Open Android Settings and search for Text-to-speech. 2) Tap the gear next to Google Speech Services. 3) Tap Install voice data, then English (India) and Hindi, and download them. 4) Come back here and reopen Settings.' : en.length + ' English and ' + hi.length + ' Hindi voices on this phone. Tap one to hear it. (woman?/man? is a guess from the name)';
   } catch (e) {}
@@ -5329,6 +5333,20 @@ if (window.speechSynthesis) {
   window.speechSynthesis.onvoiceschanged = () => { _cachedIndianVoice = null; };
 }
 
+function copyWakeLog() {
+  var t = WW_BUILD + '\n' + _wwLines.join('\n');
+  try { navigator.clipboard.writeText(t).then(function () { toast('Log copied. Paste it in your message.', 'success'); }, function () { prompt('Copy this log', t); }); } catch (e) { prompt('Copy this log', t); }
+}
+function soundCheck() {
+  var n0 = _wwLines.length; _chime();
+  setTimeout(function () { _speak('Yes?'); }, 500);
+  setTimeout(function () {
+    var seen = _wwLines.slice(n0 > 40 ? 0 : n0).join(' ');
+    if (/phone voice started|retry started/.test(seen)) toast('Chime and voice both played.', 'success');
+    else if (/error/.test(seen)) toast('Chime played, but the phone voice failed. Check Android Text-to-speech settings.', 'error');
+    else toast('Chime played. The phone voice did not start. Install or choose another voice.', 'error');
+  }, 3200);
+}
 // A short chime that does not depend on the speech engine, so you always know the app heard you.
 function _chime() {
   try {
@@ -5367,8 +5385,10 @@ function onWakeWordHeard() {
   `;
   document.body.appendChild(wt);
   _wtRef = wt;
-  _chime();
+  var _cue = settings.wakeCue || 'both';
+  if (_cue !== 'voice') _chime();
   setTimeout(function () {
+  if (_cue === 'chime') { setTimeout(function () { _wwLog('listening for command…'); (window.cloudReady && cloudReady()) ? cloudListen(_wtRef) : listenForCommand(_wtRef); }, 200); return; }
   _speak("Yes?", function() {
     setTimeout(function() { _wwLog('listening for command…'); (window.cloudReady && cloudReady()) ? cloudListen(_wtRef) : listenForCommand(_wtRef); }, 250);
   }, true);
@@ -11148,6 +11168,7 @@ function acceptDPDPConsent() {
       var mine = await rest('/rest/v1/team_members?select=team_id,role,muted_until,teams(name,owner_id,logo,brand_color,show_name,remind_lead)&user_id=eq.' + me() + '&status=eq.active&order=created_at');
       if (!mine.length) { try { localStorage.setItem('dcp_in_team', '0'); localStorage.removeItem('dcp_team_logo'); localStorage.removeItem('dcp_team_color'); localStorage.removeItem('dcp_team_shown'); } catch (e) {} try { window.zypsBrand && zypsBrand(); } catch (e) {} T.team = T.teamId = T.role = null; T.members = []; T.tasks = []; T.msgs = []; }
       else {
+        try { mine.forEach(function (x) { var t0 = x.teams || {}; if (t0.owner_id === me()) return; var wk = 'dcp_welcomed_' + x.team_id; if (localStorage.getItem(wk)) return; localStorage.setItem(wk, '1'); S().api('/functions/v1/invite-email', { method: 'POST', headers: H, body: JSON.stringify({ event: 'joined', team_id: x.team_id }) }).catch(function () {}); }); } catch (e0) {}
         T.teams = mine.map(function (x) { var t = x.teams || {}; return { id: x.team_id, role: x.role, name: t.name || 'Team', owner: t.owner_id, logo: t.logo || '', color: t.brand_color || '', show: !!t.show_name, lead: t.remind_lead || 15, mutedUntil: x.muted_until || '' }; });
         var want = ''; try { want = localStorage.getItem('dcp_team_sel') || ''; } catch (e) {}
         var cur = T.teams.filter(function (x) { return x.id === want; })[0] || T.teams[0];
@@ -11239,10 +11260,28 @@ function acceptDPDPConsent() {
     try {
       await rest('/rest/v1/team_members?on_conflict=team_id,email', { method: 'POST', headers: Object.assign({ Prefer: 'resolution=ignore-duplicates,return=minimal' }, H),
         body: JSON.stringify(em.map(function (e) { return { team_id: T.teamId, email: e, role: 'member', status: 'invited' }; })) });
-      $('tm-emails').value = ''; note('Invited ' + em.length + '. Now send them the link with WhatsApp or Email below.', 'success'); await load(true);
+      $('tm-emails').value = ''; note('Added ' + em.length + '. Sending the invite email…', 'success'); await load(true);
       window.__lastInvite = em;
+      var res = null;
+      try { var r = await S().api('/functions/v1/invite-email', { method: 'POST', headers: H, body: JSON.stringify({ event: 'invite', team_id: T.teamId, emails: em }) }); var j = await r.json().catch(function () { return {}; }); res = r.ok ? (j.results || []) : { err: j.error || ('error ' + r.status) }; }
+      catch (e2) { res = { err: 'offline' }; }
+      inviteDone(em, res);
     } catch (e) { var sl = String(e.message).match(/seat_limit:?\s*(\d+)/); note(/no_plan/.test(e.message) ? 'Your plan does not allow adding people. Choose a Team plan in Settings → Plan & billing.' : sl ? 'Your plan covers ' + sl[1] + ' people. Add seats in Settings → Plan & billing to invite more.' : 'Invite failed: ' + e.message, 'error'); }
   };
+  function inviteDone(em, res) {
+    var o = document.getElementById('tm-invdone'); if (o) o.remove();
+    o = document.createElement('div'); o.id = 'tm-invdone'; o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:14px';
+    var by = {}; if (Array.isArray(res)) res.forEach(function (x) { by[x.email] = x; });
+    var head = res && res.err ? (res.err === 'mail_not_configured' ? 'Email is not set up yet, so nothing was emailed. Send the link another way:' : 'Could not email right now (' + esc(res.err) + '). Send the link another way:') : 'Invite added. Send the link too if you like:';
+    var rows = em.map(function (e) {
+      var x = by[e], st = x && x.sent ? '<span style="color:#16a34a">📧 Email sent</span>' : x && x.skipped ? '<span style="color:var(--muted)">📧 Sent a moment ago</span>' : '<span style="color:#d97706">📧 Not emailed</span>';
+      var wa = 'https://wa.me/?text=' + encodeURIComponent('I added you to my team "' + T.team + '" on Zyps Task Pro.\n\nTap this link, then Continue with Google. Use this Gmail (' + e + '):\n' + joinLink(e) + '\n\nNo payment needed.');
+      return '<div style="padding:8px 0;border-top:1px solid var(--border)"><div style="font-size:13px;word-break:break-all"><b>' + esc(e) + '</b></div><div style="font-size:12px;margin:2px 0 6px">' + st + '</div><a href="' + wa + '" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="text-decoration:none;display:inline-block">💬 Send on WhatsApp</a></div>';
+    }).join('');
+    o.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;max-width:360px;width:100%;max-height:85dvh;overflow:auto"><b style="font-size:15px">✅ ' + em.length + ' added to ' + esc(T.team || 'your team') + '</b><p style="font-size:12px;color:var(--muted);margin:6px 0 8px">' + head + '</p>' + rows +
+      '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-secondary" style="flex:1" onclick="document.getElementById(\'tm-invdone\').remove();teamQR()">▦ Show QR</button><button class="btn btn-primary" style="flex:1" onclick="document.getElementById(\'tm-invdone\').remove()">Done</button></div></div>';
+    document.body.appendChild(o);
+  }
   function joinLink(e) { return 'https://task.zypsapp.com/?join=1&t=' + encodeURIComponent(T.team || '') + (e ? '&e=' + encodeURIComponent(e) : ''); }
   window.teamShare = function () {
     if (T.blocked) return note('Add people first. Your plan does not allow it yet (see the note above).', 'error');
