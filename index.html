@@ -2457,9 +2457,9 @@ document.addEventListener('DOMContentLoaded', function() {
               <button class="btn btn-primary btn-sm" onclick="saveWakeWordSettings()">💾 Save Wake Word</button>
               <button class="btn btn-secondary btn-sm" onclick="testWakeWord()">🎤 Test It Now</button>
               <button class="btn btn-secondary btn-sm" onclick="cycleVoice()">🔊 Change Voice</button>
-              <select class="btn btn-secondary btn-sm" onchange="settings.ttsSrvVoice=this.value;safeSave('dcp_settings',JSON.stringify(settings));window.__ttsHydrate&&__ttsHydrate();_speak('Yes? This is how I sound.')" aria-label="Voice"><optgroup label="Women"><option value="Kore">Kore - firm</option><option value="Aoede">Aoede - breezy</option><option value="Leda">Leda - youthful</option><option value="Sulafat">Sulafat - warm</option><option value="Achernar">Achernar - soft</option><option value="Vindemiatrix">Vindemiatrix - gentle</option><option value="Zephyr">Zephyr - bright</option></optgroup><optgroup label="Men"><option value="Puck">Puck - upbeat</option><option value="Charon">Charon - calm</option><option value="Orus">Orus - firm</option><option value="Achird">Achird - friendly</option><option value="Sadaltager">Sadaltager - knowledgeable</option></optgroup></select><select class="btn btn-secondary btn-sm" onchange="settings.ttsHiVoice=this.value;safeSave('dcp_settings',JSON.stringify(settings))" aria-label="Hindi voice"><option value="">Hindi: same voice</option><optgroup label="Women"><option value="Kore">Hindi: Kore</option><option value="Aoede">Hindi: Aoede</option><option value="Leda">Hindi: Leda</option></optgroup><optgroup label="Men"><option value="Puck">Hindi: Puck</option><option value="Charon">Hindi: Charon</option><option value="Orus">Hindi: Orus</option></optgroup></select><button class="btn btn-secondary btn-sm" onclick="__ttsTest()">▶ Test voice</button><span class="tts-state" style="font-size:11px;color:var(--muted);align-self:center"></span>
+              <select class="btn btn-secondary btn-sm" id="ph-voice" onchange="phoneVoicePick(this.value,0)" aria-label="Phone voice"></select><select class="btn btn-secondary btn-sm" id="ph-hi" onchange="phoneVoicePick(this.value,1)" aria-label="Phone Hindi voice"></select><span id="ph-note" style="font-size:11px;color:var(--muted);flex-basis:100%"></span><span id="srv-opts" style="display:none;gap:8px;flex-wrap:wrap"><select class="btn btn-secondary btn-sm" onchange="settings.ttsSrvVoice=this.value;safeSave('dcp_settings',JSON.stringify(settings));window.__ttsHydrate&&__ttsHydrate();_speak('Yes? This is how I sound.')" aria-label="Voice"><optgroup label="Women"><option value="Kore">Kore - firm</option><option value="Aoede">Aoede - breezy</option><option value="Leda">Leda - youthful</option><option value="Sulafat">Sulafat - warm</option><option value="Achernar">Achernar - soft</option><option value="Vindemiatrix">Vindemiatrix - gentle</option><option value="Zephyr">Zephyr - bright</option></optgroup><optgroup label="Men"><option value="Puck">Puck - upbeat</option><option value="Charon">Charon - calm</option><option value="Orus">Orus - firm</option><option value="Achird">Achird - friendly</option><option value="Sadaltager">Sadaltager - knowledgeable</option></optgroup></select><select class="btn btn-secondary btn-sm" onchange="settings.ttsHiVoice=this.value;safeSave('dcp_settings',JSON.stringify(settings))" aria-label="Hindi voice"><option value="">Hindi: same voice</option><optgroup label="Women"><option value="Kore">Hindi: Kore</option><option value="Aoede">Hindi: Aoede</option><option value="Leda">Hindi: Leda</option></optgroup><optgroup label="Men"><option value="Puck">Hindi: Puck</option><option value="Charon">Hindi: Charon</option><option value="Orus">Hindi: Orus</option></optgroup></select><button class="btn btn-secondary btn-sm" onclick="__ttsTest()">▶ Test voice</button></span><span class="tts-state" style="font-size:11px;color:var(--muted);align-self:center"></span>
               <select class="btn btn-secondary btn-sm" onchange="settings.ttsPace=this.value;safeSave('dcp_settings',JSON.stringify(settings));_speak('Yes? This is how fast I speak.')" aria-label="Speed"><option value="slow">Speed: Slow</option><option value="normal">Speed: Normal</option><option value="fast">Speed: Fast</option></select>
-              <button class="btn btn-secondary btn-sm" id="srv-tts-btn" onclick="settings.serverTts=(settings.serverTts===false);safeSave('dcp_settings',JSON.stringify(settings));this.textContent='🇮🇳 Indian voice: '+(settings.serverTts===false?'Off':'On');toast(settings.serverTts===false?'Using this phone\'s voice':'Indian voice on (needs internet + sign-in)','info')">🇮🇳 Indian voice: toggle</button>
+              <button class="btn btn-secondary btn-sm" id="srv-tts-btn" onclick="settings.serverTts=(settings.serverTts!==true);safeSave('dcp_settings',JSON.stringify(settings));phoneVoiceUI();toast(settings.serverTts===true?'Server voice on (needs internet, sign-in and a Google key)':'Using this phone\'s voice (free)','info')">🇮🇳 Server voice: Off</button>
               <button class="btn btn-secondary btn-sm" onclick="cycleTone()">🎚️ Tone</button>
             </div>
             <!-- Mic volume tip -->
@@ -4772,7 +4772,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-V';
+var WW_BUILD = 'build 21Dec-W';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -5247,6 +5247,33 @@ function _getIndianVoice() {
   for (const test of priority) { const m = voices.find(test); if (m) return m; }
   return null;
 }
+function _namedVoice(n) { if (!n || !window.speechSynthesis) return null; return window.speechSynthesis.getVoices().filter(function (v) { return v.name === n; })[0] || null; }
+function _vGender(v) { var n = v.name; return /female|woman|\bf\b|-f\b|ena|enb|hia|hic|iob|iof/i.test(n) ? 'woman?' : /\bmale\b|\bm\b|-m\b|end|enc|hid|iol|iom/i.test(n) ? 'man?' : ''; }
+function phoneVoiceUI() {
+  try {
+    var on = settings.serverTts === true, so = document.getElementById('srv-opts'); if (so) so.style.display = on ? 'inline-flex' : 'none';
+    var tb = document.getElementById('srv-tts-btn'); if (tb) tb.textContent = '🇮🇳 Server voice: ' + (on ? 'On' : 'Off (free)');
+    var vs = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+    var en = vs.filter(function (v) { return /^en/i.test(v.lang); }).sort(function (a, b) { return (/IN/i.test(b.lang) ? 1 : 0) - (/IN/i.test(a.lang) ? 1 : 0) || a.name.localeCompare(b.name); });
+    var hi = vs.filter(function (v) { return /^hi/i.test(v.lang); });
+    var fill = function (id, list, cur, lead) {
+      var el = document.getElementById(id); if (!el) return;
+      el.innerHTML = '<option value="">' + lead + '</option>' + list.map(function (v, i) { var g = _vGender(v); return '<option value="' + v.name.replace(/"/g, '') + '">' + (i + 1) + '. ' + v.name.slice(0, 28) + ' (' + v.lang + ')' + (g ? ' ' + g : '') + '</option>'; }).join('');
+      el.value = cur || '';
+    };
+    fill('ph-voice', en, settings.ttsVoice, 'Voice: automatic');
+    fill('ph-hi', hi, settings.ttsPhHi, 'Hindi voice: automatic');
+    var n = document.getElementById('ph-note');
+    if (n) n.textContent = !vs.length ? 'No voices found yet. Wait a moment and reopen Settings.' : en.length < 2 ? 'Only one English voice on this phone. Add more in Android Settings, Text-to-speech, Install voice data.' : en.length + ' English and ' + hi.length + ' Hindi voices on this phone. Tap one to hear it. (woman?/man? is a guess from the name)';
+  } catch (e) {}
+}
+function phoneVoicePick(name, hindi) {
+  if (hindi) settings.ttsPhHi = name; else settings.ttsVoice = name;
+  safeSave('dcp_settings', JSON.stringify(settings));
+  _speak(hindi ? 'नमस्ते, मैं ऐसी सुनाई देती हूँ।' : 'Yes? This is how I sound.');
+}
+if (window.speechSynthesis) { window.speechSynthesis.addEventListener && window.speechSynthesis.addEventListener('voiceschanged', function () { phoneVoiceUI(); }); }
+window.addEventListener('load', function () { setTimeout(phoneVoiceUI, 600); setTimeout(phoneVoiceUI, 2500); });
 function cycleVoice() {
   const list = _indianVoices();
   if (!list.length) { _wwLog('no Indian voices installed on this phone'); toast('No Indian voices found. Install one in Android Settings → Text-to-speech.', 'error'); return; }
@@ -5272,7 +5299,7 @@ function _speak(text, onDone) {
       u.rate   = _tone().r;
       u.pitch  = _tone().p;
       u.volume = _tone().v;
-      const indianVoice = _hi ? (window.speechSynthesis.getVoices().find(function (v) { return /^hi/i.test(v.lang); }) || null) : _getIndianVoice();
+      const indianVoice = _hi ? (_namedVoice(settings.ttsPhHi) || window.speechSynthesis.getVoices().find(function (v) { return /^hi/i.test(v.lang); }) || null) : _getIndianVoice();
       if (indianVoice) u.voice = indianVoice;
       u.onend = _done; u.onerror = _done;
       window.speechSynthesis.speak(u);
@@ -12107,7 +12134,7 @@ function acceptDPDPConsent() {
     } finally { clearTimeout(to); }
   }
   window._speak = function (text, onDone, fast) {
-    var ok = window.__sb && __sb.sess() && settings.serverTts !== false && Date.now() > offUntil && navigator.onLine && text && text.length <= 300 && window.Audio;
+    var ok = window.__sb && __sb.sess() && settings.serverTts === true && Date.now() > offUntil && navigator.onLine && text && text.length <= 300 && window.Audio;
     if (!ok) return dev(text, onDone);
     if (fast && !mem[key(text)]) { fetchAudio(text).catch(function () {}); return dev(text, onDone); }
     var fired = false, done = function () { if (!fired) { fired = true; if (onDone) try { onDone(); } catch (e) {} } };
@@ -12121,13 +12148,12 @@ function acceptDPDPConsent() {
   };
   // warm the cache for the lines used most, a few seconds apart so the free quota isn't burst
   var warm = ['Yes?', 'Task cancelled.'];
-  function hydrate() { warm.forEach(function (w) { var k = key(w); cached(k).then(function (b) { if (b) mem[k] = b; else if (w === 'Yes?' && Date.now() > offUntil && window.__sb && __sb.sess() && settings.serverTts !== false) fetchAudio(w).catch(function () {}); }); }); }
+  function hydrate() { warm.forEach(function (w) { var k = key(w); cached(k).then(function (b) { if (b) mem[k] = b; else if (w === 'Yes?' && Date.now() > offUntil && window.__sb && __sb.sess() && settings.serverTts === true) fetchAudio(w).catch(function () {}); }); }); }
   window.addEventListener('load', function () { setTimeout(hydrate, 800); });
   window.__ttsHydrate = hydrate;
-  window.addEventListener('load', function () { setTimeout(function () { if (!(window.__sb && __sb.sess()) || settings.serverTts === false) return;
+  window.addEventListener('load', function () { setTimeout(function () { if (!(window.__sb && __sb.sess()) || settings.serverTts !== true) return;
     warm.forEach(function (w, i) { setTimeout(function () { if (Date.now() > offUntil && !mem[key(w)]) fetchAudio(w).catch(function () { bad(); }); }, i * 12000); }); }, 15000); });
 })();
-window.addEventListener('load',function(){var b=document.getElementById('srv-tts-btn');if(b)b.textContent='🇮🇳 Indian voice: '+(settings.serverTts===false?'Off':'On');});
 // ═══ READ MY DAY ALOUD (hands-free, for driving) ═══
 (function () {
   var stop = false;
