@@ -4762,7 +4762,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-N';
+var WW_BUILD = 'build 21Dec-O';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11833,7 +11833,6 @@ function acceptDPDPConsent() {
         var done = t.status === 'Done', canTick = t.assigned_to === uid || admin, _g = gOf(t)[1];
         if (_g !== _lg) { _lg = _g; h += '<div style="font-size:12px;font-weight:700;color:var(--muted);margin:14px 0 2px">' + _g + '</div>'; }
         h += '<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border)">' +
-          (canTick ? '<button aria-label="' + (done ? 'Mark not done' : 'Mark done') + '" onclick="teamToggle(\'' + t.id + '\',' + (!done) + ')" style="flex-shrink:0;width:28px;height:28px;border-radius:50%;border:2px solid ' + (done ? 'var(--success)' : 'var(--muted)') + ';background:' + (done ? 'var(--success)' : 'transparent') + ';color:#fff;cursor:pointer">' + (done ? '✓' : '') + '</button>' : '') +
           '<div style="flex:1;min-width:0;cursor:pointer" onclick="teamExpand(\'' + t.id + '\')"><div style="font-weight:600;font-size:14px;' + (T.exp === t.id ? '' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;') + (done ? 'text-decoration:line-through;opacity:.6' : '') + '">' + esc(t.title) + '</div>' +
           (t.agenda ? '<div style="font-size:12px;margin-top:2px">' + esc(t.agenda) + '</div>' : '') +
           (T.exp === t.id ? '<div style="font-size:12px;color:var(--muted);margin-top:6px">Assigned by <b>' + esc(who(t.assigned_by)) + '</b> to <b>' + esc(who(t.assigned_to)) + '</b>' + (t.created_at ? ' · ' + new Date(t.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + (t.done_at ? '<br>Finished ' + new Date(t.done_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + '</div>' + (canTick ? '<button class="btn ' + (done ? 'btn-secondary' : 'btn-primary') + ' btn-sm" style="margin-top:8px" onclick="event.stopPropagation();teamToggle(\'' + t.id + '\',' + (!done) + ')">' + (done ? '↩ Reopen' : '✓ Mark as done') + '</button>' : '') : '') +
