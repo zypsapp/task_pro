@@ -50,7 +50,7 @@ window._fbUser = null;
      Then replace each script tag with:
        <script src="URL" integrity="sha384-[output]" crossorigin="anonymous"></script>
      ════════════════════════════════════════════════════════════════════ -->
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-pqL3fQw2a7lDeuWCu1k+Lu7DSdfyBO5Zo/dm+zv05hfHKd9pbd7YXax+ZGo0a2BL" crossorigin="anonymous"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
 <script>
 /* ── Inline QR Code Generator (replaces abandoned qrcodejs CDN library)
    Implements QR Code Model 2, error correction level M.
@@ -213,7 +213,7 @@ w.QRCode=QRCode;
 w.QRCode.CorrectLevel=QRErrorCorrectLevel;
 })(window);
 </script>
-<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js" integrity="sha384-Rv68Y7adOjMMJc1/xFMcdNvXre/HF51to4GZjBALmXr7ABnVl5V4UajJwBu7zbhN" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js" integrity="sha384-sPwMflxqfAN+Q5mvlkLmHiX3PORGbZSXHiSGPTXT9VHCD/AB+b+r+vJWsqprv+7k" crossorigin="anonymous"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
@@ -595,14 +595,14 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
   /* ── MODAL ── */
   .modal-overlay {
     position: fixed; inset: 0; background: rgba(0,0,0,0.7);
-    z-index: 500; display: flex; align-items: center; justify-content: center;
+    z-index: 10001; display: flex; align-items: center; justify-content: center;
     padding: 20px; opacity: 0; pointer-events: none; transition: opacity 0.2s;
   }
   .modal-overlay.open { opacity: 1; pointer-events: all; }
   .modal {
     background: var(--card); border: 1px solid var(--border);
     border-radius: 16px; width: 100%; max-width: 780px;
-    max-height: 90vh; overflow-y: auto;
+    max-height: 90vh; max-height: calc(100dvh - 40px); overflow-y: auto;
     transform: translateY(20px); transition: transform 0.2s;
     box-shadow: var(--shadow);
   }
@@ -863,7 +863,7 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
   .empty-state p { font-size: 14px; }
 
   /* ── TOAST ── */
-  .toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 9998; display: flex; flex-direction: column; gap: 10px; }
+  .toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 10002; display: flex; flex-direction: column; gap: 10px; }
   .toast {
     background: var(--card); border: 1px solid var(--border);
     border-radius: 10px; padding: 12px 18px; font-size: 13px;
@@ -4610,6 +4610,8 @@ function openAddModal(type) {
     const el = document.getElementById(id); if (el) el.value = '';
   });
   const pp = document.getElementById('f-personal-priority'); if (pp) pp.value = 'Normal';
+  const _pt = document.getElementById('f-personal-time'); if (_pt) _pt.value = '';
+  const _pr = document.getElementById('f-personal-repeat'); if (_pr) _pr.value = 'once';
   // Reset photos
   clearPhoto('person', true);
   clearPhoto('card', true);
@@ -4644,6 +4646,9 @@ function editTask(idx) {
     if (pNotes) pNotes.value = t.agenda;
     if (pPrio)  pPrio.value  = t.priority;
     if (pStat)  pStat.value  = t.status;
+    const pTime = document.getElementById('f-personal-time'), pRep = document.getElementById('f-personal-repeat');
+    if (pTime) pTime.value = t.time || '';
+    if (pRep) pRep.value = t.repeat || 'once';
   }
   document.getElementById('f-meeting').value  = t.meeting;
   document.getElementById('f-status').value   = t.status;
@@ -4669,22 +4674,27 @@ async function saveTask() {
     const stat  = document.getElementById('f-personal-status').value;
     const time  = document.getElementById('f-personal-time').value;
     if (!title) { toast('Please enter a task title.', 'error'); return; }
-    const pt = {
-      id: editIdx >= 0 ? tasks[editIdx].id : Date.now(),
+    const pRepeat = document.getElementById('f-personal-repeat')?.value || 'once';
+    const prev = editIdx >= 0 ? tasks[editIdx] : null;
+    const pt = Object.assign({}, prev || {}, {
+      id: prev ? prev.id : Date.now(),
       date, org: '', contact: title, designation: 'Personal Task',
       mobile: '', email: '', linkedin: '', agenda: notes,
       meeting: 'Personal', status: stat, nextAction: '',
       followup: date, priority: prio, comments: notes,
       isPersonal: true, personPhoto: null, cardPhoto: null,
-    };
+      time: time || '',
+    });
+    if (['daily','weekdays','weekly','monthly'].indexOf(pRepeat) >= 0) pt.repeat = pRepeat; else delete pt.repeat;
+    if (prev && (prev.date !== date || (prev.time || '') !== (time || ''))) { delete pt._spawned; delete pt.snoozeUntil; }
     if (editIdx >= 0) tasks[editIdx] = pt; else tasks.push(pt);
-    // Auto-set alarm if time filled
+    // Alarm for this task: replace the old one (one alarm per task), none if the time was cleared
+    alarms = alarms.filter(a => a.taskId !== pt.id);
     if (time) {
-      const pRepeat = document.getElementById('f-personal-repeat')?.value || 'once';
-      alarms.push({ id: Date.now()+1, label: title, time, date, repeat: pRepeat, active: true, tone: 'default', overrideSilent: false });
-      safeSave('dcp_alarms', JSON.stringify(alarms));
-      scheduleAlarmChecks();
+      alarms.push({ id: Date.now()+1, taskId: pt.id, label: title, time, date, repeat: pRepeat, active: true, tone: 'default', overrideSilent: false });
     }
+    safeSave('dcp_alarms', JSON.stringify(alarms));
+    if (time) scheduleAlarmChecks();
     saveTasks();
     closeModal('task-modal');
     renderToday(); renderAll(); renderStats();
@@ -4762,7 +4772,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-S';
+var WW_BUILD = 'build 21Dec-T';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -7973,6 +7983,7 @@ function meetBadge(m) {
 }
 
 function showToast(msg) { toast(msg, 'info'); } // alias for PWA code
+function note(m, t) { try { toast(m, t || 'info'); } catch (e) {} }
 function toast(msg, type='info') {
   const c = document.getElementById('toast-container');
   const t = document.createElement('div');
