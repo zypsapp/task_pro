@@ -2457,7 +2457,7 @@ document.addEventListener('DOMContentLoaded', function() {
               <button class="btn btn-primary btn-sm" onclick="saveWakeWordSettings()">💾 Save Wake Word</button>
               <button class="btn btn-secondary btn-sm" onclick="testWakeWord()">🎤 Test It Now</button>
               <button class="btn btn-secondary btn-sm" onclick="cycleVoice()">🔊 Change Voice</button>
-              <select class="btn btn-secondary btn-sm" onchange="settings.ttsSrvVoice=this.value;safeSave('dcp_settings',JSON.stringify(settings));window.__ttsHydrate&&__ttsHydrate();_speak('Yes? This is how I sound.')" aria-label="Voice"><optgroup label="Women"><option value="Kore">Kore - firm</option><option value="Aoede">Aoede - breezy</option><option value="Leda">Leda - youthful</option><option value="Sulafat">Sulafat - warm</option><option value="Achernar">Achernar - soft</option><option value="Vindemiatrix">Vindemiatrix - gentle</option><option value="Zephyr">Zephyr - bright</option></optgroup><optgroup label="Men"><option value="Puck">Puck - upbeat</option><option value="Charon">Charon - calm</option><option value="Orus">Orus - firm</option><option value="Achird">Achird - friendly</option><option value="Sadaltager">Sadaltager - knowledgeable</option></optgroup></select><span class="tts-state" style="font-size:11px;color:var(--muted);align-self:center"></span>
+              <select class="btn btn-secondary btn-sm" onchange="settings.ttsSrvVoice=this.value;safeSave('dcp_settings',JSON.stringify(settings));window.__ttsHydrate&&__ttsHydrate();_speak('Yes? This is how I sound.')" aria-label="Voice"><optgroup label="Women"><option value="Kore">Kore - firm</option><option value="Aoede">Aoede - breezy</option><option value="Leda">Leda - youthful</option><option value="Sulafat">Sulafat - warm</option><option value="Achernar">Achernar - soft</option><option value="Vindemiatrix">Vindemiatrix - gentle</option><option value="Zephyr">Zephyr - bright</option></optgroup><optgroup label="Men"><option value="Puck">Puck - upbeat</option><option value="Charon">Charon - calm</option><option value="Orus">Orus - firm</option><option value="Achird">Achird - friendly</option><option value="Sadaltager">Sadaltager - knowledgeable</option></optgroup></select><select class="btn btn-secondary btn-sm" onchange="settings.ttsHiVoice=this.value;safeSave('dcp_settings',JSON.stringify(settings))" aria-label="Hindi voice"><option value="">Hindi: same voice</option><optgroup label="Women"><option value="Kore">Hindi: Kore</option><option value="Aoede">Hindi: Aoede</option><option value="Leda">Hindi: Leda</option></optgroup><optgroup label="Men"><option value="Puck">Hindi: Puck</option><option value="Charon">Hindi: Charon</option><option value="Orus">Hindi: Orus</option></optgroup></select><button class="btn btn-secondary btn-sm" onclick="__ttsTest()">▶ Test voice</button><span class="tts-state" style="font-size:11px;color:var(--muted);align-self:center"></span>
               <select class="btn btn-secondary btn-sm" onchange="settings.ttsPace=this.value;safeSave('dcp_settings',JSON.stringify(settings));_speak('Yes? This is how fast I speak.')" aria-label="Speed"><option value="slow">Speed: Slow</option><option value="normal">Speed: Normal</option><option value="fast">Speed: Fast</option></select>
               <button class="btn btn-secondary btn-sm" id="srv-tts-btn" onclick="settings.serverTts=(settings.serverTts===false);safeSave('dcp_settings',JSON.stringify(settings));this.textContent='🇮🇳 Indian voice: '+(settings.serverTts===false?'Off':'On');toast(settings.serverTts===false?'Using this phone\'s voice':'Indian voice on (needs internet + sign-in)','info')">🇮🇳 Indian voice: toggle</button>
               <button class="btn btn-secondary btn-sm" onclick="cycleTone()">🎚️ Tone</button>
@@ -4772,7 +4772,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-U';
+var WW_BUILD = 'build 21Dec-V';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11097,14 +11097,14 @@ function acceptDPDPConsent() {
     if (T.busy) return; T.busy = true;
     try {
       await rest('/rest/v1/rpc/claim_invites', { method: 'POST', headers: H, body: '{}' });
-      var mine = await rest('/rest/v1/team_members?select=team_id,role,muted_until,teams(name,owner_id,logo,brand_color,show_name)&user_id=eq.' + me() + '&status=eq.active&order=created_at');
+      var mine = await rest('/rest/v1/team_members?select=team_id,role,muted_until,teams(name,owner_id,logo,brand_color,show_name,remind_lead)&user_id=eq.' + me() + '&status=eq.active&order=created_at');
       if (!mine.length) { try { localStorage.setItem('dcp_in_team', '0'); localStorage.removeItem('dcp_team_logo'); localStorage.removeItem('dcp_team_color'); localStorage.removeItem('dcp_team_shown'); } catch (e) {} try { window.zypsBrand && zypsBrand(); } catch (e) {} T.team = T.teamId = T.role = null; T.members = []; T.tasks = []; T.msgs = []; }
       else {
-        T.teams = mine.map(function (x) { var t = x.teams || {}; return { id: x.team_id, role: x.role, name: t.name || 'Team', owner: t.owner_id, logo: t.logo || '', color: t.brand_color || '', show: !!t.show_name, mutedUntil: x.muted_until || '' }; });
+        T.teams = mine.map(function (x) { var t = x.teams || {}; return { id: x.team_id, role: x.role, name: t.name || 'Team', owner: t.owner_id, logo: t.logo || '', color: t.brand_color || '', show: !!t.show_name, lead: t.remind_lead || 15, mutedUntil: x.muted_until || '' }; });
         var want = ''; try { want = localStorage.getItem('dcp_team_sel') || ''; } catch (e) {}
         var cur = T.teams.filter(function (x) { return x.id === want; })[0] || T.teams[0];
         try { localStorage.setItem('dcp_in_team', '1'); } catch (e) {}
-        T.teamId = cur.id; T.role = cur.role; T.team = cur.name; T.owner = cur.owner; T.logo = cur.logo; T.color = cur.color; T.showName = cur.show;
+        T.teamId = cur.id; T.role = cur.role; T.team = cur.name; T.owner = cur.owner; T.logo = cur.logo; T.color = cur.color; T.showName = cur.show; T.lead = cur.lead || 15;
         try { localStorage.setItem('dcp_team_logo', T.logo); localStorage.setItem('dcp_team_name', T.team); localStorage.setItem('dcp_team_color', T.color); localStorage.setItem('dcp_team_shown', T.showName ? '1' : ''); if (!T.logo) localStorage.removeItem('dcp_team_logo'); } catch (e) {}
         try { window.zypsBrand && zypsBrand(); } catch (e) {}
         var all = await Promise.all([
@@ -11241,6 +11241,10 @@ function acceptDPDPConsent() {
     q = String(q || '').toLowerCase().trim(); var n = 0;
     document.querySelectorAll('#tm-who-list label').forEach(function (l) { var ok = !q || (l.getAttribute('data-q') || '').indexOf(q) >= 0; l.style.display = ok ? 'flex' : 'none'; if (ok) n++; });
     var e = $('tm-who-empty'); if (!e) { e = document.createElement('div'); e.id = 'tm-who-empty'; e.style.cssText = 'color:var(--muted);font-size:13px;padding:6px'; e.textContent = 'No one matches.'; var L = $('tm-who-list'); if (L) L.appendChild(e); } e.style.display = n ? 'none' : 'block';
+  };
+  window.teamSetLead = async function (v) {
+    try { await rest('/rest/v1/rpc/set_team_remind', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId, p_lead: +v }) }); T.lead = +v; var cu = (T.teams || []).filter(function (x) { return x.id === T.teamId; })[0]; if (cu) cu.lead = +v; note('Reminder: ' + v + ' minutes before due time', 'success'); }
+    catch (e) { note('Could not save: ' + e.message, 'error'); }
   };
   window.teamWho = function (all) {
     var bs = document.querySelectorAll('#tm-who input[type=checkbox]'); T.sel = T.sel || {};
@@ -11875,6 +11879,7 @@ function acceptDPDPConsent() {
       h += '</div>'; seg.t1 = h.length;
       h += '<div style="' + CARD + '">' + msgHtml(admin, uid) + '</div>'; seg.m1 = h.length;
       h += '<div style="' + CARD + '">' + statsHtml(admin, uid) + (admin ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-secondary btn-sm" onclick="teamExport()">⬇️ Export all tasks (CSV)</button><button class="btn btn-secondary btn-sm" onclick="teamReport()">🖨️ Report (print / PDF)</button></div>' : '') + '</div>'; seg.s1 = h.length;
+      if (host) h += '<div style="' + CARD + 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span style="font-size:13px">⏰ Remind the person before a task is due</span><select aria-label="Reminder lead time" onchange="teamSetLead(this.value)" style="' + IN + 'width:auto;padding:8px 10px">' + [5, 15, 30].map(function (n) { return '<option value="' + n + '"' + ((T.lead || 15) === n ? ' selected' : '') + '>' + n + ' minutes before</option>'; }).join('') + '</select></div>';
       h += '<div style="' + CARD + '"><div style="display:flex;align-items:center;justify-content:space-between"><b>People</b>' + (admin ? '<button class="btn btn-primary btn-sm" onclick="teamFocusInvite()">👤＋ Add member</button>' : '') + '</div>' + (host ? '<div style="margin:8px 0 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + (T.logo ? '<img src="' + T.logo + '" alt="" style="height:34px;max-width:90px;object-fit:contain;border-radius:6px;background:#fff">' : '') + '<button class="btn btn-secondary btn-sm" onclick="teamBrandSheet()">🎨 Team branding</button><button class="btn btn-secondary btn-sm" onclick="teamSwitch()">🏢 Teams</button></div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">' + adminInfo() + '</div>' : '');
       T.members.forEach(function (m) {
         h += '<div style="display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--border)"><div style="flex:none;width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
@@ -12066,21 +12071,31 @@ function acceptDPDPConsent() {
 })();
 // ═══ INDIAN SERVER VOICE (Gemini TTS) with on-phone cache; falls back to the phone's own voice ═══
 (function () {
-  var dev = window._speak || _speak, mem = {}, fails = 0, offUntil = 0, cur = null, quotaHit = false;
-  function state(m, why) { window.__ttsState = m + (why ? ' (' + why + ')' : ''); try { document.querySelectorAll('.tts-state').forEach(function (x) { x.textContent = m === 'server' ? '✓ Indian voice working' : '📱 Using phone voice' + (why ? ' · ' + why : ''); }); } catch (e) {} }
+  var dev = window._speak || _speak, mem = {}, fails = 0, offUntil = 0, cur = null, quotaHit = false, lastRoute = '';
+  function state(m, why) { window.__ttsState = m + (why ? ' (' + why + ')' : ''); try { document.querySelectorAll('.tts-state').forEach(function (x) { x.textContent = m === 'server' ? '✓ Server voice working' + (why ? ' · ' + why : '') : '📱 Using phone voice' + (why ? ' · ' + why : ''); }); } catch (e) {} }
   window.__ttsSet = state;
+  window.__ttsTest = async function () {
+    if (!(window.__sb && __sb.sess())) return toast('Sign in first to test the server voice.', 'error');
+    offUntil = 0; fails = 0; quotaHit = false; toast('Testing the server voice…', 'info');
+    try {
+      var b = await fetchAudio('This is how I sound.', true);
+      var u = URL.createObjectURL(b), a = new Audio(u); a.onended = function () { URL.revokeObjectURL(u); };
+      await a.play(); toast('✓ Server voice works' + (lastRoute === 'cloud' ? ' (Google Cloud voice)' : lastRoute === 'gemini' ? ' (Gemini voice)' : ''), 'success');
+    } catch (e) { var why = String((e && e.message) || e).slice(0, 60); state('phone', why); toast('Server voice failed: ' + why + '. Using the phone voice.', 'error'); }
+  };
   function bad() { if (quotaHit) { quotaHit = false; fails = 0; offUntil = Date.now() + 600000; return; } fails++; if (fails >= 3) { offUntil = Date.now() + 60000; fails = 0; try { _wwLog('🔊 server voice paused 60 s'); } catch (e) {} } }
-  function key(t) { return 'v2|' + (settings.ttsSrvVoice || 'Kore') + '|' + (settings.ttsPace || 'normal') + '|' + t.toLowerCase().trim(); }
+  function voiceFor(t) { return (/[\u0900-\u097F]/.test(t || '') && settings.ttsHiVoice) ? settings.ttsHiVoice : (settings.ttsSrvVoice || 'Kore'); }
+  function key(t) { return 'v2|' + voiceFor(t) + '|' + (settings.ttsPace || 'normal') + '|' + t.toLowerCase().trim(); }
   async function cached(k) { try { var c = await caches.open('dcp-tts'); var r = await c.match('/__tts/' + encodeURIComponent(k)); return r ? await r.blob() : null; } catch (e) { return null; } }
   async function store(k, b) { try { var c = await caches.open('dcp-tts'); await c.put('/__tts/' + encodeURIComponent(k), new Response(b)); } catch (e) {} }
-  async function fetchAudio(text) {
-    var k = key(text); if (mem[k]) return mem[k];
-    var b = await cached(k); if (b) return (mem[k] = b);
+  async function fetchAudio(text, force) {
+    var k = key(text); if (!force && mem[k]) return mem[k];
+    var b = force ? null : await cached(k); if (b) return (mem[k] = b);
     var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, text.length <= 14 ? 3500 : 7000);
     try {
-      var r = await __sb.api('/functions/v1/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, voice: settings.ttsSrvVoice || 'Kore', pace: settings.ttsPace || 'normal' }), signal: ctl.signal });
+      var r = await __sb.api('/functions/v1/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, voice: voiceFor(text), pace: settings.ttsPace || 'normal' }), signal: ctl.signal });
       if (!r.ok) { var ej = {}; try { ej = await r.json(); } catch (e0) {} if (ej.status === 429) quotaHit = true; throw new Error(ej.status === 429 ? 'voice quota used up' : ej.error === 'license_required' ? 'plan needed' : 'tts ' + r.status + (ej.status ? '/' + ej.status : '')); }
-      var j = await r.json(); if (!j.audio) throw new Error('empty');
+      var j = await r.json(); if (!j.audio) throw new Error('empty'); lastRoute = j.route || '';
       var bin = atob(j.audio), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
       var mt = j.mime || 'audio/mpeg';
       if (/wav|L16|pcm/i.test(mt) && bin.slice(0, 4) !== 'RIFF') {
@@ -12088,7 +12103,7 @@ function acceptDPDPConsent() {
         W(0, 'RIFF'); hd.setUint32(4, 36 + u.length, true); W(8, 'WAVE'); W(12, 'fmt '); hd.setUint32(16, 16, true); hd.setUint16(20, 1, true); hd.setUint16(22, 1, true); hd.setUint32(24, 24000, true); hd.setUint32(28, 48000, true); hd.setUint16(32, 2, true); hd.setUint16(34, 16, true); W(36, 'data'); hd.setUint32(40, u.length, true);
         u = (function (a1, a2) { var o2 = new Uint8Array(a1.length + a2.length); o2.set(a1, 0); o2.set(a2, a1.length); return o2; })(new Uint8Array(hd.buffer), u); mt = 'audio/wav';
       }
-      b = new Blob([u], { type: mt }); mem[k] = b; store(k, b); fails = 0; offUntil = 0; state('server'); return b;
+      b = new Blob([u], { type: mt }); mem[k] = b; store(k, b); fails = 0; offUntil = 0; state('server', lastRoute === 'cloud' ? 'Google voice' : lastRoute === 'gemini' ? 'Gemini voice' : ''); return b;
     } finally { clearTimeout(to); }
   }
   window._speak = function (text, onDone, fast) {
@@ -12136,7 +12151,7 @@ window.addEventListener('load',function(){var b=document.getElementById('srv-tts
   };
   window.stopReading = function () { stop = true; try { speechSynthesis.cancel(); } catch (e) {} };
 })();
-window.addEventListener('load',function(){document.querySelectorAll('select[aria-label=Voice]').forEach(function(x){x.value=settings.ttsSrvVoice||'Kore'});document.querySelectorAll('select[aria-label=Speed]').forEach(function(x){x.value=settings.ttsPace||'normal'});});
+window.addEventListener('load',function(){document.querySelectorAll('select[aria-label=Voice]').forEach(function(x){x.value=settings.ttsSrvVoice||'Kore'});document.querySelectorAll('select[aria-label="Hindi voice"]').forEach(function(x){x.value=settings.ttsHiVoice||''});document.querySelectorAll('select[aria-label=Speed]').forEach(function(x){x.value=settings.ttsPace||'normal'});});
 // ═══ UPDATE CHECK: tells people on an old cached copy to refresh ═══
 (function () {
   function chk() {
