@@ -2327,7 +2327,7 @@ document.addEventListener('DOMContentLoaded', function() {
             <div style="font-size:11px;color:var(--muted)" id="mp-days">—</div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
-            <button class="btn btn-primary btn-sm" id="mp-upgrade-btn" onclick="prefillBuyForm();updateUPIQR();showScreen('license');setTimeout(()=>{_setLicStep(1);_updatePlanPrices();},50)" style="padding:10px">
+            <button class="btn btn-primary btn-sm" id="mp-upgrade-btn" onclick="billOpen()" style="padding:10px">
               ⭐ Upgrade / Renew
             </button>
             <button class="btn btn-secondary btn-sm" onclick="prefillBuyForm();updateUPIQR();showScreen('license');setTimeout(()=>{_setLicStep(3);},50)" style="padding:10px">
@@ -2337,8 +2337,8 @@ document.addEventListener('DOMContentLoaded', function() {
           <!-- Team upgrade prompt -->
           <div id="team-upgrade-prompt" style="background:linear-gradient(135deg,rgba(59,130,246,.12),rgba(16,185,129,.08));border:1px solid rgba(59,130,246,.25);border-radius:10px;padding:12px 14px">
             <div style="font-size:13px;font-weight:700;margin-bottom:4px">👥 Upgrade to Team Plan</div>
-            <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Assign tasks to colleagues, get completion alerts by email, shared task board — ₹300/month for up to 15 members.</div>
-            <button class="btn btn-sm" onclick="prefillBuyForm();updateUPIQR();showScreen('license');_setLicStep(1);setTimeout(()=>setPlanMode('team'),80);" style="background:#3b82f6;color:#fff;width:100%;font-size:12px">
+            <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Assign tasks to colleagues, get completion alerts, shared task board. From ₹80 per person per month, 14-day free trial.</div>
+            <button class="btn btn-sm" onclick="billOpen()" style="background:#3b82f6;color:#fff;width:100%;font-size:12px">
               👥 See Team Plans →
             </button>
           </div>
@@ -4762,7 +4762,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-B';
+var WW_BUILD = 'build 21Dec-C';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
