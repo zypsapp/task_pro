@@ -4772,7 +4772,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-T';
+var WW_BUILD = 'build 21Dec-U';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -7783,9 +7783,9 @@ function exportCSV() {
   if (!tasks.length) { toast('No tasks to export.','info'); return; }
   const headers = ['Date','Organisation','Contact','Designation','Mobile','Email','Agenda','Meeting','Next Action','Follow-up','Status','Comments'];
   const rows = tasks.map(t => [t.date,t.org,t.contact,t.designation,t.mobile,t.email,t.agenda,t.meeting,t.nextAction,t.followup,t.status,t.comments]
-    .map(v => '"' + String(v||'').replace(/"/g,'""') + '"').join(','));
+    .map(v => { v = String(v||''); if (/^[=+@\t\r-]/.test(v) && !/^-?[\d.,]+$/.test(v) && !/^\+\d[\d\s-]*$/.test(v)) v = "'" + v; return '"' + v.replace(/"/g,'""') + '"'; }).join(','));
   const csv = [headers.join(','), ...rows].join('\r\n');
-  const blob = new Blob([csv], {type:'text/csv'});
+  const blob = new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8'});
   const a = document.createElement('a'); a.href=URL.createObjectURL(blob);
   a.download=`Zyps_Tasks_${todayStr()}.csv`; a.click();
   toast('CSV exported!','success');
@@ -11009,7 +11009,7 @@ function acceptDPDPConsent() {
       say('☁️ heard: "' + (j.transcript || '') + '"'); try { if (j.transcript) toast('☁️ Server heard: ' + j.transcript, 'info'); } catch (e) {}
       var k = j.task;
       if (j.error === 'personal_plan_required') { note('With the Teams plan, voice can assign tasks to teammates only, e.g. “Assign call Sumit to Meena at 4”. Get a personal plan for your own tasks.', 'info'); return; }
-      if (k && k.intent === 'cancel') { note('Cancelled'); try { _speak(readBack('cancel', { hi: __hiOf(j.transcript) })); } catch (e) {} return; }
+      if ((k && k.intent === 'cancel') || /^\s*(?:please\s+)?(?:cancel(?:led)?(?:\s+(?:it|that|this|task|the task))?|never\s?mind|forget\s+it|stop|कैंसल|रद्द(?:\s+करो)?|छोड़ो|रहने\s+दो)[\s.!।]*$/i.test(j.transcript || '')) { note('Task cancelled'); try { _speak(readBack('cancel', { hi: __hiOf(j.transcript) })); } catch (e) {} return; }
       if (k && k.intent === 'add_task' && k.assignee && window.teamAssignVoice) { await teamAssignVoice(k, j.transcript); return; }
       if (k && k.intent === 'add_task' && document.body.classList.contains('m-team') && window.teamAskWho) { teamAskWho(k, j.transcript); return; }
       if (k && k.intent === 'add_task' && (k.agenda || k.contact)) {
@@ -11237,9 +11237,14 @@ function acceptDPDPConsent() {
     if (!confirm('Remove this person from the team?')) return;
     try { await rest('/rest/v1/team_members?id=eq.' + id, { method: 'DELETE' }); await load(true); } catch (e) { note(e.message, 'error'); }
   };
+  window.teamWhoFind = function (q) {
+    q = String(q || '').toLowerCase().trim(); var n = 0;
+    document.querySelectorAll('#tm-who-list label').forEach(function (l) { var ok = !q || (l.getAttribute('data-q') || '').indexOf(q) >= 0; l.style.display = ok ? 'flex' : 'none'; if (ok) n++; });
+    var e = $('tm-who-empty'); if (!e) { e = document.createElement('div'); e.id = 'tm-who-empty'; e.style.cssText = 'color:var(--muted);font-size:13px;padding:6px'; e.textContent = 'No one matches.'; var L = $('tm-who-list'); if (L) L.appendChild(e); } e.style.display = n ? 'none' : 'block';
+  };
   window.teamWho = function (all) {
     var bs = document.querySelectorAll('#tm-who input[type=checkbox]'); T.sel = T.sel || {};
-    bs.forEach(function (b) { if (all === 1) b.checked = true; else if (all === 0) b.checked = false; T.sel[b.value] = b.checked; });
+    bs.forEach(function (b) { var vis = !b.parentNode || b.parentNode.style.display !== 'none'; if (all === 1 && vis) b.checked = true; else if (all === 0) b.checked = false; T.sel[b.value] = b.checked; });
     var n = document.querySelectorAll('#tm-who input[type=checkbox]:checked').length;
     var c = $('tm-who-n'), g = $('tm-go'); if (c) c.textContent = n ? n + ' selected' : 'Choose people'; if (g) g.textContent = n > 1 ? 'Assign to ' + n + ' people' : 'Assign task';
   };
@@ -11308,9 +11313,10 @@ function acceptDPDPConsent() {
     var d = document.createElement('div'); d.id = 'tm-pick';
     d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px';
     d.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:420px"><b>Who should get this task?</b>' +
-      list.map(function (m, i) { return '<button data-i="' + i + '" class="btn btn-secondary" style="width:100%;margin-top:8px;text-align:left">' + esc(nm(m)) + ' · ' + esc(m.email) + '</button>'; }).join('') +
+      (list.length > 6 ? '<input id="tm-pick-q" type="search" placeholder="Search…" aria-label="Search people" style="width:100%;margin-top:8px;padding:10px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text)">' : '') + '<div style="max-height:50dvh;overflow:auto">' + list.map(function (m, i) { return '<button data-i="' + i + '" data-q="' + esc((nm(m) + ' ' + (m.email || '')).toLowerCase()) + '" class="btn btn-secondary" style="width:100%;margin-top:8px;text-align:left">' + esc(nm(m)) + ' · ' + esc(m.email) + '</button>'; }).join('') + '</div>' +
       '<button data-i="-1" class="btn btn-secondary" style="width:100%;margin-top:8px">Cancel</button></div>';
     d.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var i = +b.getAttribute('data-i'); d.remove(); if (i >= 0) cb(list[i]); });
+    var pq = d.querySelector('#tm-pick-q'); if (pq) pq.addEventListener('input', function () { var q = pq.value.toLowerCase().trim(); d.querySelectorAll('button[data-q]').forEach(function (b) { b.style.display = !q || b.getAttribute('data-q').indexOf(q) >= 0 ? '' : 'none'; }); });
     document.body.appendChild(d);
   }
   // spoken: "assign follow up with Acme to Ravi tomorrow 11am"
@@ -11829,7 +11835,7 @@ function acceptDPDPConsent() {
         var act = T.members.filter(function (m) { return m.status === 'active'; });
         h += '<div style="' + CARD + '"><b>Assign a task</b><div style="display:grid;gap:8px;margin-top:10px">' +
           '<div id="tm-who"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><span id="tm-who-n" style="font-size:13px;color:var(--muted)">Choose people</span><span style="display:flex;gap:6px"><button type="button" class="btn btn-secondary btn-sm" onclick="teamWho(1)">Everyone</button><button type="button" class="btn btn-secondary btn-sm" onclick="teamWho(0)">None</button></span></div>' +
-          '<div style="max-height:176px;overflow:auto;display:grid;gap:6px">' + act.map(function (m) { return '<label style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);min-height:40px"><input type="checkbox" value="' + m.user_id + '"' + ((T.sel || {})[m.user_id] ? ' checked' : '') + ' onchange="teamWho()" style="width:18px;height:18px;flex:none"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(nm(m)) + (m.user_id === uid ? ' (me)' : '') + '</span></label>'; }).join('') + '</div></div>' +
+          (act.length > 6 ? '<input id="tm-q" type="search" oninput="teamWhoFind(this.value)" placeholder="Search name or email…" aria-label="Search people" style="' + IN + 'margin-bottom:6px">' : '') + '<div id="tm-who-list" style="max-height:208px;overflow:auto;display:grid;gap:6px">' + act.map(function (m) { return '<label data-q="' + esc((nm(m) + ' ' + (m.email || '')).toLowerCase()) + '" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);min-height:40px"><input type="checkbox" value="' + m.user_id + '"' + ((T.sel || {})[m.user_id] ? ' checked' : '') + ' onchange="teamWho()" style="width:18px;height:18px;flex:none"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(nm(m)) + (m.user_id === uid ? ' (me)' : '') + '</span></label>'; }).join('') + '</div></div>' +
           '<input id="tm-title" style="' + IN + '" maxlength="200" placeholder="What needs to be done?">' +
           '<textarea id="tm-agenda" rows="2" style="' + IN + '" maxlength="1000" placeholder="Details (optional)"></textarea>' +
           '<div style="display:flex;gap:8px"><input id="tm-date" type="date" style="' + IN + '"><input id="tm-time" type="time" style="' + IN + '"></div>' +
@@ -12052,7 +12058,7 @@ function acceptDPDPConsent() {
       assign: hi ? n + ' को असाइन किया: ' + w + ', ' + wn + '।' : 'Assigned to ' + n + ': ' + w + ', ' + wn + '.',
       askwho: hi ? 'यह किसे देना है: ' + w + '?' : 'Who should get this: ' + w + '?',
       nomember: hi ? n + ' आपकी टीम में नहीं मिले। कुछ असाइन नहीं हुआ।' : "I couldn't find " + n + ' in your team. Nothing was assigned.',
-      cancel: hi ? 'रद्द किया। कुछ सेव नहीं हुआ।' : 'Cancelled. Nothing was saved.'
+      cancel: hi ? 'टास्क रद्द कर दिया।' : 'Task cancelled.'
     };
     return (T[kind] || '').slice(0, 280);
   };
@@ -12060,10 +12066,10 @@ function acceptDPDPConsent() {
 })();
 // ═══ INDIAN SERVER VOICE (Gemini TTS) with on-phone cache; falls back to the phone's own voice ═══
 (function () {
-  var dev = window._speak || _speak, mem = {}, fails = 0, offUntil = 0, cur = null;
+  var dev = window._speak || _speak, mem = {}, fails = 0, offUntil = 0, cur = null, quotaHit = false;
   function state(m, why) { window.__ttsState = m + (why ? ' (' + why + ')' : ''); try { document.querySelectorAll('.tts-state').forEach(function (x) { x.textContent = m === 'server' ? '✓ Indian voice working' : '📱 Using phone voice' + (why ? ' · ' + why : ''); }); } catch (e) {} }
   window.__ttsSet = state;
-  function bad() { fails++; if (fails >= 3) { offUntil = Date.now() + 60000; fails = 0; try { _wwLog('🔊 server voice paused 60 s'); } catch (e) {} } }
+  function bad() { if (quotaHit) { quotaHit = false; fails = 0; offUntil = Date.now() + 600000; return; } fails++; if (fails >= 3) { offUntil = Date.now() + 60000; fails = 0; try { _wwLog('🔊 server voice paused 60 s'); } catch (e) {} } }
   function key(t) { return 'v2|' + (settings.ttsSrvVoice || 'Kore') + '|' + (settings.ttsPace || 'normal') + '|' + t.toLowerCase().trim(); }
   async function cached(k) { try { var c = await caches.open('dcp-tts'); var r = await c.match('/__tts/' + encodeURIComponent(k)); return r ? await r.blob() : null; } catch (e) { return null; } }
   async function store(k, b) { try { var c = await caches.open('dcp-tts'); await c.put('/__tts/' + encodeURIComponent(k), new Response(b)); } catch (e) {} }
@@ -12073,7 +12079,7 @@ function acceptDPDPConsent() {
     var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, text.length <= 14 ? 3500 : 7000);
     try {
       var r = await __sb.api('/functions/v1/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, voice: settings.ttsSrvVoice || 'Kore', pace: settings.ttsPace || 'normal' }), signal: ctl.signal });
-      if (!r.ok) throw new Error('tts ' + r.status);
+      if (!r.ok) { var ej = {}; try { ej = await r.json(); } catch (e0) {} if (ej.status === 429) quotaHit = true; throw new Error(ej.status === 429 ? 'voice quota used up' : ej.error === 'license_required' ? 'plan needed' : 'tts ' + r.status + (ej.status ? '/' + ej.status : '')); }
       var j = await r.json(); if (!j.audio) throw new Error('empty');
       var bin = atob(j.audio), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
       var mt = j.mime || 'audio/mpeg';
@@ -12099,7 +12105,7 @@ function acceptDPDPConsent() {
     }).catch(function (e) { bad(); state('phone', String((e && e.message) || 'failed').slice(0, 30)); try { _wwLog('🔊 server voice failed (' + (e && e.message) + ') → phone voice'); } catch (e2) {} dev(text, done); });
   };
   // warm the cache for the lines used most, a few seconds apart so the free quota isn't burst
-  var warm = ['Yes?', 'Cancelled.', 'New task assigned.'];
+  var warm = ['Yes?', 'Task cancelled.'];
   function hydrate() { warm.forEach(function (w) { var k = key(w); cached(k).then(function (b) { if (b) mem[k] = b; else if (w === 'Yes?' && Date.now() > offUntil && window.__sb && __sb.sess() && settings.serverTts !== false) fetchAudio(w).catch(function () {}); }); }); }
   window.addEventListener('load', function () { setTimeout(hydrate, 800); });
   window.__ttsHydrate = hydrate;
