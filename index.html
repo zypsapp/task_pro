@@ -4762,7 +4762,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-F';
+var WW_BUILD = 'build 21Dec-G';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -7993,6 +7993,12 @@ const APP_CONFIG = {
 
 // ── SCREEN MANAGER ────────────────────────────────────────────────────────
 function showScreen(name) {
+  if (name === 'license') {
+    try {
+      const l0 = getLicenseStatus();
+      if (l0.valid && (l0.key === 'SERVER' || l0.key === 'TEAM')) name = (localStorage.getItem('dcp_pin_hash') || localStorage.getItem('dcp_pin')) ? 'pin' : 'app';
+    } catch (e) {}
+  }
   const map = { onboarding:'onboarding-screen', license:'license-screen', pin:'pin-screen', app:'app' };
   Object.entries(map).forEach(([key, id]) => {
     const el = document.getElementById(id);
@@ -8037,6 +8043,7 @@ function bootApp() {
       showScreen('pin');
       return;
     }
+    if (joined && !localStorage.getItem('dcp_join')) { try { localStorage.setItem('dcp_join', JSON.stringify({ t: '', e: '', at: Date.now() })); } catch (e) {} setTimeout(function () { if (window.joinOpen) joinOpen(); }, 1200); }
     showScreen('license');
     return;
   }
@@ -12046,6 +12053,10 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     var teamOnly = !!(e.team && !e.personal);
     try { localStorage.setItem('dcp_team_only', teamOnly ? '1' : '0'); localStorage.setItem('dcp_ent_at', String(Date.now())); localStorage.setItem('dcp_ent', JSON.stringify(e)); } catch (x) {}
     document.body.classList.toggle('teamonly', teamOnly);
+    try {
+      var lx = localStorage.getItem('dcp_license_expires');
+      if ((e.personal || e.team) && lx && new Date(lx) < new Date()) { ['dcp_license_key', 'dcp_license_expires', 'dcp_license_plan'].forEach(function (k) { localStorage.removeItem(k); }); }
+    } catch (x) {}
     try { localStorage.setItem('dcp_cloud_linked', (e.personal || e.team) ? '1' : '0'); } catch (x) {}
     if (window.cloudRender) cloudRender();
   }
@@ -12603,6 +12614,10 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     if (e && e.team) {
       lss('dcp_onboarded', '1'); lss('dcp_joined_team', '1'); lsd('dcp_join');
       paint('<div style="font-size:44px">🎉</div><h2 style="margin:10px 0 0;font-size:20px">You are in!</h2><p style="color:var(--muted,#9aa6b8)">Opening your team…</p>');
+      var ok2 = true; try { ok2 = getLicenseStatus().valid; } catch (x) {}
+      var last = +sessionStorage.getItem('join_reload') || 0;
+      if (!ok2 && Date.now() - last < 60000) { paint('<div style="font-size:40px">⚠️</div><h2 style="font-size:19px">You joined, but this phone could not open the team</h2><p style="color:var(--muted,#9aa6b8);font-size:14px;line-height:1.6">The server accepted your seat, but the app could not confirm it (' + esc3(JSON.stringify(e).slice(0, 80)) + '). Tap Try again. If it repeats, send this screen to your host.</p><button style="' + BTN + 'background:#3b82f6;color:#fff" onclick="try{sessionStorage.removeItem(\'join_reload\')}catch(e){}joinRetry()">Try again</button>'); return; }
+      try { sessionStorage.setItem('join_reload', String(Date.now())); } catch (x) {}
       setTimeout(function () { location.replace(location.pathname); }, 900); return;
     }
     var mem = []; try { var r = await __sb.api('/rest/v1/team_members?select=id&status=eq.active', { method: 'GET' }); mem = await r.json(); } catch (x) {}
