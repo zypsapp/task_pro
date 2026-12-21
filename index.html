@@ -2457,7 +2457,7 @@ document.addEventListener('DOMContentLoaded', function() {
               <button class="btn btn-primary btn-sm" onclick="saveWakeWordSettings()">💾 Save Wake Word</button>
               <button class="btn btn-secondary btn-sm" onclick="testWakeWord()">🎤 Test It Now</button>
               <button class="btn btn-secondary btn-sm" onclick="cycleVoice()">🔊 Change Voice</button>
-              <select class="btn btn-secondary btn-sm" onchange="settings.ttsSrvVoice=this.value;safeSave('dcp_settings',JSON.stringify(settings));window.__ttsHydrate&&__ttsHydrate();_speak('Yes? This is how I sound.')" aria-label="Voice"><optgroup label="Women"><option value="Kore">Kore - firm</option><option value="Aoede">Aoede - breezy</option><option value="Leda">Leda - youthful</option><option value="Sulafat">Sulafat - warm</option><option value="Achernar">Achernar - soft</option><option value="Vindemiatrix">Vindemiatrix - gentle</option><option value="Zephyr">Zephyr - bright</option></optgroup><optgroup label="Men"><option value="Puck">Puck - upbeat</option><option value="Charon">Charon - calm</option><option value="Orus">Orus - firm</option><option value="Achird">Achird - friendly</option><option value="Sadaltager">Sadaltager - knowledgeable</option></optgroup></select>
+              <select class="btn btn-secondary btn-sm" onchange="settings.ttsSrvVoice=this.value;safeSave('dcp_settings',JSON.stringify(settings));window.__ttsHydrate&&__ttsHydrate();_speak('Yes? This is how I sound.')" aria-label="Voice"><optgroup label="Women"><option value="Kore">Kore - firm</option><option value="Aoede">Aoede - breezy</option><option value="Leda">Leda - youthful</option><option value="Sulafat">Sulafat - warm</option><option value="Achernar">Achernar - soft</option><option value="Vindemiatrix">Vindemiatrix - gentle</option><option value="Zephyr">Zephyr - bright</option></optgroup><optgroup label="Men"><option value="Puck">Puck - upbeat</option><option value="Charon">Charon - calm</option><option value="Orus">Orus - firm</option><option value="Achird">Achird - friendly</option><option value="Sadaltager">Sadaltager - knowledgeable</option></optgroup></select><span class="tts-state" style="font-size:11px;color:var(--muted);align-self:center"></span>
               <select class="btn btn-secondary btn-sm" onchange="settings.ttsPace=this.value;safeSave('dcp_settings',JSON.stringify(settings));_speak('Yes? This is how fast I speak.')" aria-label="Speed"><option value="slow">Speed: Slow</option><option value="normal">Speed: Normal</option><option value="fast">Speed: Fast</option></select>
               <button class="btn btn-secondary btn-sm" id="srv-tts-btn" onclick="settings.serverTts=(settings.serverTts===false);safeSave('dcp_settings',JSON.stringify(settings));this.textContent='🇮🇳 Indian voice: '+(settings.serverTts===false?'Off':'On');toast(settings.serverTts===false?'Using this phone\'s voice':'Indian voice on (needs internet + sign-in)','info')">🇮🇳 Indian voice: toggle</button>
               <button class="btn btn-secondary btn-sm" onclick="cycleTone()">🎚️ Tone</button>
@@ -4762,7 +4762,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-R';
+var WW_BUILD = 'build 21Dec-S';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11226,19 +11226,30 @@ function acceptDPDPConsent() {
     if (!confirm('Remove this person from the team?')) return;
     try { await rest('/rest/v1/team_members?id=eq.' + id, { method: 'DELETE' }); await load(true); } catch (e) { note(e.message, 'error'); }
   };
+  window.teamWho = function (all) {
+    var bs = document.querySelectorAll('#tm-who input[type=checkbox]'); T.sel = T.sel || {};
+    bs.forEach(function (b) { if (all === 1) b.checked = true; else if (all === 0) b.checked = false; T.sel[b.value] = b.checked; });
+    var n = document.querySelectorAll('#tm-who input[type=checkbox]:checked').length;
+    var c = $('tm-who-n'), g = $('tm-go'); if (c) c.textContent = n ? n + ' selected' : 'Choose people'; if (g) g.textContent = n > 1 ? 'Assign to ' + n + ' people' : 'Assign task';
+  };
   window.teamAssign = async function () {
-    var to = $('tm-to').value, title = $('tm-title').value.trim();
-    if (!to) return note('Choose who gets the task', 'error'); if (!title) return note('Write the task', 'error');
-    var row = { team_id: T.teamId, assigned_by: me(), assigned_to: to, title: title, agenda: $('tm-agenda').value.trim() || null,
+    var ids = Array.prototype.map.call(document.querySelectorAll('#tm-who input[type=checkbox]:checked'), function (b) { return b.value; }), title = $('tm-title').value.trim();
+    if (!ids.length) return note('Choose who gets the task', 'error'); if (!title) return note('Write the task', 'error');
+    var base = { team_id: T.teamId, assigned_by: me(), title: title, agenda: $('tm-agenda').value.trim() || null,
       due_date: $('tm-date').value || null, due_time: $('tm-time').value || null, priority: $('tm-high').checked ? 'High' : 'Normal' };
+    var rows = ids.map(function (u) { return Object.assign({ assigned_to: u }, base); });
+    var go = $('tm-go'); if (go) { go.disabled = true; }
     try {
-      var r = await rest('/rest/v1/team_tasks', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify(row) });
-      note('Task assigned', 'success');
-      ['tm-title', 'tm-agenda', 'tm-date', 'tm-time'].forEach(function (i) { $(i).value = ''; }); $('tm-high').checked = false;
-      if (r && r[0]) { notify(r[0].id, 'assigned'); try { afterAssign(r[0]); } catch (e) {} try { if (T.pushIds && r[0].assigned_to && !T.pushIds[r[0].assigned_to]) note('Assigned — but they have not turned on alerts yet, so ask them to open the app.', 'info'); } catch (e) {} }
+      var r = await rest('/rest/v1/team_tasks', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify(rows) });
+      note(ids.length > 1 ? 'Task assigned to ' + ids.length + ' people' : 'Task assigned', 'success');
+      ['tm-title', 'tm-agenda', 'tm-date', 'tm-time'].forEach(function (i) { $(i).value = ''; }); $('tm-high').checked = false; T.sel = {};
+      var quiet = 0;
+      (r || []).forEach(function (t) { notify(t.id, 'assigned'); try { afterAssign(t); } catch (e) {} if (T.pushIds && t.assigned_to && !T.pushIds[t.assigned_to]) quiet++; });
+      if (quiet) note('Assigned. ' + quiet + (quiet === 1 ? ' person has' : ' people have') + ' not turned on alerts yet, so ask them to open the app.', 'info');
       T.assignOpen = false; try { document.activeElement.blur(); } catch (e) {}
       await load(true); render();
     } catch (e) { note('Could not assign: ' + e.message, 'error'); }
+    finally { if (go) go.disabled = false; }
   };
   window.teamToggle = async function (id, done) {
     try {
@@ -11806,12 +11817,13 @@ function acceptDPDPConsent() {
       {
         var act = T.members.filter(function (m) { return m.status === 'active'; });
         h += '<div style="' + CARD + '"><b>Assign a task</b><div style="display:grid;gap:8px;margin-top:10px">' +
-          '<select id="tm-to" style="' + IN + '"><option value="">Choose person…</option>' + act.map(function (m) { return '<option value="' + m.user_id + '">' + esc(nm(m)) + (m.user_id === uid ? ' (me)' : '') + '</option>'; }).join('') + '</select>' +
+          '<div id="tm-who"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><span id="tm-who-n" style="font-size:13px;color:var(--muted)">Choose people</span><span style="display:flex;gap:6px"><button type="button" class="btn btn-secondary btn-sm" onclick="teamWho(1)">Everyone</button><button type="button" class="btn btn-secondary btn-sm" onclick="teamWho(0)">None</button></span></div>' +
+          '<div style="max-height:176px;overflow:auto;display:grid;gap:6px">' + act.map(function (m) { return '<label style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);min-height:40px"><input type="checkbox" value="' + m.user_id + '"' + ((T.sel || {})[m.user_id] ? ' checked' : '') + ' onchange="teamWho()" style="width:18px;height:18px;flex:none"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(nm(m)) + (m.user_id === uid ? ' (me)' : '') + '</span></label>'; }).join('') + '</div></div>' +
           '<input id="tm-title" style="' + IN + '" maxlength="200" placeholder="What needs to be done?">' +
           '<textarea id="tm-agenda" rows="2" style="' + IN + '" maxlength="1000" placeholder="Details (optional)"></textarea>' +
           '<div style="display:flex;gap:8px"><input id="tm-date" type="date" style="' + IN + '"><input id="tm-time" type="time" style="' + IN + '"></div>' +
           '<label style="font-size:13px"><input id="tm-high" type="checkbox"> High priority</label>' +
-          '<button class="btn btn-primary" onclick="teamAssign()">Assign task</button></div></div>';
+          '<button id="tm-go" class="btn btn-primary" onclick="teamAssign()">Assign task</button></div></div>';
       }
       seg.a1 = h.length;
       var host = T.owner === uid;
@@ -12038,6 +12050,8 @@ function acceptDPDPConsent() {
 // ═══ INDIAN SERVER VOICE (Gemini TTS) with on-phone cache; falls back to the phone's own voice ═══
 (function () {
   var dev = window._speak || _speak, mem = {}, fails = 0, offUntil = 0, cur = null;
+  function state(m, why) { window.__ttsState = m + (why ? ' (' + why + ')' : ''); try { document.querySelectorAll('.tts-state').forEach(function (x) { x.textContent = m === 'server' ? '✓ Indian voice working' : '📱 Using phone voice' + (why ? ' · ' + why : ''); }); } catch (e) {} }
+  window.__ttsSet = state;
   function bad() { fails++; if (fails >= 3) { offUntil = Date.now() + 60000; fails = 0; try { _wwLog('🔊 server voice paused 60 s'); } catch (e) {} } }
   function key(t) { return 'v2|' + (settings.ttsSrvVoice || 'Kore') + '|' + (settings.ttsPace || 'normal') + '|' + t.toLowerCase().trim(); }
   async function cached(k) { try { var c = await caches.open('dcp-tts'); var r = await c.match('/__tts/' + encodeURIComponent(k)); return r ? await r.blob() : null; } catch (e) { return null; } }
@@ -12057,7 +12071,7 @@ function acceptDPDPConsent() {
         W(0, 'RIFF'); hd.setUint32(4, 36 + u.length, true); W(8, 'WAVE'); W(12, 'fmt '); hd.setUint32(16, 16, true); hd.setUint16(20, 1, true); hd.setUint16(22, 1, true); hd.setUint32(24, 24000, true); hd.setUint32(28, 48000, true); hd.setUint16(32, 2, true); hd.setUint16(34, 16, true); W(36, 'data'); hd.setUint32(40, u.length, true);
         u = (function (a1, a2) { var o2 = new Uint8Array(a1.length + a2.length); o2.set(a1, 0); o2.set(a2, a1.length); return o2; })(new Uint8Array(hd.buffer), u); mt = 'audio/wav';
       }
-      b = new Blob([u], { type: mt }); mem[k] = b; store(k, b); fails = 0; offUntil = 0; return b;
+      b = new Blob([u], { type: mt }); mem[k] = b; store(k, b); fails = 0; offUntil = 0; state('server'); return b;
     } finally { clearTimeout(to); }
   }
   window._speak = function (text, onDone, fast) {
@@ -12068,10 +12082,10 @@ function acceptDPDPConsent() {
     fetchAudio(text).then(function (b) {
       try { if (cur) cur.pause(); } catch (e) {}
       var url = URL.createObjectURL(b); cur = new Audio(url); cur.onended = function () { URL.revokeObjectURL(url); done(); };
-      cur.onerror = function () { bad(); try { _wwLog('🔊 server voice could not play → phone voice'); } catch (e) {} dev(text, done); };
+      cur.onerror = function () { bad(); state('phone', 'could not play'); try { _wwLog('🔊 server voice could not play → phone voice'); } catch (e) {} dev(text, done); };
       var pr = cur.play(); if (pr && pr.catch) pr.catch(function (e) { try { _wwLog('🔊 play blocked (' + (e && e.name) + ') → phone voice'); } catch (e2) {} dev(text, done); });
       setTimeout(done, Math.max(4500, text.length * 150));
-    }).catch(function (e) { bad(); try { _wwLog('🔊 server voice failed (' + (e && e.message) + ') → phone voice'); } catch (e2) {} dev(text, done); });
+    }).catch(function (e) { bad(); state('phone', String((e && e.message) || 'failed').slice(0, 30)); try { _wwLog('🔊 server voice failed (' + (e && e.message) + ') → phone voice'); } catch (e2) {} dev(text, done); });
   };
   // warm the cache for the lines used most, a few seconds apart so the free quota isn't burst
   var warm = ['Yes?', 'Cancelled.', 'New task assigned.'];
