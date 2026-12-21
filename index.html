@@ -4762,7 +4762,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-M';
+var WW_BUILD = 'build 21Dec-N';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -10960,7 +10960,8 @@ function acceptDPDPConsent() {
     var p = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (s) { warm = { s: s }; return s; }, function (e) { warm = null; throw e; });
     warm = { p: p }; return p.then(use);
   };
-  window.__micRelease = function (s) { clearTimeout(warmT); warmT = setTimeout(function () { try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} if (warm && warm.s === s) warm = null; }, 30000); };
+  // the mic is let go straight away (a held mic stops the wake-word listener from hearing); a finger-down prewarm is dropped after 4 s if unused
+  window.__micRelease = function (s, wait) { clearTimeout(warmT); warmT = setTimeout(function () { try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} if (warm && warm.s === s) warm = null; }, wait || 0); };
   window.cloudListen = async function (toastEl) {
     var fallback = function (why) { say('☁️ ' + why + ' → phone recogniser'); try { toast('Server voice failed (' + why + '). Using the phone recogniser, which cannot assign to teammates by sentence.', 'error'); } catch (e) {} try { listenForCommand(toastEl); } catch (e) {} };
     var stream, rec, ctx;
@@ -11046,7 +11047,7 @@ function acceptDPDPConsent() {
   document.body.appendChild(b);
   function release() { busy = false; b.classList.remove('on'); b.textContent = '🎤'; }
   b.addEventListener('pointerdown', function () {
-    try { if (!busy && window.cloudReady && cloudReady() && window.__getMic) window.__getMic().then(function (s) { window.__micRelease(s); }, function () {}); } catch (e) {}
+    try { if (!busy && window.cloudReady && cloudReady() && window.__getMic) window.__getMic().then(function (s) { window.__micRelease(s, 4000); }, function () {}); } catch (e) {}
   });
   b.addEventListener('click', function () {
     if (busy) { window.__cloudAbort = true; try { _wwLog('tap → cancel'); } catch (e) {} return; }
