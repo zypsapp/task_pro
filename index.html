@@ -9,7 +9,8 @@
      would require a full refactor to external JS files.
      OPERATOR: add your GAS deployment URL to connect-src, e.g.:
        https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://cdn.sheetjs.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://wbcerrfhtoxrfocrimju.supabase.co https://script.google.com https://script.googleusercontent.com https://www.googleapis.com https://accounts.google.com https://api.anthropic.com https://www.googleapis.com/calendar; img-src 'self' data: blob:; object-src 'none'; base-uri 'self';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://cdn.sheetjs.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://wbcerrfhtoxrfocrimju.supabase.co https://script.google.com https://script.googleusercontent.com https://www.googleapis.com https://accounts.google.com https://api.anthropic.com https://www.googleapis.com/calendar; img-src 'self' data: blob:; object-src 'none'; base-uri 'self';">
+<script>try{if(window.top!==window.self){document.documentElement.style.display='none';window.top.location=window.self.location}}catch(e){document.documentElement.style.display='none'}</script>
 <link rel="icon" type="image/png" href="data:image/png;base64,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">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="manifest" href="manifest.json">
@@ -20,6 +21,12 @@
 <meta http-equiv="Expires" content="0">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Zyps Task Pro">
+<meta name="description" content="Zyps Task Pro: add tasks by voice in English or Hindi, get reminders, and assign work to your team. Built for salespeople and field teams in India.">
+<link rel="canonical" href="https://task.zypsapp.com/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Zyps Task Pro"><meta property="og:title" content="Zyps Task Pro: voice task manager for sales teams">
+<meta property="og:description" content="Say it, and it is a task. Voice in English or Hindi, reminders, and team task assignment."><meta property="og:url" content="https://task.zypsapp.com/"><meta property="og:image" content="https://task.zypsapp.com/icon-512.png">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="Zyps Task Pro"><meta name="twitter:description" content="Voice task manager for salespeople and field teams in India.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Zyps Task Pro","applicationCategory":"BusinessApplication","operatingSystem":"Android, iOS, Web","url":"https://task.zypsapp.com/","description":"Voice task manager with reminders and team task assignment for salespeople and field teams in India.","offers":{"@type":"Offer","price":"100","priceCurrency":"INR"}}</script>
 <title>Zyps Task Pro</title>
 <script>
 // Firebase removed — Supabase handles cloud sync (free, no credit card)
@@ -226,7 +233,7 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
     --accent2: #06b6d4;
     --gold: #f59e0b;
     --text: #e2e8f0;
-    --muted: #64748b;
+    --muted: #94a3b8;
     --success: #10b981;
     --danger: #ef4444;
     --warn: #f59e0b;
@@ -1013,6 +1020,13 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
   #auth-btn.synced { color: var(--success); }
   #auth-btn.synced::after { content: ''; position:absolute; top:4px; right:4px; width:7px; height:7px; background:var(--success); border-radius:50%; border:2px solid var(--bg); }
   #auth-btn { position:relative; }
+
+  /* ── 21Dec-AA quick wins from the design audit: bigger tap targets, contrast, room above the mic button ── */
+  .btn-sm, select.btn, #page-settings button, #page-settings select, #page-settings input:not([type=checkbox]):not([type=radio]) { min-height: 44px; }
+  .page { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+  input[type=checkbox] { width: 24px; height: 24px; }
+  :lang(hi), [lang=hi] { line-height: 1.55; }
+  body:has(input:focus, textarea:focus) #mic-fab { display: none; }
 </style>
 
 <!-- Google Identity Services for Drive sync -->
@@ -4775,7 +4789,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-Z';
+var WW_BUILD = 'build 21Dec-AA';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -4796,9 +4810,9 @@ function _wwLog(msg) {
       '<button onclick="event.stopPropagation();cycleBeepGap()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #7CFC9A;background:transparent;color:#7CFC9A;font:11px monospace">Gap: ' + (settings.beepGap || 5) + 's</button>' +
       '<button onclick="event.stopPropagation();cycleVoice()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #fff;background:transparent;color:#fff;font:11px monospace">Change voice</button>' +
       '<button onclick="event.stopPropagation();cycleTone()" style="margin-left:6px;padding:3px 8px;border-radius:6px;border:1px solid #fff;background:transparent;color:#fff;font:11px monospace">Tone</button></div>' +
-      _wwLines.slice().reverse().map(function(l){ return '<div>' + l + '</div>'; }).join('');
+      _wwLines.slice().reverse().map(function(l){ return '<div>' + esc(l) + '</div>'; }).join('');
     var st = document.getElementById('wake-word-status');
-    if (st) st.innerHTML = _wwLines.slice().reverse().map(function(l){ return '<div>' + l + '</div>'; }).join('');
+    if (st) st.innerHTML = _wwLines.slice().reverse().map(function(l){ return '<div>' + esc(l) + '</div>'; }).join('');
   } catch(e) {}
   try { console.log('[WW]', msg); } catch(e) {}
 }
@@ -5261,7 +5275,7 @@ function phoneVoiceUI() {
     var hi = vs.filter(function (v) { return /^hi/i.test(v.lang); });
     var fill = function (id, list, cur, lead) {
       var el = document.getElementById(id); if (!el) return;
-      el.innerHTML = '<option value="">' + lead + '</option>' + list.map(function (v, i) { var g = _vGender(v); return '<option value="' + v.name.replace(/"/g, '') + '">' + (i + 1) + '. ' + v.name.slice(0, 28) + ' (' + v.lang + ')' + (g ? ' ' + g : '') + '</option>'; }).join('');
+      el.innerHTML = '<option value="">' + lead + '</option>' + list.map(function (v, i) { var g = _vGender(v); return '<option value="' + esc(v.name) + '">' + (i + 1) + '. ' + esc(v.name.slice(0, 28)) + ' (' + esc(v.lang) + ')' + (g ? ' ' + g : '') + '</option>'; }).join('');
       el.value = cur || '';
     };
     fill('ph-voice', en, settings.ttsVoice, 'Voice: automatic');
@@ -5290,44 +5304,59 @@ function cycleVoice() {
   _speak('Yes? This is how I sound.');
 }
 
+var _speakGen = 0;
 function _speak(text, onDone) {
   var _fired = false;
   function _done() { if (_fired) return; _fired = true; if (onDone) { try { onDone(); } catch(e){ logError('speak onDone', e); } } }
   if (!window.speechSynthesis) { _done(); return; }
-  try {
-    window.speechSynthesis.cancel();
-    const _doSpeak = function() {
-      const u = new SpeechSynthesisUtterance(text);
-      var _hi = /[\u0900-\u097F]/.test(text);
-      u.lang   = _hi ? 'hi-IN' : 'en-IN';
-      u.rate   = _tone().r;
-      u.pitch  = _tone().p;
-      u.volume = _tone().v;
-      const indianVoice = _hi ? (_namedVoice(settings.ttsPhHi) || window.speechSynthesis.getVoices().find(function (v) { return /^hi/i.test(v.lang); }) || null) : _getIndianVoice();
-      if (indianVoice) u.voice = indianVoice;
-      var _started = false;
-      u.onstart = function () { _started = true; try { _wwLog('🔊 phone voice started' + (u.voice ? ' (' + u.voice.name + ')' : '')); } catch (e) {} };
-      u.onend = _done; u.onerror = function (ev) { try { _wwLog('🔊 phone voice error: ' + ((ev && ev.error) || '?')); } catch (e) {} _done(); };
-      window.speechSynthesis.speak(u);
-      // Android sometimes drops speech that starts right after the mic was released. If it has not started, try once more with the default voice.
-      setTimeout(function () {
-        if (_started || _fired) return;
-        try { _wwLog('🔊 phone voice did not start → retrying with default voice'); window.speechSynthesis.cancel(); var u2 = new SpeechSynthesisUtterance(text); u2.lang = u.lang; u2.rate = u.rate; u2.onstart = function () { _started = true; try { _wwLog('🔊 retry started'); } catch (e) {} }; u2.onend = _done; u2.onerror = _done; window.speechSynthesis.speak(u2); } catch (e) {}
-      }, 1300);
+  var ss = window.speechSynthesis, tries = 0, begun = false, hi = /[\u0900-\u097F]/.test(text);
+  function L(m) { try { _wwLog(m); } catch (e) {} }
+  function attempt(useVoice) {
+    tries++; var started = false, gen = ++_speakGen;
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = hi ? 'hi-IN' : 'en-IN'; u.rate = _tone().r; u.pitch = _tone().p; u.volume = _tone().v;
+    if (useVoice) {
+      var v = hi ? (_namedVoice(settings.ttsPhHi) || ss.getVoices().find(function (x) { return /^hi/i.test(x.lang); }) || null) : _getIndianVoice();
+      if (v) { try { u.voice = v; } catch (e) {} }
+    }
+    u.onstart = function () { if (gen !== _speakGen) return; started = true; L('🔊 phone voice started' + (u.voice ? ' (' + u.voice.name + ')' : ' (default voice)') + (tries > 1 ? ' [retry]' : '')); };
+    u.onend = function () { if (gen !== _speakGen) return; _done(); };
+    u.onerror = function (ev) {
+      if (gen !== _speakGen) return;           // an older utterance we cancelled ourselves: ignore
+      var er = (ev && ev.error) || '?'; L('🔊 phone voice error: ' + er);
+      if (er === 'canceled' || er === 'interrupted') { _done(); return; }
+      if (tries < 2) { setTimeout(function () { if (_fired) return; try { ss.cancel(); } catch (e) {} attempt(false); }, 250); } else _done();
     };
-    if (window.speechSynthesis.getVoices().length) {
-      _doSpeak();
-    } else {
-      window.speechSynthesis.onvoiceschanged = function() {
-        _cachedIndianVoice = null;
-        _doSpeak();
-      };
-      setTimeout(function(){ if (!window.speechSynthesis.speaking) _doSpeak(); }, 400);
+    L('🔊 speak "' + text.slice(0, 24) + '" voices=' + ss.getVoices().length + ' speaking=' + ss.speaking + ' pending=' + ss.pending);
+    try { ss.speak(u); } catch (e) { L('🔊 speak threw: ' + e); _done(); return; }
+    setTimeout(function () {                    // engine accepted it but never started: try once more with the default voice
+      if (gen !== _speakGen || started || _fired || tries >= 2) return;
+      L('🔊 phone voice did not start → retrying with default voice');
+      try { ss.cancel(); } catch (e) {}
+      attempt(false);
+    }, 1300);
+  }
+  function go() { if (begun) return; begun = true; setTimeout(function () { if (!_fired) attempt(true); }, 60); }
+  try {
+    ss.cancel();
+    if (ss.getVoices().length) go();
+    else {
+      try { ss.addEventListener('voiceschanged', go, { once: true }); } catch (e) {}
+      setTimeout(go, 400);
     }
     // Safety net: never leave the caller waiting if TTS events don't fire
-    setTimeout(_done, Math.max(3000, text.length * 90));
+    setTimeout(_done, Math.max(4200, text.length * 90));
   } catch(e) { _done(); }
 }
+// The first tap anywhere unlocks audio on Android (chime + speech need a user gesture after a relaunch)
+(function () {
+  function unlock() {
+    try { var AC = window.AudioContext || window.webkitAudioContext; if (AC) { window.__ac = window.__ac || new AC(); if (window.__ac.resume) window.__ac.resume(); } } catch (e) {}
+    try { if (window.speechSynthesis) { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } } catch (e) {}
+    ['pointerdown', 'touchstart', 'keydown'].forEach(function (t) { window.removeEventListener(t, unlock, true); });
+  }
+  ['pointerdown', 'touchstart', 'keydown'].forEach(function (t) { window.addEventListener(t, unlock, true); });
+})();
 // Voices load async on Chrome — reset cache when list updates
 if (window.speechSynthesis) {
   window.speechSynthesis.onvoiceschanged = () => { _cachedIndianVoice = null; };
@@ -5338,10 +5367,11 @@ function copyWakeLog() {
   try { navigator.clipboard.writeText(t).then(function () { toast('Log copied. Paste it in your message.', 'success'); }, function () { prompt('Copy this log', t); }); } catch (e) { prompt('Copy this log', t); }
 }
 function soundCheck() {
-  var n0 = _wwLines.length; _chime();
+  var mark = '#sc' + Date.now(); _wwLog(mark); _chime();
   setTimeout(function () { _speak('Yes?'); }, 500);
   setTimeout(function () {
-    var seen = _wwLines.slice(n0 > 40 ? 0 : n0).join(' ');
+    var at = _wwLines.map(function (l) { return l.indexOf(mark) >= 0; }).lastIndexOf(true);
+    var seen = _wwLines.slice(at < 0 ? 0 : at).join(' ');
     if (/phone voice started|retry started/.test(seen)) toast('Chime and voice both played.', 'success');
     else if (/error/.test(seen)) toast('Chime played, but the phone voice failed. Check Android Text-to-speech settings.', 'error');
     else toast('Chime played. The phone voice did not start. Install or choose another voice.', 'error');
@@ -5352,6 +5382,7 @@ function _chime() {
   try {
     var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     window.__ac = window.__ac || new AC(); var c = window.__ac; if (c.resume) c.resume();
+    try { _wwLog('🔔 chime ctx=' + c.state + ' activated=' + ((navigator.userActivation && navigator.userActivation.hasBeenActive) ? 'yes' : 'no')); } catch (e) {}
     var o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
     o.type = 'sine'; o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1175, t + 0.09);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
@@ -10908,10 +10939,20 @@ function acceptDPDPConsent() {
     if (h.indexOf('access_token=') < 0) return;
     var p = new URLSearchParams(h.slice(1));
     var at = p.get('access_token'), rt = p.get('refresh_token');
-    if (at) {
-      setSess({ access_token: at, refresh_token: rt, expires_at: Date.now() + (+p.get('expires_in') || 3600) * 1000, uid: parseJwt(at).sub, email: parseJwt(at).email });
-      history.replaceState(null, '', location.pathname + location.search);
+    // Only accept a token if THIS browser started a sign-in in the last 15 minutes (stops "sign in as the attacker" links),
+    // then confirm it with the server and take the email from the server's answer, never from the unsigned token.
+    var pend = 0; try { pend = +localStorage.getItem('dcp_oauth_pending') || 0; } catch (e) {}
+    history.replaceState(null, '', location.pathname + location.search);
+    if (at && pend && Date.now() - pend < 15 * 60 * 1000 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(at)) {
+      try { localStorage.removeItem('dcp_oauth_pending'); } catch (e) {}
+      var exp = Date.now() + (+p.get('expires_in') || 3600) * 1000;
+      var sub0 = String(parseJwt(at).sub || ''); setSess({ access_token: at, refresh_token: rt, expires_at: exp, uid: /^[0-9a-f-]{36}$/i.test(sub0) ? sub0 : '', email: '' });
       window.__cloudJustSignedIn = true; try { localStorage.removeItem('dcp_auth_err'); } catch (e) {}
+      fetch(URL_ + '/auth/v1/user', { headers: { apikey: ANON, Authorization: 'Bearer ' + at } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (u) {
+        var cur = sess();
+        if (u && u.id && cur && cur.access_token === at) { cur.uid = u.id; cur.email = String(u.email || '').slice(0, 200); setSess(cur); try { cloudRender(); } catch (e) {} }
+        else if (cur && cur.access_token === at) { try { localStorage.removeItem(SK); cloudRender(); } catch (e) {} }
+      }).catch(function () {});
     }
   })();
   async function token() {
@@ -10935,6 +10976,7 @@ function acceptDPDPConsent() {
   // ── sign-in + licence ──
   window.cloudSignIn = function () {
     try { localStorage.removeItem('dcp_auth_err'); } catch (e) {}
+    try { localStorage.setItem('dcp_oauth_pending', String(Date.now())); } catch (e) {}
     location.href = URL_ + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + '/');
   };
   window.cloudSignOut = function () { localStorage.removeItem(SK); localStorage.removeItem(LK); cloudRender(); note('Signed out of cloud'); };
@@ -10952,7 +10994,7 @@ function acceptDPDPConsent() {
   window.cloudRender = function () {
     var el = document.getElementById('cloud-status-box'); if (!el) return;
     var s = sess(), linked = lg(LK) === '1';
-    el.innerHTML = !s ? 'Not signed in.' : ('Signed in as <b>' + (s.email || '') + '</b><br>' + (linked ? '✅ Licence linked. Cloud voice, sync and reminders are on.' : '⚠️ Licence not linked yet.'));
+    el.innerHTML = !s ? 'Not signed in.' : ('Signed in as <b>' + esc(s.email || '') + '</b><br>' + (linked ? '✅ Licence linked. Cloud voice, sync and reminders are on.' : '⚠️ Licence not linked yet.'));
     var b = function (id, show) { var x = document.getElementById(id); if (x) x.style.display = show ? '' : 'none'; };
     b('cloud-btn-in', !s); b('cloud-btn-act', !!s && !linked); b('cloud-btn-push', !!s); b('cloud-btn-out', !!s);
   };
@@ -11101,6 +11143,8 @@ function acceptDPDPConsent() {
       fallback('error ' + (e && e.message));
     }
   };
+  // After any cloud command, bring the wake-word listener back (it was never restarted, so the second wake attempt failed)
+  (function () { var raw = window.cloudListen; window.cloudListen = async function (t) { try { return await raw(t); } finally { try { if (wakeWordActive) _scheduleWakeRestart(2500); } catch (e) {} } }; })();
 
   window.__sb = { api: api, sess: sess, URL: URL_ };
   // ── start-up ──
@@ -12839,6 +12883,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
       '<button style="' + BTN + 'background:none;color:var(--muted,#9aa6b8);font-size:12px;font-weight:500;margin-top:18px" onclick="joinCancel()">This is not for me, open the normal app</button>');
   }
   window.joinGoogle = function (other) {
+    try { localStorage.setItem('dcp_oauth_pending', String(Date.now())); } catch (e) {}
     var j = J() || {}, u = SBU + '/auth/v1/authorize?provider=google&prompt=select_account&redirect_to=' + encodeURIComponent(location.origin + '/');
     if (j.e && !other) u += '&login_hint=' + encodeURIComponent(j.e);
     lsd('dcp_auth_err'); location.href = u;
