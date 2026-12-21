@@ -4762,7 +4762,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-C';
+var WW_BUILD = 'build 21Dec-D';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -12332,6 +12332,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   var S = function () { return window.__sb; };
   var IN = 'width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:14px;font-family:inherit;box-sizing:border-box;';
   var BL = { q: null, code: '' };
+  function note(m, t) { try { toast(m, t || 'info'); } catch (e) {} }
   var ERR = { coupon_invalid: 'This code is not valid or has run out.', coupon_used: 'You have already used this code.', coupon_wrong_plan: 'This code is not for this plan.', coupon_needs_checkout: 'Use this code when you pay.', amount_too_small: 'The amount after the discount is too small. Try a different code.',
     referral_not_found: 'No one has this referral code.', referral_self: 'You cannot use your own code.', referral_already_set: 'You have already added a referral code.', referral_too_late: 'Referral codes can only be added before your first payment.', referral_same_team: 'Referrals do not count between people in the same team.' };
   function rs(p) { return '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 }); }
@@ -12422,12 +12423,14 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     if (ph) { try { localStorage.setItem('dcp_bill_phone', ph); } catch (e) {} }
     var btn = document.getElementById('bl-pay'); if (btn) { btn.disabled = true; btn.textContent = 'Please wait…'; }
     try {
-      var r = await S().api('/functions/v1/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: k, seats: n, period: p, phone: ph || '9999999999', coupon: BL.code || undefined }) });
+      var slow = setTimeout(function () { if (btn && btn.disabled) { btn.textContent = 'Still working… do not tap again'; } }, 8000);
+      var r = await Promise.race([S().api('/functions/v1/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: k, seats: n, period: p, phone: ph || '9999999999', coupon: BL.code || undefined }) }), new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 40000); })]);
+      clearTimeout(slow);
       var j = await r.json();
-      if (j.free) { note('✅ Done. Your plan is active.', 'success'); billRender(); return; }
+      if (j.free) { if (btn) { btn.disabled = false; btn.textContent = 'Activated'; } note('✅ Done. Your plan is active.', 'success'); try { await billRender(); } catch (e2) {} return; }
       if (!r.ok || !j.link_url) { var m = { bad_phone: 'Check the mobile number', too_many_attempts: 'Too many attempts. Try again in an hour.', cashfree_refused: 'The payment page could not be created (' + (j.code || '') + ')' }; throw new Error(m[j.error] || ERR[j.error] || j.error || ('error ' + r.status)); }
       location.href = j.link_url;
-    } catch (e) { note('Payment: ' + e.message, 'error'); if (btn) { btn.disabled = false; btn.textContent = free ? 'Activate for free' : 'Pay securely'; } }
+    } catch (e) { if (e.message === 'timeout') { e = new Error('No reply yet. Your plan may already be active. Reopen Settings to check before trying again'); try { billRender(); } catch (e3) {} } note('Payment: ' + e.message, 'error'); if (btn) { btn.disabled = false; btn.textContent = free ? 'Activate for free' : 'Pay securely'; } }
   };
 
   // ---- receipts ----
