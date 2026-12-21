@@ -248,12 +248,13 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
     position: fixed; inset: 0; z-index: 9999;
     background: var(--bg);
     display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
-    gap: 24px;
+    align-items: center; justify-content: safe center;
+    gap: clamp(8px, 2.2dvh, 24px); overflow-y: auto; padding: 12px 0;
+    --k: clamp(56px, 11.5dvh, 96px);
   }
   .pin-logo {
     display: flex; align-items: center; gap: 10px;
-    margin-bottom: 32px;
+    margin-bottom: clamp(4px, 2dvh, 32px);
   }
   .pin-logo .logo-icon { width:56px; height:56px; background:#fff; border-radius:12px; overflow:hidden; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 10px rgba(0,0,0,0.3); flex-shrink:0; }
   .pin-logo h1 { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; }
@@ -265,9 +266,9 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
     transition: all 0.2s;
   }
   .pin-dot.filled { background: var(--accent); border-color: var(--accent); }
-  .pin-keypad { display: grid; grid-template-columns: repeat(3, 96px); gap: 12px; justify-content: center; }
+  .pin-keypad { display: grid; grid-template-columns: repeat(3, var(--k, 96px)); gap: clamp(8px, 1.6dvh, 12px); justify-content: center; }
   .pin-key {
-    width: 96px; height: 96px; border-radius: 50%;
+    width: var(--k, 96px); height: var(--k, 96px); border-radius: 50%;
     border: 1px solid var(--border);
     background: var(--card);
     color: var(--text); font-size: 20px; font-weight: 600;
@@ -4316,6 +4317,7 @@ function taskCard(t, showDate) {
       </div>
       ${more ? `<div class="tcard-more">${more}</div>` : ''}
       <div class="tcard-actions">
+        <button class="btn btn-done btn-sm ${isDone ? 'undo' : ''}" onclick="quickDone(${realIdx})">${isDone ? '↩ Reopen' : '✓ Mark done'}</button>
         ${isDone ? '' : `<button class="btn btn-secondary btn-sm" onclick="snoozeTask(${realIdx})">⏰ Snooze</button>`}
         ${t.teamTaskId ? (()=>{ const c = window.teamCm ? teamCm(t.teamTaskId) : {n:0,u:0}; return isDone ? `<button class="btn btn-secondary btn-sm" disabled style="opacity:.45" title="Task is done">💬 Reply</button>` : `<button class="btn btn-secondary btn-sm" onclick="teamReply('${esc(t.teamTaskId)}')">💬 Reply${c.n ? ' (' + c.n + ')' : ''}${c.u ? ' 🔴' : ''}</button>`; })() : ''}
         <button class="btn btn-secondary btn-sm" onclick="repeatTask(${realIdx})">🔁 ${({daily:'Daily',weekdays:'Weekdays',weekly:'Weekly',monthly:'Monthly'})[t.repeat]||'Repeat'}</button>
@@ -4323,7 +4325,6 @@ function taskCard(t, showDate) {
         <button class="btn btn-secondary btn-sm" onclick="editTask(${realIdx})">✏️ Edit</button>
       </div>
     </div>
-    <button class="tcard-check ${isDone ? 'on' : ''}" onclick="quickDone(${realIdx})" aria-label="${isDone ? 'Mark not done' : 'Mark done'}">${isDone ? '↩ Reopen' : '✓ Mark done'}</button>
     <span class="tcard-chev">▼</span>
   </div>`;
 }
@@ -4761,7 +4762,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-J';
+var WW_BUILD = 'build 21Dec-K';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -8073,7 +8074,12 @@ function getLicenseStatus() {
     const fresh = Date.now() - (+localStorage.getItem('dcp_ent_at') || 0) < 3 * 864e5;
     const localOk = key && exp && new Date(exp) > new Date();
     if (en && fresh && (en.team || en.personal) && !localOk)
+    {
+      const su = localStorage.getItem('dcp_srv_until'), sp = localStorage.getItem('dcp_srv_plan') || 'personal';
+      const sd = su && !isNaN(new Date(su)) && new Date(su) > new Date();
+      if (en.personal && sd) return { valid: true, plan: sp, daysLeft: Math.ceil((new Date(su) - new Date()) / 86400000), key: 'SERVER', expiresAt: su, teamOnly: false, trialUsed: false };
       return { valid: true, plan: en.personal ? 'server' : 'teams-member', daysLeft: 999, key: 'SERVER', expiresAt: null, teamOnly: !!(en.team && !en.personal), trialUsed: false };
+    }
   } catch (e) {}
   if ((!key || !exp) && localStorage.getItem('dcp_team_only') === '1' && Date.now() - (+localStorage.getItem('dcp_ent_at') || 0) < 7 * 864e5)
     return { valid: true, plan: 'teams-member', daysLeft: 999, key: 'TEAM', expiresAt: null, teamOnly: true, trialUsed: false };
@@ -8911,9 +8917,16 @@ function _loadMyPlan() {
     return;
   }
 
-  const planName  = lic.plan === 'trial' ? '7-Day Free Trial'
+  if (!lic.expiresAt) {
+    nameEl.textContent = lic.teamOnly ? 'Team seat' : 'Plan active'; expiryEl.textContent = lic.teamOnly ? 'Covered by your host\u2019s plan' : 'Open Plan & billing below for the date';
+    badgeEl.textContent = 'Active'; badgeEl.style.cssText = 'padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;background:#10b98122;color:#10b981';
+    if (barEl) { barEl.style.width = '100%'; barEl.style.background = '#10b981'; }
+    if (daysEl) daysEl.textContent = 'Active, synced with your Google account';
+    return;
+  }
+  const planName  = lic.plan === 'trial' ? '14-Day Free Trial'
     : lic.plan.charAt(0).toUpperCase() + lic.plan.slice(1) + ' Plan';
-  const totalDays = lic.plan === 'trial' ? 7 : lic.plan === 'quarterly' ? 90 : lic.plan === 'annual' ? 365 : 30;
+  const totalDays = lic.plan === 'trial' ? 14 : lic.plan === 'quarterly' ? 90 : lic.plan === 'annual' ? 365 : 30;
   const pct       = Math.max(3, Math.min(100, Math.round((lic.daysLeft / totalDays) * 100)));
   const colour    = pct > 50 ? '#10b981' : pct > 15 ? '#f59e0b' : '#ef4444';
   const expDate   = new Date(lic.expiresAt).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' });
@@ -9672,11 +9685,11 @@ function renderRenewalBar() {
   if (!bar || !fill) return;
 
   const lic = getLicenseStatus();
-  if (!lic.valid || lic.teamOnly) { bar.style.display = 'none'; return; }
+  if (!lic.valid || lic.teamOnly || !lic.expiresAt) { bar.style.display = 'none'; return; }
 
   bar.style.display = 'block';
 
-  const totalDays = lic.plan === 'trial' ? 7 : lic.plan === 'quarterly' ? 90 : lic.plan === 'annual' ? 365 : 30;
+  const totalDays = lic.plan === 'trial' ? 14 : lic.plan === 'quarterly' ? 90 : lic.plan === 'annual' ? 365 : 30;
   const daysLeft  = lic.daysLeft || 0;
   const pct       = Math.max(2, Math.min(100, Math.round((daysLeft / totalDays) * 100)));
 
@@ -12107,6 +12120,11 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   }
   window.addEventListener('load', function () { setTimeout(start, 600); });
 })();
+// keep the server plan date fresh for the plan bar
+(function () {
+  async function pull() { try { if (window.billRender && window.__sb && __sb.sess && __sb.sess()) { var r = await __sb.api('/rest/v1/rpc/my_billing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); var b = await r.json(); if (b && b.active && b.expires) { localStorage.setItem('dcp_srv_until', b.expires); localStorage.setItem('dcp_srv_plan', b.plan || ''); } else if (b && !b.active) { localStorage.removeItem('dcp_srv_until'); localStorage.removeItem('dcp_srv_plan'); } try { _loadMyPlan(); renderRenewalBar(); } catch (e) {} } } catch (e) {} }
+  window.addEventListener('load', function () { setTimeout(pull, 3500); });
+})();
 // last-opened ping for teams (hosts see it in People)
 (function () {
   function ping() { try { if (window.__sb && __sb.sess && __sb.sess()) __sb.api('/rest/v1/rpc/touch_seen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(function () {}); } catch (e) {} }
@@ -12398,6 +12416,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     if (!S() || !S().sess || !S().sess()) { el.innerHTML = 'Sign in with Google (Team Bubble tab) to see plans and pay.'; var rb0 = document.getElementById('ref-body'); if (rb0) rb0.textContent = 'Sign in with Google to get your referral code.'; return; }
     var b; try { b = await rpc('my_billing'); } catch (e) { el.textContent = 'Could not load billing: ' + e.message; return; }
     billStrip(b);
+    try { if (b && b.active && b.expires) { localStorage.setItem('dcp_srv_until', b.expires); localStorage.setItem('dcp_srv_plan', b.plan || ''); } else { localStorage.removeItem('dcp_srv_until'); localStorage.removeItem('dcp_srv_plan'); } } catch (e0) {}
     try {
       if (b && b.trial_available && !b.active && localStorage.getItem('dcp_license_plan') === 'trial' && !localStorage.getItem('dcp_auto_trial_done')) {
         localStorage.setItem('dcp_auto_trial_done', '1'); await rpc('start_trial'); b = await rpc('my_billing');
