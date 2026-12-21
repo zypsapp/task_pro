@@ -4302,7 +4302,7 @@ function taskCard(t, showDate) {
     t.followup ? '🔁 Follow-up ' + esc(t.followup) : '', t.nextAction ? '➡️ ' + esc(t.nextAction) : '',
     t.comments ? '💬 ' + esc(t.comments) : ''
   ].filter(Boolean).join('<br>');
-  return `<div class="tcard ${t.isPersonal ? 'personal' : ''} ${late ? 'late' : ''} ${isDone ? 'done' : ''}" ${(t.teamTaskId && /^#[0-9a-fA-F]{6}$/.test(t.teamColor || '')) ? 'style="border-left:4px solid ' + t.teamColor + '"' : ''} onclick="toggleCard(event,this)">
+  return `<div class="tcard ${t.isPersonal ? 'personal' : ''} ${late ? 'late' : ''} ${isDone ? 'done' : ''}" ${(t.teamTaskId && /^#[0-9a-fA-F]{6}$/.test(t.teamColor || '')) ? 'style="border-left:4px solid ' + t.teamColor + '"' : ''} onclick="toggleCard(event,this)" data-idx="${realIdx}">
     <div class="tcard-time"><b>${_fmtTime(t)}</b><span>${_fmtAmPm(t)}${dateTxt ? (t.time ? '<br>' : '') + dateTxt : ''}</span></div>
     <div class="tcard-body">
       <div class="tcard-title">${esc(title)}</div>
@@ -4316,7 +4316,6 @@ function taskCard(t, showDate) {
       </div>
       ${more ? `<div class="tcard-more">${more}</div>` : ''}
       <div class="tcard-actions">
-        <button class="btn btn-done btn-sm ${isDone ? 'undo' : ''}" onclick="quickDone(${realIdx})">${isDone ? '↩ Reopen' : '✓ Done'}</button>
         ${isDone ? '' : `<button class="btn btn-secondary btn-sm" onclick="snoozeTask(${realIdx})">⏰ Snooze</button>`}
         ${t.teamTaskId ? (()=>{ const c = window.teamCm ? teamCm(t.teamTaskId) : {n:0,u:0}; return isDone ? `<button class="btn btn-secondary btn-sm" disabled style="opacity:.45" title="Task is done">💬 Reply</button>` : `<button class="btn btn-secondary btn-sm" onclick="teamReply('${esc(t.teamTaskId)}')">💬 Reply${c.n ? ' (' + c.n + ')' : ''}${c.u ? ' 🔴' : ''}</button>`; })() : ''}
         <button class="btn btn-secondary btn-sm" onclick="repeatTask(${realIdx})">🔁 ${({daily:'Daily',weekdays:'Weekdays',weekly:'Weekly',monthly:'Monthly'})[t.repeat]||'Repeat'}</button>
@@ -4762,7 +4761,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-I';
+var WW_BUILD = 'build 21Dec-J';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -7950,13 +7949,22 @@ function toggleCard(ev, el) {
   if (ev.target.closest('button, a, input, select, textarea')) return;
   el.classList.toggle('open');
 }
-function quickDone(idx) {
+function quickDone(idx, skipAsk) {
   if (!tasks[idx]) return;
+  if (!skipAsk && tasks[idx].teamTaskId && tasks[idx].status !== 'Done' && !confirm('Mark this team task as done? Your host will be told.')) return;
   tasks[idx].status = tasks[idx].status === 'Done' ? 'Pending' : 'Done';
   if (tasks[idx].status === 'Done') _celebrateDone();
   saveTasks(); renderToday(); renderAll(); renderStats();
   updateHeaderDate();
 }
+(function () {
+  var sx = 0, sy = 0, el = null;
+  document.addEventListener('touchstart', function (e) { var c = e.target.closest && e.target.closest('.tcard[data-idx]'); if (!c || e.touches.length !== 1) { el = null; return; } el = c; sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (!el) return; var t = e.changedTouches[0], dx = t.clientX - sx, dy = Math.abs(t.clientY - sy), c = el; el = null;
+    if (dx > 110 && dy < 35 && !c.classList.contains('done')) { var i = +c.getAttribute('data-idx'); if (!isNaN(i)) quickDone(i); }
+  }, { passive: true });
+})();
 function statusBadge(s) {
   const m={'Pending':'badge-gold','In Progress':'badge-cyan','Done':'badge-green','Follow-up':'badge-blue','Cancelled':'badge-gray'};
   return `<span class="badge ${m[s]||'badge-gray'}">${esc(s)||'—'}</span>`;
