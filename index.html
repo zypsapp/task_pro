@@ -505,8 +505,8 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
   .tcard.open .tcard-chev { transform:rotate(180deg); }
   .btn-done { background:var(--success); color:#fff; border:none; font-weight:700; }
   .btn-done.undo { background:transparent; color:var(--muted); border:1px solid var(--border); }
-  .tcard-check { width:30px; height:30px; border-radius:50%; border:2px solid var(--muted); background:transparent; cursor:pointer; flex-shrink:0; color:#fff; font-size:13px; display:flex; align-items:center; justify-content:center; }
-  .tcard-check.on { background:var(--success); border-color:var(--success); }
+  .tcard-check { align-self:flex-start; border-radius:18px; border:1.5px solid var(--success); background:rgba(34,197,94,.10); cursor:pointer; flex-shrink:0; color:var(--success); font:700 11px Sora,system-ui,sans-serif; padding:7px 10px; white-space:nowrap; display:flex; align-items:center; gap:4px; }
+  .tcard-check.on { background:var(--surface); border-color:var(--muted); color:var(--muted); }
 
   /* ── Lean mode (default): hide the advanced stuff, keep the essentials ── */
   body.lean #team-logo-banner { display:none !important; }
@@ -4324,7 +4324,7 @@ function taskCard(t, showDate) {
         <button class="btn btn-secondary btn-sm" onclick="editTask(${realIdx})">✏️ Edit</button>
       </div>
     </div>
-    <button class="tcard-check ${isDone ? 'on' : ''}" onclick="quickDone(${realIdx})" aria-label="${isDone ? 'Mark not done' : 'Mark done'}">${isDone ? '✓' : ''}</button>
+    <button class="tcard-check ${isDone ? 'on' : ''}" onclick="quickDone(${realIdx})" aria-label="${isDone ? 'Mark not done' : 'Mark done'}">${isDone ? '↩ Reopen' : '✓ Mark done'}</button>
     <span class="tcard-chev">▼</span>
   </div>`;
 }
@@ -4762,7 +4762,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-H';
+var WW_BUILD = 'build 21Dec-I';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
