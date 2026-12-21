@@ -4762,7 +4762,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-K';
+var WW_BUILD = 'build 21Dec-L';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -10950,10 +10950,21 @@ function acceptDPDPConsent() {
   };
 
   // ── server voice: record → /voice → task ──
+  // mic stays warm for 30 s after use so the next tap listens at once; first tap starts the mic on finger-down
+  var warm = null, warmT = null;
+  window.__getMic = function () {
+    var use = function (s) { clearTimeout(warmT); return s; };
+    if (warm && warm.s && warm.s.getAudioTracks().some(function (t) { return t.readyState === 'live'; })) return Promise.resolve(use(warm.s));
+    if (warm && warm.p) return warm.p.then(use);
+    var p = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (s) { warm = { s: s }; return s; }, function (e) { warm = null; throw e; });
+    warm = { p: p }; return p.then(use);
+  };
+  window.__micRelease = function (s) { clearTimeout(warmT); warmT = setTimeout(function () { try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} if (warm && warm.s === s) warm = null; }, 30000); };
   window.cloudListen = async function (toastEl) {
     var fallback = function (why) { say('☁️ ' + why + ' → phone recogniser'); try { listenForCommand(toastEl); } catch (e) {} };
     var stream, rec, ctx;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    var tTap = Date.now();
+    try { stream = await window.__getMic(); }
     catch (e) { return fallback('mic denied'); }
     try {
       var mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].filter(function (m) { return window.MediaRecorder && MediaRecorder.isTypeSupported(m); })[0];
@@ -10966,6 +10977,7 @@ function acceptDPDPConsent() {
       window.__cloudAbort = false;
       if (toastEl) { toastEl.onclick = function () { window.__cloudAbort = true; }; }
       rec.start(250);
+      try { navigator.vibrate && navigator.vibrate(40); var sp = toastEl && toastEl.querySelector('span'); if (sp) sp.textContent = 'Speak now… tap to cancel'; say('☁️ mic ready in ' + (Date.now() - tTap) + ' ms'); } catch (e) {}
       await new Promise(function (res) {
         var iv = setInterval(function () {
           an.getByteTimeDomainData(buf); var m = 0;
@@ -10974,7 +10986,7 @@ function acceptDPDPConsent() {
           if (window.__cloudAbort || now - t0 > 14000 || (spoke && now - lastVoice > 1700) || (!spoke && now - t0 > 6000)) { clearInterval(iv); res(); }
         }, 100);
       });
-      rec.stop(); await done; stream.getTracks().forEach(function (t) { t.stop(); }); try { ctx.close(); } catch (e) {}
+      rec.stop(); await done; window.__micRelease(stream); try { ctx.close(); } catch (e) {}
       if (toastEl) toastEl.remove();
       document.getElementById('wake-indicator') && document.getElementById('wake-indicator').classList.remove('heard');
       if (window.__cloudAbort) { say('☁️ cancelled'); return; }
@@ -11008,7 +11020,7 @@ function acceptDPDPConsent() {
         try { _speak(k.reply || 'Done'); } catch (e) {}
       } else if (j.transcript) { _runVoiceCommand(j.transcript); }
     } catch (e) {
-      try { stream && stream.getTracks().forEach(function (t) { t.stop(); }); } catch (x) {}
+      try { stream && window.__micRelease(stream); } catch (x) {}
       fallback('error ' + (e && e.message));
     }
   };
@@ -11032,6 +11044,9 @@ function acceptDPDPConsent() {
   b.id = 'mic-fab'; b.type = 'button'; b.setAttribute('aria-label', 'Tap to talk'); b.textContent = '🎤';
   document.body.appendChild(b);
   function release() { busy = false; b.classList.remove('on'); b.textContent = '🎤'; }
+  b.addEventListener('pointerdown', function () {
+    try { if (!busy && window.cloudReady && cloudReady() && window.__getMic) window.__getMic().then(function (s) { window.__micRelease(s); }, function () {}); } catch (e) {}
+  });
   b.addEventListener('click', function () {
     if (busy) { window.__cloudAbort = true; try { _wwLog('tap → cancel'); } catch (e) {} return; }
     var resume = false; try { if (wakeWordActive) { resume = true; stopWakeWordListener(); } } catch (e) {}
@@ -11039,7 +11054,7 @@ function acceptDPDPConsent() {
     var old = document.getElementById('wake-active-toast'); if (old) old.remove();
     var t = document.createElement('div');
     t.id = 'wake-active-toast'; t.className = 'wake-toast';
-    t.innerHTML = '<div class="wake-toast-bars"><div class="wake-toast-bar"></div><div class="wake-toast-bar"></div><div class="wake-toast-bar"></div><div class="wake-toast-bar"></div></div><span>Listening… tap to cancel</span>';
+    t.innerHTML = '<div class="wake-toast-bars"><div class="wake-toast-bar"></div><div class="wake-toast-bar"></div><div class="wake-toast-bar"></div><div class="wake-toast-bar"></div></div><span>Getting the mic ready…</span>';
     document.body.appendChild(t);
     var go = (window.cloudReady && cloudReady()) ? cloudListen(t) : Promise.resolve(listenForCommand(t));
     var ended = function () { setTimeout(function () { release(); if (resume) { try { startWakeWordListener(); } catch (e) {} } }, 600); };
