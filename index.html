@@ -2457,7 +2457,7 @@ document.addEventListener('DOMContentLoaded', function() {
               <button class="btn btn-primary btn-sm" onclick="saveWakeWordSettings()">💾 Save Wake Word</button>
               <button class="btn btn-secondary btn-sm" onclick="testWakeWord()">🎤 Test It Now</button>
               <button class="btn btn-secondary btn-sm" onclick="cycleVoice()">🔊 Change Voice</button>
-              <select class="btn btn-secondary btn-sm" onchange="settings.ttsSrvVoice=this.value;safeSave('dcp_settings',JSON.stringify(settings));_speak('Yes? This is how I sound.')" aria-label="Voice"><option value="Kore">Voice: Woman (Kore)</option><option value="Aoede">Voice: Woman (Aoede)</option><option value="Puck">Voice: Man (Puck)</option><option value="Charon">Voice: Man (Charon)</option></select>
+              <select class="btn btn-secondary btn-sm" onchange="settings.ttsSrvVoice=this.value;safeSave('dcp_settings',JSON.stringify(settings));window.__ttsHydrate&&__ttsHydrate();_speak('Yes? This is how I sound.')" aria-label="Voice"><optgroup label="Women"><option value="Kore">Kore - firm</option><option value="Aoede">Aoede - breezy</option><option value="Leda">Leda - youthful</option><option value="Sulafat">Sulafat - warm</option><option value="Achernar">Achernar - soft</option><option value="Vindemiatrix">Vindemiatrix - gentle</option><option value="Zephyr">Zephyr - bright</option></optgroup><optgroup label="Men"><option value="Puck">Puck - upbeat</option><option value="Charon">Charon - calm</option><option value="Orus">Orus - firm</option><option value="Achird">Achird - friendly</option><option value="Sadaltager">Sadaltager - knowledgeable</option></optgroup></select>
               <select class="btn btn-secondary btn-sm" onchange="settings.ttsPace=this.value;safeSave('dcp_settings',JSON.stringify(settings));_speak('Yes? This is how fast I speak.')" aria-label="Speed"><option value="slow">Speed: Slow</option><option value="normal">Speed: Normal</option><option value="fast">Speed: Fast</option></select>
               <button class="btn btn-secondary btn-sm" id="srv-tts-btn" onclick="settings.serverTts=(settings.serverTts===false);safeSave('dcp_settings',JSON.stringify(settings));this.textContent='🇮🇳 Indian voice: '+(settings.serverTts===false?'Off':'On');toast(settings.serverTts===false?'Using this phone\'s voice':'Indian voice on (needs internet + sign-in)','info')">🇮🇳 Indian voice: toggle</button>
               <button class="btn btn-secondary btn-sm" onclick="cycleTone()">🎚️ Tone</button>
@@ -5314,7 +5314,7 @@ function onWakeWordHeard() {
   _wtRef = wt;
   _speak("Yes?", function() {
     setTimeout(function() { _wwLog('listening for command…'); (window.cloudReady && cloudReady()) ? cloudListen(_wtRef) : listenForCommand(_wtRef); }, 250);
-  });
+  }, true);
 
   // Listen for the command only AFTER "Yes?" has finished playing, otherwise the
   // mic starts while the speaker is talking and the command is never captured.
@@ -5376,7 +5376,7 @@ function listenForCommand(toastEl) {
     if (toastEl) { try { toastEl.remove(); } catch(ex){} toastEl = null; }
     var indicator = document.getElementById('wake-indicator');
     if (indicator) { indicator.classList.remove('heard'); indicator.classList.add('listening'); }
-    _speak('Cancelled.');
+    _speak(readBack('cancel', { hi: false }));
     _scheduleWakeRestart(1200);
   }
 
@@ -5814,13 +5814,8 @@ function processVoiceCommand(cmd) {
 
       // Audio confirmation — driver hears task was saved without looking at screen
       (function() {
-        const _spokenContact = contactName || 'Task';
-        const _spokenAgenda  = taskAgenda  || '';
-        const _spokenTime    = alarmSet ? ' at ' + _fmt12(time) : '';
-        const _spokenDate    = date
-          ? ' on ' + new Date(date + 'T12:00:00').toLocaleDateString('en-IN', {weekday:'long'})
-          : ' for today';
-        _speak('Task saved. ' + _spokenContact + '. ' + _spokenAgenda + _spokenDate + _spokenTime + '.');
+        var _sw = ((taskAgenda ? taskAgenda + ' ' : '') + (contactName || '')).trim() || 'Task';
+        _speak(readBack('own', { what: _sw + (orgName ? ' at ' + orgName : ''), when: spokenWhen(date, time, __hiOf(_sw)) }));
       })();
 
       return;
@@ -9962,7 +9957,7 @@ function _applyTeamLogo(logoUrl, orgName) {
   } else {
     // No customer logo — show Zyps logo in banner (always visible)
     const zypsLogoEl = document.querySelector('.logo-small img');
-    const zypsLogoSrc = zypsLogoEl ? zypsLogoEl.src : '';
+    const zypsLogoSrc = window.__zypsOrigLogo || (zypsLogoEl ? zypsLogoEl.src : '');
     if (img && zypsLogoSrc)   { img.src = zypsLogoSrc; }
     if (label) label.textContent = 'Zyps Task Pro';
     banner.style.display = 'flex';
@@ -10940,11 +10935,12 @@ function acceptDPDPConsent() {
     try {
       if (silent === true && !(window.Notification && Notification.permission === 'granted')) return;
       if (!('serviceWorker' in navigator) || !('PushManager' in window)) return note('This browser cannot do push reminders', 'error');
+      if (Notification.permission === 'denied') return note('Notifications are blocked. Chrome menu, Site settings, Notifications, task.zypsapp.com, Allow.', 'error');
       if ((await Notification.requestPermission()) !== 'granted') return note('Allow notifications to get reminders', 'error');
-      var reg = await navigator.serviceWorker.ready;
+      var reg = await Promise.race([navigator.serviceWorker.ready, new Promise(function (_, rj) { setTimeout(function () { rj(new Error('background service not ready. Reload the app')); }, 8000); })]);
       var sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(VAPID_PUB) });
       var j = sub.toJSON(), s = sess();
-      var r = await api('/rest/v1/push_subscriptions?on_conflict=endpoint', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates' }, body: JSON.stringify({ user_id: s.uid, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }) });
+      var r = await api('/rest/v1/rpc/register_push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth }) });
       if (r.ok) { try { localStorage.setItem('dcp_push_on', '1'); } catch (x) {} try { teamRender && teamRender(); } catch (x) {} }
       if (!(silent === true && r.ok)) note(r.ok ? 'Reminders will arrive even when the app is closed' : 'Could not save reminder setup (' + r.status + ')', r.ok ? 'success' : 'error');
     } catch (e) { note('Reminder setup failed: ' + e.message, 'error'); }
@@ -11002,7 +10998,7 @@ function acceptDPDPConsent() {
       say('☁️ heard: "' + (j.transcript || '') + '"'); try { if (j.transcript) toast('☁️ Server heard: ' + j.transcript, 'info'); } catch (e) {}
       var k = j.task;
       if (j.error === 'personal_plan_required') { note('With the Teams plan, voice can assign tasks to teammates only, e.g. “Assign call Sumit to Meena at 4”. Get a personal plan for your own tasks.', 'info'); return; }
-      if (k && k.intent === 'cancel') { note('Cancelled'); return; }
+      if (k && k.intent === 'cancel') { note('Cancelled'); try { _speak(readBack('cancel', { hi: __hiOf(j.transcript) })); } catch (e) {} return; }
       if (k && k.intent === 'add_task' && k.assignee && window.teamAssignVoice) { await teamAssignVoice(k, j.transcript); return; }
       if (k && k.intent === 'add_task' && document.body.classList.contains('m-team') && window.teamAskWho) { teamAskWho(k, j.transcript); return; }
       if (k && k.intent === 'add_task' && (k.agenda || k.contact)) {
@@ -11019,7 +11015,7 @@ function acceptDPDPConsent() {
         });
         saveTasks(); renderToday(); renderAll(); renderStats();
         say('✅ task saved (' + tasks.length + ' total)'); note('✅ ' + (k.reply || 'Task added'), 'success');
-        try { _speak(k.reply || 'Done'); } catch (e) {}
+        try { var _sw = (contact ? (k.agenda ? k.agenda + ' ' : '') + contact : k.agenda) || ''; _speak(readBack('own', { what: _sw, when: spokenWhen(k.date, k.time, __hiOf(_sw)) })); } catch (e) { try { _speak(k.reply || 'Done'); } catch (e2) {} }
       } else if (j.transcript) { _runVoiceCommand(j.transcript); }
     } catch (e) {
       try { stream && window.__micRelease(stream); } catch (x) {}
@@ -11102,7 +11098,7 @@ function acceptDPDPConsent() {
         try { window.zypsBrand && zypsBrand(); } catch (e) {}
         var all = await Promise.all([
           rest('/rest/v1/team_members?select=id,user_id,email,name,role,status,phone,title,muted_until,last_seen&team_id=eq.' + T.teamId + '&order=created_at'),
-          rest('/rest/v1/team_tasks?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=200'),
+          rest('/rest/v1/team_tasks?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=1000'),
           rest('/rest/v1/team_messages?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=60'),
           rest('/rest/v1/team_task_comments?select=task_id,author_id,created_at&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=500').catch(function () { return []; })
         ]);
@@ -11303,12 +11299,12 @@ function acceptDPDPConsent() {
       var title = (k.agenda || transcript || '').trim() + (k.contact && (k.agenda || '').toLowerCase().indexOf(String(k.contact).toLowerCase()) < 0 ? ' — ' + k.contact : '');
       var go = async function (m) {
         await createFor(m, title.slice(0, 200), '', k.date, k.time, false);
-        note('✅ Assigned to ' + nm(m), 'success'); try { _speak('Assigned to ' + nm(m)); } catch (e) {}
+        note('✅ Assigned to ' + nm(m), 'success'); try { _speak(readBack('assign', { what: title, who: nm(m), when: spokenWhen(k.date, k.time, __hiOf(title)) })); } catch (e) {}
       };
       if (list.length === 1) await go(list[0]);
       else if (list.length > 1) pick(list, function (m) { go(m).catch(function (e) { note(e.message, 'error'); }); });
       else {
-        note('No team member called "' + k.assignee + '". Nothing was assigned.', 'error'); try { _speak("I couldn't find " + k.assignee + ' in your team'); } catch (e) {}
+        note('No team member called "' + k.assignee + '". Nothing was assigned.', 'error'); try { _speak(readBack('nomember', { who: k.assignee, hi: __hiOf(k.assignee) })); } catch (e) {}
         if (T.role !== 'member' && confirm('"' + k.assignee + '" is not in ' + (T.team || 'your team') + ' yet. Open Add member to invite them?')) { try { showPage('team2'); teamSec('people'); setTimeout(function () { teamFocusInvite(); }, 500); } catch (e) {} }
       }
     } catch (e) { note('Could not assign: ' + e.message, 'error'); }
@@ -11325,7 +11321,7 @@ function acceptDPDPConsent() {
     else if (m1) { what = m1[1]; who = m1[2]; } else if (m2) { who = m2[1]; what = m2[2]; } else return false;
     var list = resolve(who); if (!list.length) return false;
     var dt = { date: '', time: '' }; try { dt = parseNaturalDateTime(text) || dt; } catch (e) {}
-    var go = function (m) { createFor(m, what.replace(/\s+(?:by|at|on|today|tomorrow|in)\b.*$/i, '').trim().slice(0, 200), '', dt.date, dt.time, false).then(function () { note('✅ Assigned to ' + nm(m), 'success'); }).catch(function (e) { note(e.message, 'error'); }); };
+    var go = function (m) { var ttl = what.replace(/\s+(?:by|at|on|today|tomorrow|in)\b.*$/i, '').trim().slice(0, 200); createFor(m, ttl, '', dt.date, dt.time, false).then(function () { note('✅ Assigned to ' + nm(m), 'success'); try { _speak(readBack('assign', { what: ttl, who: nm(m), when: spokenWhen(dt.date, dt.time, __hiOf(ttl)) })); } catch (e) {} }).catch(function (e) { note(e.message, 'error'); }); };
     if (list.length === 1) go(list[0]); else pick(list, go);
     return true;
   };
@@ -11336,10 +11332,10 @@ function acceptDPDPConsent() {
     if (!title) { note('I did not catch the task. Try again.', 'error'); return true; }
     var dt = { date: (k && k.date) || '', time: (k && k.time) || '' };
     if (!k) { try { dt = parseNaturalDateTime(transcript) || dt; } catch (e) {} }
-    try { _speak('Who should get this task?'); } catch (e) {}
+    try { _speak(readBack('askwho', { what: title.slice(0, 80) })); } catch (e) {}
     pick(active(), function (m) {
       createFor(m, title.slice(0, 200), '', dt.date, dt.time, false)
-        .then(function () { note('✅ Assigned to ' + nm(m), 'success'); try { _speak('Assigned to ' + nm(m)); } catch (e) {} })
+        .then(function () { note('✅ Assigned to ' + nm(m), 'success'); try { _speak(readBack('assign', { what: title.slice(0, 120), who: nm(m), when: spokenWhen(dt.date, dt.time, __hiOf(title)) })); } catch (e) {} })
         .catch(function (e) { note('Could not assign: ' + e.message, 'error'); });
     });
     return true;
@@ -11852,7 +11848,7 @@ function acceptDPDPConsent() {
       h += '<div style="' + CARD + '">' + statsHtml(admin, uid) + (admin ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-secondary btn-sm" onclick="teamExport()">⬇️ Export all tasks (CSV)</button><button class="btn btn-secondary btn-sm" onclick="teamReport()">🖨️ Report (print / PDF)</button></div>' : '') + '</div>'; seg.s1 = h.length;
       h += '<div style="' + CARD + '"><div style="display:flex;align-items:center;justify-content:space-between"><b>People</b>' + (admin ? '<button class="btn btn-primary btn-sm" onclick="teamFocusInvite()">👤＋ Add member</button>' : '') + '</div>' + (host ? '<div style="margin:8px 0 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + (T.logo ? '<img src="' + T.logo + '" alt="" style="height:34px;max-width:90px;object-fit:contain;border-radius:6px;background:#fff">' : '') + '<button class="btn btn-secondary btn-sm" onclick="teamBrandSheet()">🎨 Team branding</button><button class="btn btn-secondary btn-sm" onclick="teamSwitch()">🏢 Teams</button></div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">' + adminInfo() + '</div>' : '');
       T.members.forEach(function (m) {
-        h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border)"><div style="width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
+        h += '<div style="display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--border)"><div style="flex:none;width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
           '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis">' + esc(nm(m)) + (m.user_id === uid ? ' (you)' : '') + '</div><div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">' + esc([m.title, m.email].filter(Boolean).join(' · ')) + '</div>' + (m.phone ? '<a href="tel:' + esc(String(m.phone).replace(/[^0-9+]/g, '')) + '" style="font-size:11px;color:var(--accent)">📞 ' + esc(m.phone) + '</a>' : '') + '</div>' +
           (m.user_id === T.owner ? chip('Host', '#a855f7') : (m.role === 'admin' ? chip('Admin', '#3b82f6') : '')) + (admin && m.status === 'active' && m.user_id !== T.owner ? chip(seenTxt(m.last_seen), m.last_seen && Date.now() - Date.parse(m.last_seen) < 3 * 864e5 ? '#22c55e' : '#ef4444') : '') + (m.status === 'invited' ? chip('Invited', '#f59e0b') + (admin ? '<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 8px" onclick="teamResend(\'' + m.id + '\')">💬 Resend link</button>' : '') : '') +
           (m.user_id === uid && T.myQuiet ? chip('🌙 Your quiet hours ' + hr12(T.myQuiet.f) + ' to ' + hr12(T.myQuiet.t), '#6366f1') : '') +
@@ -11923,7 +11919,7 @@ function acceptDPDPConsent() {
     try { saveTasks(); renderToday(); renderAll(); } catch (e) {}
     var at = new Date(t.snoozeUntil);
     toast('⏰ Snoozed until ' + at.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }), 'success');
-    try { _speak('Snoozed for ' + (mins === 60 ? 'one hour' : mins + ' minutes') + '.'); } catch (e) {}
+    try { _speak('Snoozed ' + String(t.contact || t.agenda || 'task').slice(0, 60) + ' for ' + (mins === 60 ? 'one hour' : mins + ' minutes') + '.'); } catch (e) {}
   }
   window.snoozeTask = function (idx) {
     var t = tasks[idx]; if (!t) return;
@@ -12011,9 +12007,38 @@ function acceptDPDPConsent() {
     document.body.appendChild(d);
   };
 })();
+// ═══ SPOKEN READ-BACK (one place for every confirmation the app says aloud) ═══
+(function () {
+  function hiOf(txt) { try { return /[\u0900-\u097F]/.test(txt || '') || (settings.taskLang === 'hi'); } catch (e) { return false; } }
+  window.spokenWhen = function (date, time, hi) {
+    var t = '', p = time ? String(time).split(':') : null;
+    if (p && p.length > 1) { var h = +p[0], m = +p[1], h12 = h % 12 || 12, mm = m ? ':' + String(m).padStart(2, '0') : '';
+      t = hi ? ((h < 12 ? 'सुबह ' : h < 16 ? 'दोपहर ' : h < 20 ? 'शाम ' : 'रात ') + h12 + mm + ' बजे') : ('at ' + h12 + mm + (h < 12 ? ' AM' : ' PM')); }
+    var d = '';
+    if (date) {
+      var wd = new Date(date + 'T12:00:00'), n = Math.round((wd - new Date(todayStr() + 'T12:00:00')) / 864e5), loc = hi ? 'hi-IN' : 'en-IN';
+      d = n === 0 ? (hi ? 'आज' : 'today') : n === 1 ? (hi ? 'कल' : 'tomorrow') : (n === 2 && hi) ? 'परसों'
+        : (n > 1 && n < 7) ? wd.toLocaleDateString(loc, { weekday: 'long' }) : wd.toLocaleDateString(loc, { day: 'numeric', month: 'long' });
+    } else d = hi ? 'आज' : 'today';
+    return (d + (t ? (hi ? ' ' : ', ') + t : '')).trim();
+  };
+  window.readBack = function (kind, o) {
+    o = o || {}; var hi = o.hi == null ? hiOf(o.what) : o.hi, w = o.what || '', n = o.who || '', wn = o.when || '';
+    var T = {
+      own: hi ? 'ठीक है, सेव हो गया: ' + w + ', ' + wn + '।' : 'Saved: ' + w + ', ' + wn + '.',
+      assign: hi ? n + ' को असाइन किया: ' + w + ', ' + wn + '।' : 'Assigned to ' + n + ': ' + w + ', ' + wn + '.',
+      askwho: hi ? 'यह किसे देना है: ' + w + '?' : 'Who should get this: ' + w + '?',
+      nomember: hi ? n + ' आपकी टीम में नहीं मिले। कुछ असाइन नहीं हुआ।' : "I couldn't find " + n + ' in your team. Nothing was assigned.',
+      cancel: hi ? 'रद्द किया। कुछ सेव नहीं हुआ।' : 'Cancelled. Nothing was saved.'
+    };
+    return (T[kind] || '').slice(0, 280);
+  };
+  window.__hiOf = hiOf;
+})();
 // ═══ INDIAN SERVER VOICE (Gemini TTS) with on-phone cache; falls back to the phone's own voice ═══
 (function () {
-  var dev = window._speak || _speak, mem = {}, fails = 0, cur = null;
+  var dev = window._speak || _speak, mem = {}, fails = 0, offUntil = 0, cur = null;
+  function bad() { fails++; if (fails >= 3) { offUntil = Date.now() + 60000; fails = 0; try { _wwLog('🔊 server voice paused 60 s'); } catch (e) {} } }
   function key(t) { return 'v2|' + (settings.ttsSrvVoice || 'Kore') + '|' + (settings.ttsPace || 'normal') + '|' + t.toLowerCase().trim(); }
   async function cached(k) { try { var c = await caches.open('dcp-tts'); var r = await c.match('/__tts/' + encodeURIComponent(k)); return r ? await r.blob() : null; } catch (e) { return null; } }
   async function store(k, b) { try { var c = await caches.open('dcp-tts'); await c.put('/__tts/' + encodeURIComponent(k), new Response(b)); } catch (e) {} }
@@ -12032,25 +12057,29 @@ function acceptDPDPConsent() {
         W(0, 'RIFF'); hd.setUint32(4, 36 + u.length, true); W(8, 'WAVE'); W(12, 'fmt '); hd.setUint32(16, 16, true); hd.setUint16(20, 1, true); hd.setUint16(22, 1, true); hd.setUint32(24, 24000, true); hd.setUint32(28, 48000, true); hd.setUint16(32, 2, true); hd.setUint16(34, 16, true); W(36, 'data'); hd.setUint32(40, u.length, true);
         u = (function (a1, a2) { var o2 = new Uint8Array(a1.length + a2.length); o2.set(a1, 0); o2.set(a2, a1.length); return o2; })(new Uint8Array(hd.buffer), u); mt = 'audio/wav';
       }
-      b = new Blob([u], { type: mt }); mem[k] = b; store(k, b); fails = 0; return b;
+      b = new Blob([u], { type: mt }); mem[k] = b; store(k, b); fails = 0; offUntil = 0; return b;
     } finally { clearTimeout(to); }
   }
-  window._speak = function (text, onDone) {
-    var ok = window.__sb && __sb.sess() && settings.serverTts !== false && fails < 3 && navigator.onLine && text && text.length <= 300 && window.Audio;
+  window._speak = function (text, onDone, fast) {
+    var ok = window.__sb && __sb.sess() && settings.serverTts !== false && Date.now() > offUntil && navigator.onLine && text && text.length <= 300 && window.Audio;
     if (!ok) return dev(text, onDone);
+    if (fast && !mem[key(text)]) { fetchAudio(text).catch(function () {}); return dev(text, onDone); }
     var fired = false, done = function () { if (!fired) { fired = true; if (onDone) try { onDone(); } catch (e) {} } };
     fetchAudio(text).then(function (b) {
       try { if (cur) cur.pause(); } catch (e) {}
       var url = URL.createObjectURL(b); cur = new Audio(url); cur.onended = function () { URL.revokeObjectURL(url); done(); };
-      cur.onerror = function () { fails++; try { _wwLog('🔊 server voice could not play → phone voice'); } catch (e) {} dev(text, done); };
+      cur.onerror = function () { bad(); try { _wwLog('🔊 server voice could not play → phone voice'); } catch (e) {} dev(text, done); };
       var pr = cur.play(); if (pr && pr.catch) pr.catch(function (e) { try { _wwLog('🔊 play blocked (' + (e && e.name) + ') → phone voice'); } catch (e2) {} dev(text, done); });
       setTimeout(done, Math.max(4500, text.length * 150));
-    }).catch(function (e) { fails++; try { _wwLog('🔊 server voice failed (' + (e && e.message) + ') → phone voice'); } catch (e2) {} dev(text, done); });
+    }).catch(function (e) { bad(); try { _wwLog('🔊 server voice failed (' + (e && e.message) + ') → phone voice'); } catch (e2) {} dev(text, done); });
   };
   // warm the cache for the lines used most, a few seconds apart so the free quota isn't burst
-  var warm = ['Task saved.', 'Done.', 'Cancelled.', 'New task assigned.', 'Yes?', 'Snoozed.', 'Repeat set.'];
+  var warm = ['Yes?', 'Cancelled.', 'New task assigned.'];
+  function hydrate() { warm.forEach(function (w) { var k = key(w); cached(k).then(function (b) { if (b) mem[k] = b; else if (w === 'Yes?' && Date.now() > offUntil && window.__sb && __sb.sess() && settings.serverTts !== false) fetchAudio(w).catch(function () {}); }); }); }
+  window.addEventListener('load', function () { setTimeout(hydrate, 800); });
+  window.__ttsHydrate = hydrate;
   window.addEventListener('load', function () { setTimeout(function () { if (!(window.__sb && __sb.sess()) || settings.serverTts === false) return;
-    warm.forEach(function (w, i) { setTimeout(function () { if (fails < 3) fetchAudio(w).catch(function () { fails++; }); }, i * 4000); }); }, 15000); });
+    warm.forEach(function (w, i) { setTimeout(function () { if (Date.now() > offUntil && !mem[key(w)]) fetchAudio(w).catch(function () { bad(); }); }, i * 12000); }); }, 15000); });
 })();
 window.addEventListener('load',function(){var b=document.getElementById('srv-tts-btn');if(b)b.textContent='🇮🇳 Indian voice: '+(settings.serverTts===false?'Off':'On');});
 // ═══ READ MY DAY ALOUD (hands-free, for driving) ═══
@@ -12409,6 +12438,10 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     var html = on ? (shown && nm ? '<b style="display:block;font-size:14px;color:var(--text)">' + nm.replace(/[<>&"]/g, '') + '</b>' : '') + 'Powered by <span>ZypsApp</span>' : orig.html;
     if (tx.innerHTML !== html) tx.innerHTML = html;
     document.body.classList.toggle('branded', on);
+    try { window.__zypsOrigLogo = orig.src;
+      var bi = document.getElementById('team-logo-img'), bl = document.getElementById('team-org-name-label');
+      if (bi) { var bs = on && logo ? logo : (g('zyps_team_logo') || orig.src); if (bi.getAttribute('src') !== bs) bi.setAttribute('src', bs); }
+      if (bl) bl.textContent = (on && shown && nm) ? nm : (g('zyps_team_org_name') || 'Zyps Task Pro'); } catch (e) {}
     if (active && color) document.body.style.setProperty('--accent', color); else document.body.style.removeProperty('--accent');
     var chip = document.getElementById('team-chip');
     if (chip) { var many = false; try { many = (window.teamUi && teamUi().multi) || false; } catch (e) {} chip.style.display = active && (many || g('dcp_team_host') === '1') ? 'inline-block' : 'none'; var cn = parseInt(g('dcp_team_cnt') || '0', 10) || 0, mu = g('dcp_team_mute'), muted = mu && Date.parse(mu) > Date.now(); chip.textContent = (muted ? '🔕 ' : '🏢 ') + (nm || 'Team') + (cn ? ' · ' + cn : '') + ' ▾'; }
@@ -12424,13 +12457,13 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   var IN = 'width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:14px;font-family:inherit;box-sizing:border-box;';
   var BL = { q: null, code: '' };
   function note(m, t) { try { toast(m, t || 'info'); } catch (e) {} }
-  var ERR = { coupon_invalid: 'This code is not valid or has run out.', coupon_used: 'You have already used this code.', coupon_wrong_account: 'This code is for a different Google account.', coupon_wrong_plan: 'This code is not for this plan.', coupon_needs_checkout: 'Use this code when you pay.', amount_too_small: 'The amount after the discount is too small. Try a different code.',
+  var ERR = { coupon_invalid: 'This code is not valid or has run out.', coupon_used: 'You have already used this code.', coupon_wrong_account: 'This code is for a different Google account.', coupon_wrong_plan: 'This code is not for this plan.', coupon_needs_checkout: 'Use this code when you pay.', coupon_is_free_days: 'Tap Apply to use this code.', trial_not_available: 'The free trial is not available for this account.', not_signed_in: 'Please sign in with Google first.', sign_in_required: 'Please sign in with Google first.', quote_failed: 'Could not work out the price. Try again.', save_failed: 'Something went wrong. Try again.', activate_failed: 'Payment could not be activated. Try again or contact support.', bad_seats: 'Enter 1 to 5000 people.', too_many_seats: 'Enter 1 to 5000 people.', seats_below_used: 'You already have more people than these seats.', amount_too_small: 'The amount after the discount is too small. Try a different code.',
     referral_not_found: 'No one has this referral code.', referral_self: 'You cannot use your own code.', referral_already_set: 'You have already added a referral code.', referral_too_late: 'Referral codes can only be added before your first payment.', referral_same_team: 'Referrals do not count between people in the same team.' };
   function rs(p) { return '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 }); }
   function esc2(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function body() { return document.getElementById('bill-body'); }
   function fmtDate(d) { try { return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } }
-  function nice(e) { var m = String(e.message || e).match(/coupon_[a-z_]+|referral_[a-z_]+|amount_too_small/); return m && ERR[m[0]] ? ERR[m[0]] : (e.message || String(e)); }
+  function nice(e) { var m = String(e.message || e).match(/coupon_[a-z_]+|referral_[a-z_]+|amount_too_small|trial_not_available|not_signed_in|sign_in_required|quote_failed|save_failed|activate_failed|bad_seats|too_many_seats|seats_below_used/); return m && ERR[m[0]] ? ERR[m[0]] : (e.message || String(e)); }
   async function rpc(name, args) { var r = await S().api('/rest/v1/rpc/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) }); var j = null; try { j = await r.json(); } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.error)) || ('error ' + r.status)); return j; }
   async function get(path) { var r = await S().api('/rest/v1/' + path, { method: 'GET' }); var j = null; try { j = await r.json(); } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.error)) || ('error ' + r.status)); return j; }
 
@@ -12505,11 +12538,11 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   };
 
   window.billTrial = async function () {
-    try { await rpc('start_trial'); note('Your 14-day free trial has started', 'success'); billRender(); } catch (e) { note('Could not start the trial: ' + e.message, 'error'); }
+    try { await rpc('start_trial'); note('Your 14-day free trial has started', 'success'); billRender(); } catch (e) { note('Could not start the trial: ' + nice(e), 'error'); }
   };
 
   window.billPay = async function () {
-    var k = document.getElementById('bl-kind').value, p = document.getElementById('bl-period').value, n = parseInt(document.getElementById('bl-seats').value, 10) || 1, ph = (document.getElementById('bl-phone').value || '').trim();
+    var k = document.getElementById('bl-kind').value, p = document.getElementById('bl-period').value, n = Math.min(5000, Math.max(1, parseInt(document.getElementById('bl-seats').value, 10) || 1)), ph = (document.getElementById('bl-phone').value || '').trim();
     var free = BL.q && BL.q.total_paise === 0;
     if (!free && !/^(\+?91)?[6-9]\d{9}$/.test(ph.replace(/[\s-]/g, ''))) return note('Enter a 10-digit mobile number', 'error');
     if (ph) { try { localStorage.setItem('dcp_bill_phone', ph); } catch (e) {} }
@@ -12600,7 +12633,8 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     setTimeout(function () { try { showPage('settings'); } catch (e) {} setTimeout(function () { var c = document.getElementById('bill-card'); if (c) c.scrollIntoView({ block: 'start' }); }, 400); }, 1200);
   }
   setTimeout(function () { try { billRender(); afterReturn(); openBillingFromAlert(); } catch (e) {} }, 2500);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && !(document.activeElement && /^(INPUT|SELECT)$/.test(document.activeElement.tagName))) { try { billRender(); } catch (e) {} } });
+  var _blHid = 0; window.addEventListener('pageshow', function (e) { if (e.persisted) { try { billRender(); } catch (x) {} } });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { _blHid = Date.now(); return; } if (document.getElementById('bl-kind') && Date.now() - _blHid < 600000) return; if (!(document.activeElement && /^(INPUT|SELECT)$/.test(document.activeElement.tagName))) { try { billRender(); } catch (e) {} } });
 })();
 
 // ===== Your data: export, erase, consent record (DPDP) =====

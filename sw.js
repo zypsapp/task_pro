@@ -45,7 +45,7 @@ self.addEventListener('notificationclick', e => {
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
       const existing = clients.find(c => c.url.includes('task.zypsapp.com') || c.url.includes('zypsapp'));
-      if (existing && !/[?&](snooze|notif=team)/.test(targetUrl)) {
+      if (existing && !/[?&](snooze|notif=(team|billing))/.test(targetUrl)) {
         existing.postMessage({ type: 'NOTIF_OPEN_TODAY' });
         return existing.focus();
       }
