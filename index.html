@@ -4762,7 +4762,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-E';
+var WW_BUILD = 'build 21Dec-F';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -8052,6 +8052,14 @@ function getLicenseStatus() {
   const key  = localStorage.getItem('dcp_license_key');
   const exp  = localStorage.getItem('dcp_license_expires');
   const plan = localStorage.getItem('dcp_license_plan') || '';
+  // server plan (Google sign-in): a team seat or a personal plan counts even when an old local key is missing or expired
+  try {
+    const en = JSON.parse(localStorage.getItem('dcp_ent') || 'null');
+    const fresh = Date.now() - (+localStorage.getItem('dcp_ent_at') || 0) < 3 * 864e5;
+    const localOk = key && exp && new Date(exp) > new Date();
+    if (en && fresh && (en.team || en.personal) && !localOk)
+      return { valid: true, plan: en.personal ? 'server' : 'teams-member', daysLeft: 999, key: 'SERVER', expiresAt: null, teamOnly: !!(en.team && !en.personal), trialUsed: false };
+  } catch (e) {}
   if ((!key || !exp) && localStorage.getItem('dcp_team_only') === '1' && Date.now() - (+localStorage.getItem('dcp_ent_at') || 0) < 7 * 864e5)
     return { valid: true, plan: 'teams-member', daysLeft: 999, key: 'TEAM', expiresAt: null, teamOnly: true, trialUsed: false };
   if (!key || !exp) return { valid: false, trialUsed: !!localStorage.getItem('dcp_trial_used') };
@@ -8803,7 +8811,7 @@ function _grantReferralReward(count) {
   const REWARD_DAYS = 30; // days added per reward
   const lic = getLicenseStatus();
 
-  if (lic.valid && lic.plan && lic.plan !== 'trial') {
+  if (lic.valid && lic.plan && lic.plan !== 'trial' && lic.expiresAt) {
     // ── Active paid plan → extend license directly ──────────────────────
     const currentExpiry = new Date(lic.expiresAt);
     currentExpiry.setDate(currentExpiry.getDate() + REWARD_DAYS);
