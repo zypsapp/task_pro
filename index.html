@@ -1483,7 +1483,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <div id="ob-ref-reward" style="display:none;margin-top:10px;background:var(--card);border:1px solid rgba(16,185,129,.3);border-radius:10px;padding:12px 14px">
           <div style="font-weight:700;font-size:14px;color:var(--success);margin-bottom:6px">🎉 20% discount locked in!</div>
           <div style="font-size:12px;color:var(--muted);line-height:1.8">
-            ✅ Your 7-day trial is completely free<br>
+            ✅ Your 14-day trial is completely free<br>
             ✅ When you subscribe, you save 20% automatically<br>
             ✅ Refer 2 friends yourself → earn 1 month free
           </div>
@@ -1521,7 +1521,7 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>
       </div>
 
-      <button class="btn btn-primary" onclick="obFinish()" style="font-size:14px;padding:13px">🎁 Start 7-day free trial →</button>
+      <button class="btn btn-primary" onclick="obFinish()" style="font-size:14px;padding:13px">🎁 Start 14-day free trial →</button>
       <button onclick="obFinishPay()" style="width:100%;margin-top:10px;padding:13px;font-size:14px;font-weight:700;background:var(--accent);color:#fff;border:none;border-radius:12px;cursor:pointer;font-family:Sora,sans-serif">💳 Subscribe directly (skip trial) →</button>
       <button onclick="obFinish()" style="width:100%;margin-top:8px;background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;font-family:Sora,sans-serif;padding:4px">Skip for now</button>
     </div></div>
@@ -1558,7 +1558,7 @@ document.addEventListener('DOMContentLoaded', function() {
       <div id="trial-fresh-banner" style="background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.25);border-radius:12px;padding:14px 16px;margin-bottom:16px;display:flex;gap:12px;align-items:center;cursor:pointer" onclick="startTrial()">
         <div style="font-size:28px">🎁</div>
         <div style="flex:1">
-          <strong style="font-size:13px;color:var(--success)">Start free 7-day trial</strong><br>
+          <strong style="font-size:13px;color:var(--success)">Start free 14-day trial</strong><br>
           <span style="font-size:11px;color:var(--muted)">Full access · No payment needed</span>
         </div>
         <button class="btn btn-primary" style="width:auto;padding:8px 14px;font-size:12px" onclick="startTrial();event.stopPropagation()">Try Free →</button>
@@ -4762,7 +4762,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-A';
+var WW_BUILD = 'build 21Dec-B';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -8296,7 +8296,7 @@ function startTrial() {
   if (localStorage.getItem('dcp_trial_used')) {
     toast('Free trial already used on this device. Please buy a plan.', 'error'); return;
   }
-  const exp = new Date(); exp.setDate(exp.getDate() + 7);
+  const exp = new Date(); exp.setDate(exp.getDate() + 14);
   safeSave('dcp_license_key',     'TRIAL-' + Date.now());
   safeSave('dcp_license_expires', exp.toISOString());
   safeSave('dcp_license_plan',    'trial');
@@ -8306,7 +8306,7 @@ function startTrial() {
   const badge = document.getElementById('pin-user-badge');
   if (badge) badge.textContent = s.name ? ('👤 ' + s.name) : '';
   fireConfetti();
-  toast('🎁 7-day trial started! Enjoy full access.', 'success');
+  toast('🎁 14-day trial started! Enjoy full access.', 'success');
   setTimeout(() => {
     document.getElementById('license-screen').style.display = 'none';
     document.getElementById('pin-screen').style.display = 'none';
@@ -8879,7 +8879,7 @@ function _loadMyPlan() {
   if (!lic.valid) {
     const isTrial = localStorage.getItem('dcp_trial_used');
     nameEl.textContent   = isTrial ? 'No active plan' : 'Free Trial available';
-    expiryEl.textContent = isTrial ? 'Trial used — subscribe to continue' : 'Tap below to start your 7-day free trial';
+    expiryEl.textContent = isTrial ? 'Trial used — subscribe to continue' : 'Tap below to start your 14-day free trial';
     badgeEl.textContent  = isTrial ? 'Trial Used' : 'Not Started';
     badgeEl.style.cssText = 'padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;background:rgba(239,68,68,.15);color:var(--danger)';
     if (barEl) barEl.style.width = '0%';
@@ -9120,7 +9120,7 @@ function obFinish() {
     prefillBuyForm(); updateUPIQR(); showScreen('license'); _setLicStep(1);
   } else {
     // Start free trial immediately — no blank screen
-    const exp = new Date(); exp.setDate(exp.getDate() + 7);
+    const exp = new Date(); exp.setDate(exp.getDate() + 14);
     safeSave('dcp_license_key',     'TRIAL-' + Date.now());
     safeSave('dcp_license_expires', exp.toISOString());
     safeSave('dcp_license_plan',    'trial');
@@ -9130,7 +9130,7 @@ function obFinish() {
     const badge = document.getElementById('pin-user-badge');
     if (badge) badge.textContent = s.name ? ('👤 ' + s.name) : '';
     fireConfetti();
-    toast('🎁 7-day trial started! Enjoy full access.', 'success');
+    toast('🎁 14-day trial started! Enjoy full access.', 'success');
     showScreen('pin');
   }
 }
@@ -11141,6 +11141,19 @@ function acceptDPDPConsent() {
     var txt = 'I added you to my team "' + T.team + '" on Zyps Task Pro.\n\nTap this link, then Continue with Google. Use the Gmail I invited' + (pend.length === 1 ? ' (' + pend[0].email + ')' : '') + ':\n' + joinLink(pend.length === 1 ? pend[0].email : '') + '\n\nNo payment needed. Our team tasks appear straight away.';
     window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
   };
+  window.teamResend = function (id) {
+    var m = (T.members || []).filter(function (x) { return x.id === id; })[0]; if (!m) return;
+    var txt = 'Hi ' + (m.name || '') + ', I added you to my team "' + T.team + '" on Zyps Task Pro. Tap this link, then Continue with Google using ' + m.email + ':\n' + joinLink(m.email) + '\n\nNo payment needed.';
+    window.open('https://wa.me/' + (m.phone ? waNum(m.phone) : '') + '?text=' + encodeURIComponent(txt), '_blank');
+  };
+  window.teamQR = function () {
+    var o = document.getElementById('tm-qr'); if (o) o.remove();
+    o = document.createElement('div'); o.id = 'tm-qr'; o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px';
+    o.addEventListener('click', function (e) { if (e.target === o) o.remove(); });
+    o.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;text-align:center;max-width:320px"><b>Join ' + esc(T.team || 'the team') + '</b><div id="tm-qr-box" style="background:#fff;padding:12px;border-radius:12px;display:inline-block;margin:12px 0"></div><p style="font-size:13px;color:var(--muted);margin:0 0 12px">Ask them to scan this with their phone camera, then tap Continue with Google using the Gmail you invited.</p><button class="btn btn-secondary" onclick="document.getElementById(\'tm-qr\').remove()">Close</button></div>';
+    document.body.appendChild(o);
+    try { new QRCode(document.getElementById('tm-qr-box'), { text: joinLink(''), width: 220, height: 220, colorDark: '#000000', colorLight: '#ffffff' }); } catch (e) { document.getElementById('tm-qr-box').textContent = joinLink(''); }
+  };
   window.teamExpand = function (id) { T.exp = (T.exp === id) ? null : id; render(); };
   window.teamMail = function () {
     var to = T.members.filter(function (m) { return m.status === 'invited' && m.email; }).map(function (m) { return m.email; });
@@ -11773,7 +11786,7 @@ function acceptDPDPConsent() {
       T.members.forEach(function (m) {
         h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border)"><div style="width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
           '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis">' + esc(nm(m)) + (m.user_id === uid ? ' (you)' : '') + '</div><div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">' + esc([m.title, m.email].filter(Boolean).join(' · ')) + '</div>' + (m.phone ? '<a href="tel:' + esc(String(m.phone).replace(/[^0-9+]/g, '')) + '" style="font-size:11px;color:var(--accent)">📞 ' + esc(m.phone) + '</a>' : '') + '</div>' +
-          (m.user_id === T.owner ? chip('Host', '#a855f7') : (m.role === 'admin' ? chip('Admin', '#3b82f6') : '')) + (m.status === 'invited' ? chip('Invited', '#f59e0b') : '') +
+          (m.user_id === T.owner ? chip('Host', '#a855f7') : (m.role === 'admin' ? chip('Admin', '#3b82f6') : '')) + (m.status === 'invited' ? chip('Invited', '#f59e0b') + (admin ? '<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 8px" onclick="teamResend(\'' + m.id + '\')">💬 Resend link</button>' : '') : '') +
           (m.user_id === uid && T.myQuiet ? chip('🌙 Your quiet hours ' + hr12(T.myQuiet.f) + ' to ' + hr12(T.myQuiet.t), '#6366f1') : '') +
           (m.status === 'active' && m.user_id !== uid && m.muted_until && Date.parse(m.muted_until) > Date.now() ? chip('🔕 Muted until ' + new Date(m.muted_until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), '#f59e0b') : '') +
           (m.status === 'active' && m.user_id !== uid && T.pushIds && !T.pushIds[m.user_id] ? chip('🔕 No alerts', '#ef4444') + (m.phone ? '<a aria-label="Nudge on WhatsApp" href="https://wa.me/' + esc(waNum(m.phone)) + '?text=' + encodeURIComponent('Hi ' + nm(m) + ', please open Zyps Task Pro → Team Bubble and tap “Turn on notifications” so you get my tasks instantly.') + '" target="_blank" rel="noopener" style="font-size:15px;text-decoration:none">💬</a>' : '') : '') +
@@ -11782,8 +11795,8 @@ function acceptDPDPConsent() {
           (admin && m.user_id !== uid && (host || m.role === 'member') ? '<button aria-label="Remove" onclick="teamRemove(\'' + m.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">✕</button>' : '') + '</div>';
       });
       if (admin) {
-        h += '<div style="margin-top:12px;display:grid;gap:8px"><div id="tm-seatinfo"></div><textarea id="tm-emails" rows="2" style="' + IN + '" placeholder="Invite by Gmail — one or more, separated by commas"></textarea>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" id="tm-invite-btn" onclick="teamInvite()">Invite</button><button class="btn btn-secondary btn-sm" onclick="teamShare()">💬 WhatsApp invite</button><button class="btn btn-secondary btn-sm" onclick="teamMail()">✉️ Email invite</button></div>' +
+        h += '<div style="margin-top:12px;display:grid;gap:8px">' + ((T.members || []).filter(function (x) { return x.status === 'invited'; }).length ? '<div style="font-size:13px;color:#f59e0b">⏳ ' + (T.members || []).filter(function (x) { return x.status === 'invited'; }).length + ' waiting to join. Tap Resend link next to their name.</div>' : '') + '<div id="tm-seatinfo"></div><textarea id="tm-emails" rows="2" style="' + IN + '" placeholder="Invite by Gmail — one or more, separated by commas"></textarea>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" id="tm-invite-btn" onclick="teamInvite()">Invite</button><button class="btn btn-secondary btn-sm" onclick="teamShare()">💬 WhatsApp invite</button><button class="btn btn-secondary btn-sm" onclick="teamQR()">📱 QR code</button><button class="btn btn-secondary btn-sm" onclick="teamMail()">✉️ Email invite</button></div>' +
           '<div style="font-size:11px;color:var(--muted)">They sign in with that Gmail and the team appears. The app does not send emails by itself. After you tap Invite, use WhatsApp or Email to send the invite from your own phone. They are added the moment they sign in with that Gmail.</div></div>';
       }
       if (!host) h += '<div style="margin-top:10px"><button class="btn btn-secondary btn-sm" onclick="teamLeave()">Leave team</button></div>';
@@ -12343,6 +12356,11 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     if (!S() || !S().sess || !S().sess()) { el.innerHTML = 'Sign in with Google (Team Bubble tab) to see plans and pay.'; var rb0 = document.getElementById('ref-body'); if (rb0) rb0.textContent = 'Sign in with Google to get your referral code.'; return; }
     var b; try { b = await rpc('my_billing'); } catch (e) { el.textContent = 'Could not load billing: ' + e.message; return; }
     billStrip(b);
+    try {
+      if (b && b.trial_available && !b.active && localStorage.getItem('dcp_license_plan') === 'trial' && !localStorage.getItem('dcp_auto_trial_done')) {
+        localStorage.setItem('dcp_auto_trial_done', '1'); await rpc('start_trial'); b = await rpc('my_billing');
+      }
+    } catch (e) {}
     var st;
     if (b && b.active) {
       var left = Math.max(0, Math.ceil((Date.parse(b.expires) - Date.now()) / 86400000));
