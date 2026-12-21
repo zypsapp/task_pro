@@ -4762,7 +4762,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-P';
+var WW_BUILD = 'build 21Dec-Q';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11186,10 +11186,11 @@ function acceptDPDPConsent() {
         body: JSON.stringify(em.map(function (e) { return { team_id: T.teamId, email: e, role: 'member', status: 'invited' }; })) });
       $('tm-emails').value = ''; note('Invited ' + em.length + '. Now send them the link with WhatsApp or Email below.', 'success'); await load(true);
       window.__lastInvite = em;
-    } catch (e) { var sl = String(e.message).match(/seat_limit:?\s*(\d+)/); note(/no_plan/.test(e.message) ? 'To invite people, start your free trial or choose a plan first (Settings → Plan & billing).' : sl ? 'Your plan covers ' + sl[1] + ' people. Add seats in Settings → Plan & billing to invite more.' : 'Invite failed: ' + e.message, 'error'); }
+    } catch (e) { var sl = String(e.message).match(/seat_limit:?\s*(\d+)/); note(/no_plan/.test(e.message) ? 'Your plan does not allow adding people. Choose a Team plan in Settings → Plan & billing.' : sl ? 'Your plan covers ' + sl[1] + ' people. Add seats in Settings → Plan & billing to invite more.' : 'Invite failed: ' + e.message, 'error'); }
   };
   function joinLink(e) { return 'https://task.zypsapp.com/?join=1&t=' + encodeURIComponent(T.team || '') + (e ? '&e=' + encodeURIComponent(e) : ''); }
   window.teamShare = function () {
+    if (T.blocked) return note('Add people first. Your plan does not allow it yet (see the note above).', 'error');
     var pend = (T.members || []).filter(function (m) { return m.status === 'invited' && m.email; });
     var txt = 'I added you to my team "' + T.team + '" on Zyps Task Pro.\n\nTap this link, then Continue with Google. Use the Gmail I invited' + (pend.length === 1 ? ' (' + pend[0].email + ')' : '') + ':\n' + joinLink(pend.length === 1 ? pend[0].email : '') + '\n\nNo payment needed. Our team tasks appear straight away.';
     window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
@@ -11208,6 +11209,7 @@ function acceptDPDPConsent() {
     window.open('https://wa.me/' + (m.phone ? waNum(m.phone) : '') + '?text=' + encodeURIComponent(txt), '_blank');
   };
   window.teamQR = function () {
+    if (T.blocked) return note('The QR only works for people you have added. Choose a Team plan first (see the note above).', 'error');
     var o = document.getElementById('tm-qr'); if (o) o.remove();
     o = document.createElement('div'); o.id = 'tm-qr'; o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px';
     o.addEventListener('click', function (e) { if (e.target === o) o.remove(); });
@@ -11217,6 +11219,7 @@ function acceptDPDPConsent() {
   };
   window.teamExpand = function (id) { T.exp = (T.exp === id) ? null : id; render(); };
   window.teamMail = function () {
+    if (T.blocked) return note('Add people first. Your plan does not allow it yet (see the note above).', 'error');
     var to = T.members.filter(function (m) { return m.status === 'invited' && m.email; }).map(function (m) { return m.email; });
     if (!to.length) return note('Invite someone first, then send the email', 'info');
     var sub = 'Join "' + T.team + '" on Zyps Task Pro (Team Bubble)';
@@ -11891,9 +11894,11 @@ function acceptDPDPConsent() {
       var btn = document.getElementById('tm-invite-btn'), box2 = document.getElementById('tm-seatinfo'); if (!box2) return;
       var lim = b && b.active ? (b.plan === 'trial' ? 10 : (b.plan === 'team' ? b.seats : 0)) : 0, used = (b && b.used_seats) || 0;
       if (!b || !b.active || (b.plan === 'personal')) {
-        box2.innerHTML = '<div style="border:1px solid #f59e0b;border-radius:10px;padding:10px;font-size:13px;color:var(--text)">To invite people you need a plan. The free trial covers up to 10 people for 14 days, with everything included.<div style="margin-top:8px">' + (b && b.trial_available ? '<button class="btn btn-primary btn-sm" onclick="billTrial().then(function(){teamSeatInfo()})">Start free trial</button>' : '<button class="btn btn-primary btn-sm" onclick="billOpen()">Choose a plan</button>') + '</div></div>';
+        T.blocked = true;
+        box2.innerHTML = '<div style="border:1px solid #f59e0b;border-radius:10px;padding:10px;font-size:13px;color:var(--text)">' + (b && b.active && b.plan === 'personal' ? 'Your <b>Personal</b> plan is for you only, so people cannot be added to it. Choose a <b>Team</b> plan to add your team. Links and QR codes only work for people you have added here.' : 'To invite people you need a plan. The free trial covers up to 10 people for 14 days, with everything included.') + '<div style="margin-top:8px">' + (b && b.trial_available ? '<button class="btn btn-primary btn-sm" onclick="billTrial().then(function(){teamSeatInfo()})">Start free trial</button>' : '<button class="btn btn-primary btn-sm" onclick="billOpen()">Choose a plan</button>') + '</div></div>';
         if (btn) btn.disabled = true; return;
       }
+      T.blocked = false;
       var free = Math.max(0, lim - used);
       box2.innerHTML = '<div style="font-size:12px;color:' + (free ? 'var(--muted)' : '#ef4444') + '">' + (b.plan === 'trial' ? 'Free trial' : 'Team plan') + ': <b>' + used + ' of ' + lim + ' seats used</b>, ' + free + ' free.' + (free ? '' : ' <a href="#" onclick="event.preventDefault();billOpen()" style="color:var(--accent)">Add seats</a>') + '</div>';
       if (btn) btn.disabled = !free;
