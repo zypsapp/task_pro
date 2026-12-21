@@ -4762,7 +4762,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-D';
+var WW_BUILD = 'build 21Dec-E';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -12333,7 +12333,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   var IN = 'width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:14px;font-family:inherit;box-sizing:border-box;';
   var BL = { q: null, code: '' };
   function note(m, t) { try { toast(m, t || 'info'); } catch (e) {} }
-  var ERR = { coupon_invalid: 'This code is not valid or has run out.', coupon_used: 'You have already used this code.', coupon_wrong_plan: 'This code is not for this plan.', coupon_needs_checkout: 'Use this code when you pay.', amount_too_small: 'The amount after the discount is too small. Try a different code.',
+  var ERR = { coupon_invalid: 'This code is not valid or has run out.', coupon_used: 'You have already used this code.', coupon_wrong_account: 'This code is for a different Google account.', coupon_wrong_plan: 'This code is not for this plan.', coupon_needs_checkout: 'Use this code when you pay.', amount_too_small: 'The amount after the discount is too small. Try a different code.',
     referral_not_found: 'No one has this referral code.', referral_self: 'You cannot use your own code.', referral_already_set: 'You have already added a referral code.', referral_too_late: 'Referral codes can only be added before your first payment.', referral_same_team: 'Referrals do not count between people in the same team.' };
   function rs(p) { return '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 }); }
   function esc2(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
