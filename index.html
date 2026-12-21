@@ -4772,7 +4772,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-W';
+var WW_BUILD = 'build 21Dec-X';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -5264,7 +5264,7 @@ function phoneVoiceUI() {
     fill('ph-voice', en, settings.ttsVoice, 'Voice: automatic');
     fill('ph-hi', hi, settings.ttsPhHi, 'Hindi voice: automatic');
     var n = document.getElementById('ph-note');
-    if (n) n.textContent = !vs.length ? 'No voices found yet. Wait a moment and reopen Settings.' : en.length < 2 ? 'Only one English voice on this phone. Add more in Android Settings, Text-to-speech, Install voice data.' : en.length + ' English and ' + hi.length + ' Hindi voices on this phone. Tap one to hear it. (woman?/man? is a guess from the name)';
+    if (n) n.textContent = !vs.length ? 'No voices found yet. Wait a moment and reopen Settings.' : en.length < 2 ? 'Only one English voice on this phone. To add more: 1) Open Android Settings and search for Text-to-speech. 2) Tap the gear next to Google Speech Services. 3) Tap Install voice data, then English (India) and Hindi, and download them. 4) Come back here and reopen Settings.' : en.length + ' English and ' + hi.length + ' Hindi voices on this phone. Tap one to hear it. (woman?/man? is a guess from the name)';
   } catch (e) {}
 }
 function phoneVoicePick(name, hindi) {
