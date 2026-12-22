@@ -982,13 +982,16 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
   .plan-card:hover, .plan-card.sel { border-color:var(--accent); background:rgba(59,130,246,.07); }
 
   /* ── HELP MODAL ── */
-  .help-tab { padding:10px 14px; border:none; background:none; color:var(--muted); font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; font-family:'Sora',sans-serif; border-bottom:2px solid transparent; transition:all .2s; }
+  .help-tab { padding:10px 14px; border:none; background:none; color:var(--muted); font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; flex:none; font-family:'Sora',sans-serif; border-bottom:2px solid transparent; transition:all .2s; }
   .help-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
   .help-panel { display:none; padding:24px 20px; }
   .help-panel.active { display:block; }
   .help-icon { font-size:36px; margin-bottom:10px; }
   .help-section h3 { font-size:18px; font-weight:700; margin-bottom:4px; }
   .help-sub { font-size:13px; color:var(--muted); margin-bottom:20px; }
+  details.faq { border-bottom:1px solid var(--border); padding:10px 0; }
+  details.faq summary { font-size:14px; font-weight:600; cursor:pointer; min-height:28px; }
+  details.faq p { font-size:13px; line-height:1.7; color:var(--muted); margin:8px 0 0; }
   .guide-step { display:flex; gap:14px; align-items:flex-start; margin-bottom:16px; padding-bottom:16px; border-bottom:1px solid var(--border); }
   .guide-step:last-of-type { border-bottom:none; }
   .step-num { width:28px; height:28px; border-radius:50%; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; flex-shrink:0; }
@@ -3615,13 +3618,44 @@ document.addEventListener('DOMContentLoaded', function() {
     </div>
     <div class="modal-body" style="padding:0">
       <div style="display:flex;overflow-x:auto;border-bottom:1px solid var(--border);padding:0 20px">
-        <button class="help-tab active" onclick="switchHelpTab('whatsapp')" id="htab-whatsapp">📱 WhatsApp</button>
+        <button class="help-tab active" onclick="switchHelpTab('start')" id="htab-start">🚀 Start</button>
+        <button class="help-tab" onclick="switchHelpTab('team')" id="htab-team">👥 Team</button>
+        <button class="help-tab" onclick="switchHelpTab('faq')" id="htab-faq">❓ FAQ</button>
+        <button class="help-tab" onclick="switchHelpTab('whatsapp')" id="htab-whatsapp">📱 WhatsApp</button>
         <button class="help-tab" onclick="switchHelpTab('gcal')" id="htab-gcal">📅 Calendar</button>
         <button class="help-tab" onclick="switchHelpTab('email')" id="htab-email">📧 Email</button>
         <button class="help-tab" onclick="switchHelpTab('voice')" id="htab-voice">🎤 Voice</button>
         <button class="help-tab" onclick="switchHelpTab('export')" id="htab-export">📊 Export</button>
       </div>
-      <div class="help-panel active" id="hpanel-whatsapp"><div class="help-section">
+      <div class="help-panel active" id="hpanel-start"><div class="help-section">
+        <div class="guide-step"><div class="step-num">1</div><div><strong>Add a task</strong> Tap the + button, type what you need to do, pick a date and time, then save. Add a contact name and phone to call or WhatsApp them from the task.</div></div>
+        <div class="guide-step"><div class="step-num">2</div><div><strong>Speak a task</strong> Tap the mic and say it, in English or Hindi. For example: "Remind me to call Sharma tomorrow at 11". The app reads back what it saved.</div></div>
+        <div class="guide-step"><div class="step-num">3</div><div><strong>Mark it done</strong> Tick the task when finished. Open tasks stay on Today until you do. Follow-ups can repeat daily, weekly or monthly.</div></div>
+        <div class="guide-step"><div class="step-num">4</div><div><strong>Get reminders</strong> Allow notifications when asked. In Settings you can set a morning summary and how early reminders arrive.</div></div>
+        <div class="guide-step"><div class="step-num">5</div><div><strong>Keep it safe</strong> Your PIN locks the app. Sign in with Google (Settings) to back up and use the app on another phone.</div></div>
+        <div class="help-note">💡 Tip: open the app from the icon on your Home screen. Add it with your browser menu, Add to Home screen.</div>
+      </div></div>
+      <div class="help-panel" id="hpanel-team"><div class="help-section">
+        <div class="guide-step"><div class="step-num">1</div><div><strong>Host: create a team</strong> Switch to Team mode, name your team, then add people by their Gmail under People. They get an email with a link. You can also send the link on WhatsApp or show a QR code.</div></div>
+        <div class="guide-step"><div class="step-num">2</div><div><strong>Members: join</strong> Tap the link, choose Continue with Google using the Gmail the host invited, then create a PIN. You land in the team.</div></div>
+        <div class="guide-step"><div class="step-num">3</div><div><strong>Assign work</strong> Tap Assign, pick one or more people (or Everyone), write the task, set a due date and time, and send. They are notified at once.</div></div>
+        <div class="guide-step"><div class="step-num">4</div><div><strong>Follow up</strong> Each task has comments. People tick tasks when done, and the host sees who finished it and when. Stats show on-time, late, pending and overdue per person. Tap a bar to see the tasks.</div></div>
+        <div class="guide-step"><div class="step-num">5</div><div><strong>Who sees what</strong> A member sees only tasks given to them or by them. The host and admins see all tasks in the team.</div></div>
+        <div class="help-note">💡 All team times are Indian time (IST).</div>
+      </div></div>
+      <div class="help-panel" id="hpanel-faq"><div class="help-section">
+        <details class="faq"><summary>How much does it cost?</summary><p>Personal is ₹100 a month. Team is ₹80 per person a month for up to 10 people, then less per person as the team grows. GST is extra. Yearly is 10 months for the price of 12. New accounts get a 14-day free trial.</p></details>
+        <details class="faq"><summary>Voice does not answer or does not hear me</summary><p>Allow the microphone when the browser asks. Check the phone volume. In Settings, use Sound check to hear a test. Speak after the chime. If it still fails, tap Copy wake log in Settings and send it to support.</p></details>
+        <details class="faq"><summary>I forgot my PIN</summary><p>On the PIN screen tap Forgot PIN and follow the steps. You may need to sign in with Google again.</p></details>
+        <details class="faq"><summary>I did not get the invite email</summary><p>Check Spam. The host can tap Resend email, or Resend link to send it on WhatsApp. The invited Gmail must be the one you sign in with.</p></details>
+        <details class="faq"><summary>Why can I not see all team tasks?</summary><p>Members see only tasks given to them or by them. This keeps work private. Ask the host if you need a task shown.</p></details>
+        <details class="faq"><summary>Reminders do not arrive</summary><p>Allow notifications for the app in your phone settings and turn off battery saving for your browser. Open the app once a day. Reminders for team tasks use the lead time the host set.</p></details>
+        <details class="faq"><summary>Which time zone is used?</summary><p>Indian time (IST). Due dates and times are exactly what you type.</p></details>
+        <details class="faq"><summary>Where is my data stored?</summary><p>On your phone. If you sign in with Google, it is backed up so you can use another phone. Team tasks are stored securely for your team only. See the Privacy page for details.</p></details>
+        <details class="faq"><summary>How do I move to a new phone?</summary><p>Sign in with Google on both phones, or use Settings, Backup my data on the old phone and restore the file on the new one.</p></details>
+        <details class="faq"><summary>How do I get help?</summary><p>Message us on WhatsApp or email from Settings, Support. Tell us what you tapped and what you expected.</p></details>
+      </div></div>
+      <div class="help-panel" id="hpanel-whatsapp"><div class="help-section">
         <div class="help-icon">📱</div><h3>WhatsApp Integration</h3><p class="help-sub">Send messages directly from Zyps Task Pro</p>
         <div class="guide-step"><div class="step-num">1</div><div><strong>No setup needed</strong> — the WhatsApp button opens WhatsApp with a pre-filled message. Works on mobile and desktop.</div></div>
         <div class="guide-step"><div class="step-num">2</div><div><strong>AI-drafted messages</strong> — go to the AI Draft tab, select a contact, generate a message, then click the WhatsApp button to send it.</div></div>
@@ -4802,7 +4836,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 22Dec-D';
+var WW_BUILD = 'build 22Dec-E';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -9689,7 +9723,7 @@ function cancelDeleteTask() { _deleteIdx = -1; closeModal('del-confirm-modal'); 
 
 // ── HELP TABS ──────────────────────────────────────────────────────────────
 function switchHelpTab(tab) {
-  ['whatsapp','gcal','email','voice','export'].forEach(t => {
+  ['start','team','faq','whatsapp','gcal','email','voice','export'].forEach(t => {
     document.getElementById('htab-' + t)?.classList.toggle('active', t===tab);
     document.getElementById('hpanel-' + t)?.classList.toggle('active', t===tab);
   });
@@ -11632,6 +11666,7 @@ function acceptDPDPConsent() {
     return r;
   }
   function catOf(t) { var d = dueAt(t), now = Date.now(); if (t.status === 'Done') { var dn = t.done_at ? Date.parse(t.done_at) : now; return (d === null || dn <= d) ? 'onTime' : 'late'; } return (d !== null && d < now) ? 'overdue' : 'pending'; }
+  function lateTxt(ms) { var m = Math.max(1, Math.round(ms / 60000)); if (m < 60) return m + ' min'; if (m < 2880) return Math.round(m / 60) + ' h'; return Math.round(m / 1440) + ' days'; }
   var CATN = { all: 'All tasks', onTime: 'Done on time', late: 'Done late', pending: 'Pending', overdue: 'Overdue' };
   window.teamDrill = function (u, cat) {
     var o = document.getElementById('tm-drill'); if (o) o.remove();
@@ -11643,7 +11678,7 @@ function acceptDPDPConsent() {
       return '<div style="padding:10px 0 10px ' + (c === 'overdue' ? '8px;border-left:4px solid #ef4444;background:#ef444414' : '0') + ';border-top:1px solid var(--border)"><div style="font-size:14px;font-weight:600;word-break:break-word">' + (c === 'overdue' ? '🔴 ' : '') + esc(t.title) + '</div>' +
         (t.agenda ? '<div style="font-size:12px;color:var(--muted);margin-top:2px;word-break:break-word">' + esc(t.agenda) + '</div>' : '') +
         '<div style="font-size:12px;color:var(--muted);margin-top:4px">To <b>' + esc(who(t.assigned_to)) + '</b> · from ' + esc(who(t.assigned_by)) + '<br>Due ' + (t.due_date ? esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') : 'no date') + (t.created_at ? ' · given ' + fm(t.created_at) : '') + '</div>' +
-        '<div style="margin-top:4px;font-size:12px"><span style="color:' + col[c] + ';font-weight:700">' + CATN[c] + '</span>' + (t.done_at ? ' · ✅ ' + (t.done_by ? 'by ' + esc(who(t.done_by)) + ' ' : '') + fm(t.done_at) : '') + '</div></div>'; }).join('');
+        '<div style="margin-top:4px;font-size:12px"><span style="color:' + col[c] + ';font-weight:700">' + CATN[c] + '</span>' + (c === 'late' && t.done_at && dueAt(t) ? ' · ⏱ Done late by ' + lateTxt(Date.parse(t.done_at) - dueAt(t)) : '') + (t.done_at ? ' · ✅ ' + (t.done_by ? 'by ' + esc(who(t.done_by)) + ' ' : '') + fm(t.done_at) : '') + '</div></div>'; }).join('');
     o = document.createElement('div'); o.id = 'tm-drill'; o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:14px';
     o.addEventListener('click', function (e) { if (e.target === o) o.remove(); });
     o.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;max-width:420px;width:100%;max-height:85dvh;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:15px">' + esc(u ? who(u) : 'Whole team') + ': ' + CATN[cat] + ' (' + list.length + ')</b><span style="display:flex;gap:6px;flex:none">' + (u && T.role !== 'member' ? '<button class="btn btn-primary btn-sm" onclick="teamAssignTo(\'' + u + '\')">+ Assign</button>' : '') + '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'tm-drill\').remove()">Close</button></span></div>' + (rows || '<div style="color:var(--muted);padding:14px 0">No tasks here.</div>') + '</div>';
@@ -12064,7 +12099,7 @@ function acceptDPDPConsent() {
         h += '<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border)">' +
           '<div style="flex:1;min-width:0;cursor:pointer" onclick="teamExpand(\'' + t.id + '\')"><div style="font-weight:600;font-size:14px;' + (T.exp === t.id ? '' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;') + (done ? 'text-decoration:line-through;opacity:.6' : '') + '">' + esc(t.title) + '</div>' +
           (t.agenda ? '<div style="font-size:12px;margin-top:2px">' + esc(t.agenda) + '</div>' : '') +
-          (T.exp === t.id ? '<div style="font-size:12px;color:var(--muted);margin-top:6px">Assigned by <b>' + esc(who(t.assigned_by)) + '</b> to <b>' + esc(who(t.assigned_to)) + '</b>' + (t.created_at ? ' · ' + new Date(t.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + (t.done_at ? '<br>✅ Marked done' + (t.done_by ? ' by <b>' + esc(who(t.done_by)) + '</b>' : '') + ' · ' + new Date(t.done_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + '</div>' + (canTick ? '<button class="btn ' + (done ? 'btn-secondary' : 'btn-primary') + ' btn-sm" style="margin-top:8px" onclick="event.stopPropagation();teamToggle(\'' + t.id + '\',' + (!done) + ')">' + (done ? '↩ Reopen' : '✓ Mark as done') + '</button>' : '') : '') +
+          (T.exp === t.id ? '<div style="font-size:12px;color:var(--muted);margin-top:6px">Assigned by <b>' + esc(who(t.assigned_by)) + '</b> to <b>' + esc(who(t.assigned_to)) + '</b>' + (t.created_at ? ' · ' + new Date(t.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + (t.done_at ? '<br>✅ Marked done' + (t.done_by ? ' by <b>' + esc(who(t.done_by)) + '</b>' : '') + ' · ' + new Date(t.done_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + ((function () { var d = dueAt(t); return d && Date.parse(t.done_at) > d ? ' · <span style="color:#f59e0b">⏱ Done late by ' + lateTxt(Date.parse(t.done_at) - d) + '</span>' : ''; })()) : '') + '</div>' + (canTick ? '<button class="btn ' + (done ? 'btn-secondary' : 'btn-primary') + ' btn-sm" style="margin-top:8px" onclick="event.stopPropagation();teamToggle(\'' + t.id + '\',' + (!done) + ')">' + (done ? '↩ Reopen' : '✓ Mark as done') + '</button>' : '') : '') +
           '<div style="font-size:11px;color:var(--muted);margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
           (t.assigned_to === uid ? '<span>from ' + esc(who(t.assigned_by)) + '</span>' : '<span>→ ' + esc(who(t.assigned_to)) + '</span>') +
           (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
