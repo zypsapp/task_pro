@@ -4789,7 +4789,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 21Dec-AA';
+var WW_BUILD = 'build 22Dec-A';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11221,7 +11221,7 @@ function acceptDPDPConsent() {
         try { localStorage.setItem('dcp_team_logo', T.logo); localStorage.setItem('dcp_team_name', T.team); localStorage.setItem('dcp_team_color', T.color); localStorage.setItem('dcp_team_shown', T.showName ? '1' : ''); if (!T.logo) localStorage.removeItem('dcp_team_logo'); } catch (e) {}
         try { window.zypsBrand && zypsBrand(); } catch (e) {}
         var all = await Promise.all([
-          rest('/rest/v1/team_members?select=id,user_id,email,name,role,status,phone,title,muted_until,last_seen&team_id=eq.' + T.teamId + '&order=created_at'),
+          rest('/rest/v1/team_members?select=id,user_id,email,name,role,status,phone,title,muted_until,last_seen,invite_mailed_at&team_id=eq.' + T.teamId + '&order=created_at'),
           rest('/rest/v1/team_tasks?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=1000'),
           rest('/rest/v1/team_messages?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=60'),
           rest('/rest/v1/team_task_comments?select=task_id,author_id,created_at&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=500').catch(function () { return []; })
@@ -11301,6 +11301,7 @@ function acceptDPDPConsent() {
     var raw = ($('tm-emails') || {}).value || '';
     var em = raw.split(/[\s,;]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(function (x) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); });
     if (!em.length) return note('Enter at least one email', 'error');
+    if (window.__invBusy) return; window.__invBusy = true; setTimeout(function () { window.__invBusy = false; }, 4000);
     try {
       await rest('/rest/v1/team_members?on_conflict=team_id,email', { method: 'POST', headers: Object.assign({ Prefer: 'resolution=ignore-duplicates,return=minimal' }, H),
         body: JSON.stringify(em.map(function (e) { return { team_id: T.teamId, email: e, role: 'member', status: 'invited' }; })) });
@@ -11345,6 +11346,18 @@ function acceptDPDPConsent() {
     var m = (T.members || []).filter(function (x) { return x.id === id; })[0]; if (!m) return;
     var txt = 'Hi ' + (m.name || '') + ', I added you to my team "' + T.team + '" on Zyps Task Pro. Tap this link, then Continue with Google using ' + m.email + ':\n' + joinLink(m.email) + '\n\nNo payment needed.';
     window.open('https://wa.me/' + (m.phone ? waNum(m.phone) : '') + '?text=' + encodeURIComponent(txt), '_blank');
+  };
+  var _rmBusy = false;
+  window.teamResendMail = async function (id) {
+    var m = (T.members || []).filter(function (x) { return x.id === id; })[0]; if (!m || !m.email) return;
+    if (_rmBusy) return; _rmBusy = true;
+    try {
+      var r = await S().api('/functions/v1/invite-email', { method: 'POST', headers: H, body: JSON.stringify({ event: 'invite', team_id: T.teamId, emails: [m.email] }) });
+      var j = await r.json().catch(function () { return {}; }); var x = (j.results || [])[0] || {};
+      note(x.sent ? 'Email sent to ' + m.email : x.skipped ? 'Already emailed a moment ago. Try again in 10 minutes.' : (j.error === 'mail_not_configured' ? 'Email is not set up yet.' : 'Could not email. Use Resend link (WhatsApp).'), x.sent ? 'success' : 'error');
+      await load(true);
+    } catch (e) { note('Could not email. Use Resend link (WhatsApp).', 'error'); }
+    _rmBusy = false;
   };
   window.teamQR = function () {
     if (T.blocked) return note('The QR only works for people you have added. Choose a Team plan first (see the note above).', 'error');
@@ -12015,7 +12028,7 @@ function acceptDPDPConsent() {
       T.members.forEach(function (m) {
         h += '<div style="display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--border)"><div style="flex:none;width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
           '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis">' + esc(nm(m)) + (m.user_id === uid ? ' (you)' : '') + '</div><div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">' + esc([m.title, m.email].filter(Boolean).join(' · ')) + '</div>' + (m.phone ? '<a href="tel:' + esc(String(m.phone).replace(/[^0-9+]/g, '')) + '" style="font-size:11px;color:var(--accent)">📞 ' + esc(m.phone) + '</a>' : '') + '</div>' +
-          (m.user_id === T.owner ? chip('Host', '#a855f7') : (m.role === 'admin' ? chip('Admin', '#3b82f6') : '')) + (admin && m.status === 'active' && m.user_id !== T.owner ? chip(seenTxt(m.last_seen), m.last_seen && Date.now() - Date.parse(m.last_seen) < 3 * 864e5 ? '#22c55e' : '#ef4444') : '') + (m.status === 'invited' ? chip('Invited', '#f59e0b') + (admin ? '<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 8px" onclick="teamResend(\'' + m.id + '\')">💬 Resend link</button>' : '') : '') +
+          (m.user_id === T.owner ? chip('Host', '#a855f7') : (m.role === 'admin' ? chip('Admin', '#3b82f6') : '')) + (admin && m.status === 'active' && m.user_id !== T.owner ? chip(seenTxt(m.last_seen), m.last_seen && Date.now() - Date.parse(m.last_seen) < 3 * 864e5 ? '#22c55e' : '#ef4444') : '') + (m.status === 'invited' ? chip('Invited', '#f59e0b') + chip(m.invite_mailed_at ? '📧 Mailed ' + String(m.invite_mailed_at).slice(0, 10) : '📧 Not mailed', m.invite_mailed_at ? '#22c55e' : '#ef4444') + (admin ? '<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 8px" onclick="teamResend(\'' + m.id + '\')">💬 Resend link</button><button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 8px" onclick="teamResendMail(\'' + m.id + '\')">📧 Resend email</button>' : '') : '') +
           (m.user_id === uid && T.myQuiet ? chip('🌙 Your quiet hours ' + hr12(T.myQuiet.f) + ' to ' + hr12(T.myQuiet.t), '#6366f1') : '') +
           (m.status === 'active' && m.user_id !== uid && m.muted_until && Date.parse(m.muted_until) > Date.now() ? chip('🔕 Muted until ' + new Date(m.muted_until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), '#f59e0b') : '') +
           (m.status === 'active' && m.user_id !== uid && T.pushIds && !T.pushIds[m.user_id] ? chip('🔕 No alerts', '#ef4444') + (m.phone ? '<a aria-label="Nudge on WhatsApp" href="https://wa.me/' + esc(waNum(m.phone)) + '?text=' + encodeURIComponent('Hi ' + nm(m) + ', please open Zyps Task Pro → Team Bubble and tap “Turn on notifications” so you get my tasks instantly.') + '" target="_blank" rel="noopener" style="font-size:15px;text-decoration:none">💬</a>' : '') : '') +
