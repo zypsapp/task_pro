@@ -3920,6 +3920,7 @@ async function pinPress(d) {
         _pinNew = null; if (er) er.textContent = ''; pinSetupUI(); toast('PIN saved. Use it every time you open the app.', 'success');
         ['pin-screen','license-screen','onboarding-screen'].forEach(function(id){ var el = document.getElementById(id); if (el) el.style.display = 'none'; });
         document.getElementById('app').style.display = 'block'; initApp(); checkAndShowLicenseBar();
+        try { welcomeCard(); } catch (e) {}
         return;
       }
       const storedHash = localStorage.getItem('dcp_pin_hash');
@@ -4801,7 +4802,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 22Dec-B';
+var WW_BUILD = 'build 22Dec-C';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -8119,6 +8120,12 @@ const APP_CONFIG = {
 };
 
 // ── SCREEN MANAGER ────────────────────────────────────────────────────────
+function welcomeCard() {
+  if (localStorage.getItem('dcp_welcome_card') === '1') return; localStorage.setItem('dcp_welcome_card', '1');
+  var o = document.createElement('div'); o.id = 'welcome-card'; o.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px';
+  o.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:18px;padding:20px;max-width:340px;width:100%"><b style="font-size:17px">👋 Welcome to Zyps Task Pro</b><ul style="padding-left:18px;margin:12px 0;font-size:14px;line-height:1.7"><li>Tasks from your team show under <b>Team</b>. Tick them when done.</li><li>Add your own tasks any time. Only you see those.</li><li>Tap the mic and say a task, in English or Hindi.</li><li>Allow notifications so reminders reach you.</li><li>Your PIN is needed each time you open the app.</li></ul><button class="btn btn-primary" style="width:100%" onclick="document.getElementById(\'welcome-card\').remove()">Got it</button></div>';
+  document.body.appendChild(o);
+}
 var _pinNew = null; // null = normal unlock; {stage:'set'|'confirm', first:''} = creating a PIN
 function pinNeedsSetup() { return !(localStorage.getItem('dcp_pin_hash') || localStorage.getItem('dcp_pin')); }
 function pinSetupUI() {
@@ -11624,25 +11631,43 @@ function acceptDPDPConsent() {
     });
     return r;
   }
+  function catOf(t) { var d = dueAt(t), now = Date.now(); if (t.status === 'Done') { var dn = t.done_at ? Date.parse(t.done_at) : now; return (d === null || dn <= d) ? 'onTime' : 'late'; } return (d !== null && d < now) ? 'overdue' : 'pending'; }
+  var CATN = { all: 'All tasks', onTime: 'Done on time', late: 'Done late', pending: 'Pending', overdue: 'Overdue' };
+  window.teamDrill = function (u, cat) {
+    var o = document.getElementById('tm-drill'); if (o) o.remove();
+    var list = T.tasks.filter(inRange).filter(function (t) { return (!u || t.assigned_to === u) && (cat === 'all' || catOf(t) === cat); })
+      .sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
+    var fm = function (x) { return new Date(x).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+    var col = { onTime: '#22c55e', late: '#f59e0b', pending: '#3b82f6', overdue: '#ef4444' };
+    var rows = list.map(function (t) { var c = catOf(t);
+      return '<div style="padding:10px 0;border-top:1px solid var(--border)"><div style="font-size:14px;font-weight:600;word-break:break-word">' + esc(t.title) + '</div>' +
+        (t.agenda ? '<div style="font-size:12px;color:var(--muted);margin-top:2px;word-break:break-word">' + esc(t.agenda) + '</div>' : '') +
+        '<div style="font-size:12px;color:var(--muted);margin-top:4px">To <b>' + esc(who(t.assigned_to)) + '</b> · from ' + esc(who(t.assigned_by)) + '<br>Due ' + (t.due_date ? esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') : 'no date') + (t.created_at ? ' · given ' + fm(t.created_at) : '') + '</div>' +
+        '<div style="margin-top:4px;font-size:12px"><span style="color:' + col[c] + ';font-weight:700">' + CATN[c] + '</span>' + (t.done_at ? ' · ✅ ' + (t.done_by ? 'by ' + esc(who(t.done_by)) + ' ' : '') + fm(t.done_at) : '') + '</div></div>'; }).join('');
+    o = document.createElement('div'); o.id = 'tm-drill'; o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:14px';
+    o.addEventListener('click', function (e) { if (e.target === o) o.remove(); });
+    o.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;max-width:420px;width:100%;max-height:85dvh;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:15px">' + esc(u ? who(u) : 'Whole team') + ': ' + CATN[cat] + ' (' + list.length + ')</b><button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'tm-drill\').remove()">Close</button></div>' + (rows || '<div style="color:var(--muted);padding:14px 0">No tasks here.</div>') + '</div>';
+    document.body.appendChild(o);
+  };
   window.teamRange = function (v) { T.range = +v; render(); };
   function inRange(t) { return !T.range || Date.parse(t.created_at) >= Date.now() - T.range * 864e5; }
-  function bar(r) {
-    var tot = r.assigned || 1, seg = function (n, c) { return n ? '<span style="display:block;height:100%;width:' + (n * 100 / tot) + '%;background:' + c + '"></span>' : ''; };
-    return '<div style="display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--surface)">' + seg(r.onTime, '#22c55e') + seg(r.late, '#f59e0b') + seg(r.pending, '#3b82f6') + seg(r.overdue, '#ef4444') + '</div>';
+  function bar(r, u) {
+    var tot = r.assigned || 1, seg = function (n, c, k) { return n ? '<span onclick="teamDrill(\'' + (u || '') + '\',\'' + k + '\')" style="display:block;height:100%;width:' + (n * 100 / tot) + '%;background:' + c + ';cursor:pointer"></span>' : ''; };
+    return '<div style="display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--surface)">' + seg(r.onTime, '#22c55e', 'onTime') + seg(r.late, '#f59e0b', 'late') + seg(r.pending, '#3b82f6', 'pending') + seg(r.overdue, '#ef4444', 'overdue') + '</div>';
   }
   function statsHtml(admin, uid) {
     var list = T.tasks.filter(inRange).filter(function (t) { return admin ? true : t.assigned_to === uid; });
     var all = stats(list), pct = (all.onTime + all.late) ? Math.round(all.onTime * 100 / (all.onTime + all.late)) : null;
-    var tile = function (n, l, c) { return '<div style="flex:1;min-width:70px;background:var(--surface);border-radius:10px;padding:8px 6px;text-align:center"><div style="font-size:20px;font-weight:700;color:' + c + '">' + n + '</div><div style="font-size:10px;color:var(--muted)">' + l + '</div></div>'; };
+    var tile = function (n, l, c, k) { return '<div onclick="teamDrill(\'\',\'' + (k || 'all') + '\')" style="cursor:pointer;flex:1;min-width:70px;background:var(--surface);border-radius:10px;padding:8px 6px;text-align:center"><div style="font-size:20px;font-weight:700;color:' + c + '">' + n + '</div><div style="font-size:10px;color:var(--muted)">' + l + '</div></div>'; };
     var h = '<div style="display:flex;justify-content:space-between;align-items:center"><b>📊 ' + (admin ? 'Team stats' : 'My stats') + '</b><select onchange="teamRange(this.value)" style="' + IN + 'width:auto;padding:6px 8px;font-size:12px">' +
       [[7, 'Last 7 days'], [30, 'Last 30 days'], [0, 'All time']].map(function (o) { return '<option value="' + o[0] + '"' + (T.range === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">' + tile(all.assigned, 'Assigned', 'var(--text)') + tile(all.onTime, 'On time', '#22c55e') + tile(all.late, 'Late', '#f59e0b') + tile(all.pending, 'Pending', '#3b82f6') + tile(all.overdue, 'Overdue', '#ef4444') + '</div>' + bar(all) +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">' + tile(all.assigned, 'Assigned', 'var(--text)') + tile(all.onTime, 'On time', '#22c55e', 'onTime') + tile(all.late, 'Late', '#f59e0b', 'late') + tile(all.pending, 'Pending', '#3b82f6', 'pending') + tile(all.overdue, 'Overdue', '#ef4444', 'overdue') + '</div>' + bar(all, '') +
       '<div style="font-size:12px;color:var(--muted);margin-top:6px">' + (pct === null ? 'No finished tasks in this period yet.' : pct + '% of finished tasks were completed on time.') + '</div>';
     if (admin) {
       var byUser = {}; list.forEach(function (t) { (byUser[t.assigned_to] = byUser[t.assigned_to] || []).push(t); });
       var rows = Object.keys(byUser).map(function (u) { return { u: u, s: stats(byUser[u]) }; }).sort(function (a, b) { return b.s.assigned - a.s.assigned; });
       if (rows.length) h += '<div style="margin-top:12px;border-top:1px solid var(--border)">' + rows.map(function (x) {
-        return '<div style="padding:8px 0;border-bottom:1px solid var(--border)"><div style="display:flex;justify-content:space-between;font-size:13px"><b>' + esc(who(x.u)) + '</b><span style="color:var(--muted)">' + x.s.assigned + ' assigned</span></div>' + bar(x.s) +
+        return '<div style="padding:8px 0;border-bottom:1px solid var(--border)"><div style="display:flex;justify-content:space-between;font-size:13px"><b>' + esc(who(x.u)) + '</b><span style="color:var(--muted);cursor:pointer;text-decoration:underline" onclick="teamDrill(\'' + x.u + '\',\'all\')">' + x.s.assigned + ' assigned ›</span></div>' + bar(x.s, x.u) +
           '<div style="font-size:11px;color:var(--muted);margin-top:4px">✅ ' + x.s.onTime + ' on time · 🕒 ' + x.s.late + ' late · ⏳ ' + x.s.pending + ' pending · 🔴 ' + x.s.overdue + ' overdue</div></div>'; }).join('') + '</div>';
     }
     return h;
@@ -12038,7 +12063,7 @@ function acceptDPDPConsent() {
         h += '<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border)">' +
           '<div style="flex:1;min-width:0;cursor:pointer" onclick="teamExpand(\'' + t.id + '\')"><div style="font-weight:600;font-size:14px;' + (T.exp === t.id ? '' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;') + (done ? 'text-decoration:line-through;opacity:.6' : '') + '">' + esc(t.title) + '</div>' +
           (t.agenda ? '<div style="font-size:12px;margin-top:2px">' + esc(t.agenda) + '</div>' : '') +
-          (T.exp === t.id ? '<div style="font-size:12px;color:var(--muted);margin-top:6px">Assigned by <b>' + esc(who(t.assigned_by)) + '</b> to <b>' + esc(who(t.assigned_to)) + '</b>' + (t.created_at ? ' · ' + new Date(t.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + (t.done_at ? '<br>Finished ' + new Date(t.done_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + '</div>' + (canTick ? '<button class="btn ' + (done ? 'btn-secondary' : 'btn-primary') + ' btn-sm" style="margin-top:8px" onclick="event.stopPropagation();teamToggle(\'' + t.id + '\',' + (!done) + ')">' + (done ? '↩ Reopen' : '✓ Mark as done') + '</button>' : '') : '') +
+          (T.exp === t.id ? '<div style="font-size:12px;color:var(--muted);margin-top:6px">Assigned by <b>' + esc(who(t.assigned_by)) + '</b> to <b>' + esc(who(t.assigned_to)) + '</b>' + (t.created_at ? ' · ' + new Date(t.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + (t.done_at ? '<br>✅ Marked done' + (t.done_by ? ' by <b>' + esc(who(t.done_by)) + '</b>' : '') + ' · ' + new Date(t.done_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + '</div>' + (canTick ? '<button class="btn ' + (done ? 'btn-secondary' : 'btn-primary') + ' btn-sm" style="margin-top:8px" onclick="event.stopPropagation();teamToggle(\'' + t.id + '\',' + (!done) + ')">' + (done ? '↩ Reopen' : '✓ Mark as done') + '</button>' : '') : '') +
           '<div style="font-size:11px;color:var(--muted);margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
           (t.assigned_to === uid ? '<span>from ' + esc(who(t.assigned_by)) + '</span>' : '<span>→ ' + esc(who(t.assigned_to)) + '</span>') +
           (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
