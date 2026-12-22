@@ -1835,6 +1835,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <button class="pin-key" onclick="pinPress('0')">0</button>
     <button class="pin-key del" onclick="pinBack()">⌫</button>
   </div>
+  <p id="pin-title" style="display:none;font-size:17px;font-weight:700;text-align:center;margin:0 0 4px"></p>
   <p class="pin-hint" id="pin-hint">Enter your PIN</p>
   <p style="font-size:13px;color:var(--muted);margin-top:4px;text-align:center" id="pin-user-badge"></p>
   <button onclick="showForgotPIN()" style="margin-top:14px;background:none;border:none;color:var(--accent);font-size:13px;font-weight:600;cursor:pointer;font-family:Sora,sans-serif">Forgot PIN?</button>
@@ -3910,6 +3911,17 @@ async function pinPress(d) {
     const entered = pinBuffer;
     pinBuffer = ''; // zero immediately — never leave PIN in memory
     setTimeout(async () => {
+      if (_pinNew) {
+        for (let i = 0; i < 6; i++) document.getElementById('d' + i).classList.remove('filled');
+        var er = document.getElementById('pin-error');
+        if (_pinNew.stage === 'set') { _pinNew = { stage: 'confirm', first: entered }; if (er) er.textContent = ''; pinSetupUI(); return; }
+        if (entered !== _pinNew.first) { _pinNew = { stage: 'set', first: '' }; if (er) er.textContent = 'The two PINs did not match. Start again.'; pinSetupUI(); return; }
+        try { safeSave('dcp_pin_hash', await hashPIN(entered)); localStorage.removeItem('dcp_pin'); } catch (e) { logError('PIN create', e); }
+        _pinNew = null; if (er) er.textContent = ''; pinSetupUI(); toast('PIN saved. Use it every time you open the app.', 'success');
+        ['pin-screen','license-screen','onboarding-screen'].forEach(function(id){ var el = document.getElementById(id); if (el) el.style.display = 'none'; });
+        document.getElementById('app').style.display = 'block'; initApp(); checkAndShowLicenseBar();
+        return;
+      }
       const storedHash = localStorage.getItem('dcp_pin_hash');
       let ok = false;
       if (storedHash) {
@@ -4789,7 +4801,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 22Dec-A';
+var WW_BUILD = 'build 22Dec-B';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -8107,7 +8119,22 @@ const APP_CONFIG = {
 };
 
 // ── SCREEN MANAGER ────────────────────────────────────────────────────────
+var _pinNew = null; // null = normal unlock; {stage:'set'|'confirm', first:''} = creating a PIN
+function pinNeedsSetup() { return !(localStorage.getItem('dcp_pin_hash') || localStorage.getItem('dcp_pin')); }
+function pinSetupUI() {
+  var t = document.getElementById('pin-title'), h = document.getElementById('pin-hint');
+  var fg = document.getElementById('pin-screen').querySelectorAll('button[onclick*="showForgotPIN"],button[onclick*="switchUserFlow"]');
+  if (_pinNew) {
+    if (t) { t.style.display = 'block'; t.textContent = _pinNew.stage === 'set' ? '🔐 Create your PIN' : 'Confirm your PIN'; }
+    if (h) h.textContent = _pinNew.stage === 'set' ? 'Choose any 6 digits you will remember. You will enter it each time you open the app.' : 'Enter the same 6 digits again.';
+    fg.forEach(function (b) { b.style.display = 'none'; });
+  } else {
+    if (t) t.style.display = 'none'; if (h) h.textContent = 'Enter your PIN';
+    fg.forEach(function (b) { b.style.display = ''; });
+  }
+}
 function showScreen(name) {
+  if (name === 'pin') { _pinNew = pinNeedsSetup() ? { stage: 'set', first: '' } : null; setTimeout(pinSetupUI, 0); }
   if (name === 'license') {
     try {
       const l0 = getLicenseStatus();
