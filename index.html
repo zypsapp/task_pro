@@ -4802,7 +4802,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 22Dec-C';
+var WW_BUILD = 'build 22Dec-D';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11620,7 +11620,7 @@ function acceptDPDPConsent() {
     try { await rest('/rest/v1/rpc/mark_tasks_seen', { method: 'POST', headers: H, body: JSON.stringify({ p_ids: ids }) }); } catch (e) {}
   }
   // ── analytics ──
-  function dueAt(t) { return t.due_date ? new Date(t.due_date + 'T' + (t.due_time || '23:59') + ':00').getTime() : null; }
+  function dueAt(t) { return t.due_date ? new Date(t.due_date + 'T' + (t.due_time || '23:59') + ':00+05:30').getTime() : null; }
   function stats(list) {
     var now = Date.now(), r = { assigned: 0, onTime: 0, late: 0, pending: 0, overdue: 0 };
     list.forEach(function (t) {
@@ -11636,19 +11636,20 @@ function acceptDPDPConsent() {
   window.teamDrill = function (u, cat) {
     var o = document.getElementById('tm-drill'); if (o) o.remove();
     var list = T.tasks.filter(inRange).filter(function (t) { return (!u || t.assigned_to === u) && (cat === 'all' || catOf(t) === cat); })
-      .sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
-    var fm = function (x) { return new Date(x).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+      .sort(function (a, b) { var oa = catOf(a) === 'overdue' ? 0 : 1, ob = catOf(b) === 'overdue' ? 0 : 1; return oa - ob || String(b.created_at).localeCompare(String(a.created_at)); });
+    var fm = function (x) { return new Date(x).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); };
     var col = { onTime: '#22c55e', late: '#f59e0b', pending: '#3b82f6', overdue: '#ef4444' };
     var rows = list.map(function (t) { var c = catOf(t);
-      return '<div style="padding:10px 0;border-top:1px solid var(--border)"><div style="font-size:14px;font-weight:600;word-break:break-word">' + esc(t.title) + '</div>' +
+      return '<div style="padding:10px 0 10px ' + (c === 'overdue' ? '8px;border-left:4px solid #ef4444;background:#ef444414' : '0') + ';border-top:1px solid var(--border)"><div style="font-size:14px;font-weight:600;word-break:break-word">' + (c === 'overdue' ? '🔴 ' : '') + esc(t.title) + '</div>' +
         (t.agenda ? '<div style="font-size:12px;color:var(--muted);margin-top:2px;word-break:break-word">' + esc(t.agenda) + '</div>' : '') +
         '<div style="font-size:12px;color:var(--muted);margin-top:4px">To <b>' + esc(who(t.assigned_to)) + '</b> · from ' + esc(who(t.assigned_by)) + '<br>Due ' + (t.due_date ? esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') : 'no date') + (t.created_at ? ' · given ' + fm(t.created_at) : '') + '</div>' +
         '<div style="margin-top:4px;font-size:12px"><span style="color:' + col[c] + ';font-weight:700">' + CATN[c] + '</span>' + (t.done_at ? ' · ✅ ' + (t.done_by ? 'by ' + esc(who(t.done_by)) + ' ' : '') + fm(t.done_at) : '') + '</div></div>'; }).join('');
     o = document.createElement('div'); o.id = 'tm-drill'; o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:14px';
     o.addEventListener('click', function (e) { if (e.target === o) o.remove(); });
-    o.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;max-width:420px;width:100%;max-height:85dvh;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:15px">' + esc(u ? who(u) : 'Whole team') + ': ' + CATN[cat] + ' (' + list.length + ')</b><button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'tm-drill\').remove()">Close</button></div>' + (rows || '<div style="color:var(--muted);padding:14px 0">No tasks here.</div>') + '</div>';
+    o.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;max-width:420px;width:100%;max-height:85dvh;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:15px">' + esc(u ? who(u) : 'Whole team') + ': ' + CATN[cat] + ' (' + list.length + ')</b><span style="display:flex;gap:6px;flex:none">' + (u && T.role !== 'member' ? '<button class="btn btn-primary btn-sm" onclick="teamAssignTo(\'' + u + '\')">+ Assign</button>' : '') + '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'tm-drill\').remove()">Close</button></span></div>' + (rows || '<div style="color:var(--muted);padding:14px 0">No tasks here.</div>') + '</div>';
     document.body.appendChild(o);
   };
+  window.teamAssignTo = function (u) { var o = document.getElementById('tm-drill'); if (o) o.remove(); T.sel = {}; T.sel[u] = 1; teamAssignOpen(); };
   window.teamRange = function (v) { T.range = +v; render(); };
   function inRange(t) { return !T.range || Date.parse(t.created_at) >= Date.now() - T.range * 864e5; }
   function bar(r, u) {
@@ -11667,7 +11668,7 @@ function acceptDPDPConsent() {
       var byUser = {}; list.forEach(function (t) { (byUser[t.assigned_to] = byUser[t.assigned_to] || []).push(t); });
       var rows = Object.keys(byUser).map(function (u) { return { u: u, s: stats(byUser[u]) }; }).sort(function (a, b) { return b.s.assigned - a.s.assigned; });
       if (rows.length) h += '<div style="margin-top:12px;border-top:1px solid var(--border)">' + rows.map(function (x) {
-        return '<div style="padding:8px 0;border-bottom:1px solid var(--border)"><div style="display:flex;justify-content:space-between;font-size:13px"><b>' + esc(who(x.u)) + '</b><span style="color:var(--muted);cursor:pointer;text-decoration:underline" onclick="teamDrill(\'' + x.u + '\',\'all\')">' + x.s.assigned + ' assigned ›</span></div>' + bar(x.s, x.u) +
+        return '<div style="padding:8px 0;border-bottom:1px solid var(--border)"><div style="display:flex;justify-content:space-between;font-size:13px"><b style="cursor:pointer;color:var(--accent)" onclick="teamAssignTo(\'' + x.u + '\')" title="Assign a task">' + esc(who(x.u)) + ' +</b><span style="color:var(--muted);cursor:pointer;text-decoration:underline" onclick="teamDrill(\'' + x.u + '\',\'all\')">' + x.s.assigned + ' assigned ›</span></div>' + bar(x.s, x.u) +
           '<div style="font-size:11px;color:var(--muted);margin-top:4px">✅ ' + x.s.onTime + ' on time · 🕒 ' + x.s.late + ' late · ⏳ ' + x.s.pending + ' pending · 🔴 ' + x.s.overdue + ' overdue</div></div>'; }).join('') + '</div>';
     }
     return h;
@@ -11680,7 +11681,7 @@ function acceptDPDPConsent() {
     T.msgs.slice(0, 30).forEach(function (m) {
       var mine = m.sender_id === uid, dt = new Date(m.created_at);
       h += '<div style="display:flex;' + (mine ? 'justify-content:flex-end' : '') + ';margin:6px 0"><div style="max-width:85%;background:' + (mine ? 'var(--accent)' : 'var(--surface)') + ';color:' + (mine ? '#fff' : 'var(--text)') + ';border-radius:14px;padding:8px 12px;font-size:14px;word-break:break-word">' +
-        '<div style="font-size:10px;opacity:.75;margin-bottom:2px">' + (mine ? 'You' : esc(who(m.sender_id))) + (m.to_user ? (mine ? ' → ' + esc(who(m.to_user)) : '') : ' · 📣 everyone') + ' · ' + dt.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div><div onclick="this.style.webkitLineClamp=this.style.webkitLineClamp?\'\':3" style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;cursor:pointer;white-space:pre-wrap;word-break:break-word">' + esc(m.body) + '</div>' + (!mine && (!m.to_user || m.to_user === uid) ? '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + ['👍 On it', '✅ Done', '⏳ Need 1 hour', '📞 Call me'].map(function (q) { return '<button onclick="teamQuick(\'' + m.sender_id + '\',this)" data-q="' + q + '" style="font-size:11px;padding:3px 9px;border-radius:14px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer">' + q + '</button>'; }).join('') + '</div>' : '') +
+        '<div style="font-size:10px;opacity:.75;margin-bottom:2px">' + (mine ? 'You' : esc(who(m.sender_id))) + (m.to_user ? (mine ? ' → ' + esc(who(m.to_user)) : '') : ' · 📣 everyone') + ' · ' + dt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div><div onclick="this.style.webkitLineClamp=this.style.webkitLineClamp?\'\':3" style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;cursor:pointer;white-space:pre-wrap;word-break:break-word">' + esc(m.body) + '</div>' + (!mine && (!m.to_user || m.to_user === uid) ? '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + ['👍 On it', '✅ Done', '⏳ Need 1 hour', '📞 Call me'].map(function (q) { return '<button onclick="teamQuick(\'' + m.sender_id + '\',this)" data-q="' + q + '" style="font-size:11px;padding:3px 9px;border-radius:14px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer">' + q + '</button>'; }).join('') + '</div>' : '') +
         ((mine || admin) ? ' <button aria-label="Delete message" onclick="teamDelMsg(\'' + m.id + '\')" style="background:none;border:none;color:inherit;opacity:.6;cursor:pointer;font-size:12px">🗑️</button>' : '') + '</div></div>';
     });
     return h;
@@ -11719,14 +11720,14 @@ function acceptDPDPConsent() {
     if (ch.title) p.push('name “' + esc(ch.title[0]) + '” → “' + esc(ch.title[1]) + '”');
     if (ch.date) p.push('date ' + esc(q(ch.date[0])) + ' → ' + esc(q(ch.date[1])));
     if (ch.time) p.push('time ' + esc(q(ch.time[0])) + ' → ' + esc(q(ch.time[1])));
-    return '<div style="text-align:center;margin:8px 0;font-size:11px;color:var(--muted)">✏️ ' + esc(who(c.editor_id)) + ' changed ' + p.join(', ') + ' · ' + new Date(c.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>';
+    return '<div style="text-align:center;margin:8px 0;font-size:11px;color:var(--muted)">✏️ ' + esc(who(c.editor_id)) + ' changed ' + p.join(', ') + ' · ' + new Date(c.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>';
   }
   function cmBubble(c) {
     if (c.sys) return edLine(c);
     var mine = c.author_id === me();
     return '<div style="display:flex;justify-content:' + (mine ? 'flex-end' : 'flex-start') + ';margin:6px 0"><div style="max-width:82%;padding:8px 11px;border-radius:12px;font-size:13px;line-height:1.35;' + (mine ? 'background:var(--accent);color:#fff' : 'background:var(--surface);border:1px solid var(--border);color:var(--text)') + '">' +
       (mine ? '' : '<div style="font-size:11px;font-weight:700;opacity:.75;margin-bottom:2px">' + esc(who(c.author_id)) + '</div>') + esc(c.body) +
-      '<div style="font-size:10px;opacity:.65;margin-top:3px;text-align:right">' + new Date(c.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div></div></div>';
+      '<div style="font-size:10px;opacity:.65;margin-top:3px;text-align:right">' + new Date(c.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div></div></div>';
   }
   function sheetDraw(t, loading) {
     var uid = me(), el = document.getElementById('tm-reply-sheet');
@@ -12063,11 +12064,11 @@ function acceptDPDPConsent() {
         h += '<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border)">' +
           '<div style="flex:1;min-width:0;cursor:pointer" onclick="teamExpand(\'' + t.id + '\')"><div style="font-weight:600;font-size:14px;' + (T.exp === t.id ? '' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;') + (done ? 'text-decoration:line-through;opacity:.6' : '') + '">' + esc(t.title) + '</div>' +
           (t.agenda ? '<div style="font-size:12px;margin-top:2px">' + esc(t.agenda) + '</div>' : '') +
-          (T.exp === t.id ? '<div style="font-size:12px;color:var(--muted);margin-top:6px">Assigned by <b>' + esc(who(t.assigned_by)) + '</b> to <b>' + esc(who(t.assigned_to)) + '</b>' + (t.created_at ? ' · ' + new Date(t.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + (t.done_at ? '<br>✅ Marked done' + (t.done_by ? ' by <b>' + esc(who(t.done_by)) + '</b>' : '') + ' · ' + new Date(t.done_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + '</div>' + (canTick ? '<button class="btn ' + (done ? 'btn-secondary' : 'btn-primary') + ' btn-sm" style="margin-top:8px" onclick="event.stopPropagation();teamToggle(\'' + t.id + '\',' + (!done) + ')">' + (done ? '↩ Reopen' : '✓ Mark as done') + '</button>' : '') : '') +
+          (T.exp === t.id ? '<div style="font-size:12px;color:var(--muted);margin-top:6px">Assigned by <b>' + esc(who(t.assigned_by)) + '</b> to <b>' + esc(who(t.assigned_to)) + '</b>' + (t.created_at ? ' · ' + new Date(t.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + (t.done_at ? '<br>✅ Marked done' + (t.done_by ? ' by <b>' + esc(who(t.done_by)) + '</b>' : '') + ' · ' + new Date(t.done_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + '</div>' + (canTick ? '<button class="btn ' + (done ? 'btn-secondary' : 'btn-primary') + ' btn-sm" style="margin-top:8px" onclick="event.stopPropagation();teamToggle(\'' + t.id + '\',' + (!done) + ')">' + (done ? '↩ Reopen' : '✓ Mark as done') + '</button>' : '') : '') +
           '<div style="font-size:11px;color:var(--muted);margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
           (t.assigned_to === uid ? '<span>from ' + esc(who(t.assigned_by)) + '</span>' : '<span>→ ' + esc(who(t.assigned_to)) + '</span>') +
           (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
-          (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + (t.edited_at && !done && t.assigned_by === uid && !t.seen_at ? chip('⏳ update not seen yet', '#f59e0b') : '') + (t.edited_at && !done ? chip('✏️ edited ' + new Date(t.edited_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }), '#64748b') : '') + '</div>' + threadHtml(t) + '</div>' +
+          (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + (t.edited_at && !done && t.assigned_by === uid && !t.seen_at ? chip('⏳ update not seen yet', '#f59e0b') : '') + (t.edited_at && !done ? chip('✏️ edited ' + new Date(t.edited_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }), '#64748b') : '') + '</div>' + threadHtml(t) + '</div>' +
           '<button aria-label="Replies"' + (done && !(t.assigned_by === uid && !t.ack_at) ? ' disabled' : '') + ' onclick="teamReply(\'' + t.id + '\')" style="' + (done && !(t.assigned_by === uid && !t.ack_at) ? 'opacity:.35;' : '') + 'background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;position:relative">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + (T.cu && T.cu[t.id] ? '<span style="position:absolute;top:0;right:-2px;width:9px;height:9px;border-radius:50%;background:#ef4444"></span>' : '') + '</button>' +
           ((t.assigned_by === uid && !done) ? '<button aria-label="Edit task" onclick="teamEditTask(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer">✏️</button>' : '') +
           ((t.assigned_by === uid) ? '<button aria-label="Delete task" onclick="teamDelete(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">🗑️</button>' : '') + '</div>';
