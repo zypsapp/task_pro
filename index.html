@@ -1030,6 +1030,18 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
   input[type=checkbox] { width: 24px; height: 24px; }
   :lang(hi), [lang=hi] { line-height: 1.55; }
   body:has(input:focus, textarea:focus) #mic-fab { display: none; }
+
+  /* clearer voice pill and team band (24 Dec) */
+  .wake-indicator { padding:4px 10px !important; background:var(--card) !important; border:1px solid var(--border) !important; gap:6px !important; border-radius:99px !important; min-height:32px; }
+  .wake-indicator span:last-child, #wake-label { display:inline !important; font-size:11px !important; font-weight:700; white-space:nowrap; }
+  .wake-dot { width:10px !important; height:10px !important; }
+  .wake-indicator.listening { border-color:var(--success) !important; background:rgba(16,185,129,.12) !important; animation:none !important; }
+  .wake-indicator.listening .wake-dot { background:var(--success) !important; }
+  #team-chip { display:none !important; }
+  #team-band { display:none; align-items:center; gap:8px; margin:6px 12px 0; padding:8px 12px; border-radius:12px; border:1px solid var(--accent); background:var(--card); font-size:14px; font-weight:700; cursor:pointer; min-height:40px; }
+  #team-band .tb-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #team-band .tb-role { flex:none; font-size:11px; font-weight:700; padding:3px 9px; border-radius:99px; background:var(--accent); color:#fff; }
+  #team-band .tb-sub { flex:none; font-size:11px; font-weight:500; color:var(--muted); }
 </style>
 
 <!-- Google Identity Services for Drive sync -->
@@ -1956,7 +1968,7 @@ document.addEventListener('DOMContentLoaded', function() {
           <div class="wake-bar" style="height:6px"></div>
           <div class="wake-bar" style="height:10px"></div>
         </div>
-        <span id="wake-label" style="font-size:11px;color:var(--muted)">Voice: Off</span>
+        <span id="wake-label" style="font-size:11px;color:var(--muted)">Voice off</span>
       </div>
       <div class="cloud-status" id="cloud-status" title="Google Drive sync status — sign in via 👤" style="cursor:pointer;display:flex;align-items:center;gap:4px" onclick="if(localStorage.getItem('gdrive_signed_in')==='1'){toast('✅ Already connected to Google Drive. Use Settings → Backup & Sync to manage.','info');}else{showModal('auth-modal');}">
         
@@ -4843,7 +4855,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 24Dec-D';
+var WW_BUILD = 'build 24Dec-E';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -5047,12 +5059,12 @@ function updateWakeUI(active) {
   const wordDisplay = (settings.wakeWord || 'hey pro').toLowerCase();
   if (active) {
     indicator.classList.add('listening');
-    label.textContent = 'Listening…';
-    label.style.color = 'var(--danger)';
+    label.textContent = 'Voice on';
+    label.style.color = 'var(--success)';
     label.title = 'Say "' + wordDisplay + '" to activate';
   } else {
     indicator.classList.remove('listening','heard');
-    label.textContent = 'Voice: Off';
+    label.textContent = 'Voice off';
     label.style.color = 'var(--muted)';
   }
 }
@@ -11323,7 +11335,7 @@ function acceptDPDPConsent() {
         var cur = T.teams.filter(function (x) { return x.id === want; })[0] || T.teams[0];
         try { localStorage.setItem('dcp_in_team', '1'); } catch (e) {}
         T.teamId = cur.id; T.role = cur.role; T.team = cur.name; T.owner = cur.owner; T.logo = cur.logo; T.color = cur.color; T.showName = cur.show; T.lead = cur.lead || 15;
-        try { localStorage.setItem('dcp_team_logo', T.logo); localStorage.setItem('dcp_team_name', T.team); localStorage.setItem('dcp_team_color', T.color); localStorage.setItem('dcp_team_shown', T.showName ? '1' : ''); if (!T.logo) localStorage.removeItem('dcp_team_logo'); } catch (e) {}
+        try { localStorage.setItem('dcp_team_logo', T.logo); localStorage.setItem('dcp_team_name', T.team); localStorage.setItem('dcp_team_role', T.role || ''); localStorage.setItem('dcp_team_color', T.color); localStorage.setItem('dcp_team_shown', T.showName ? '1' : ''); if (!T.logo) localStorage.removeItem('dcp_team_logo'); } catch (e) {}
         try { window.zypsBrand && zypsBrand(); } catch (e) {}
         var all = await Promise.all([
           rest('/rest/v1/team_members?select=id,user_id,email,name,role,status,phone,title,muted_until,last_seen,invite_mailed_at&team_id=eq.' + T.teamId + '&order=created_at'),
@@ -12769,6 +12781,18 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
       if (bi) { var bs = on && logo ? logo : (g('zyps_team_logo') || orig.src); if (bi.getAttribute('src') !== bs) bi.setAttribute('src', bs); }
       if (bl) bl.textContent = (on && shown && nm) ? nm : (g('zyps_team_org_name') || 'Zyps Task Pro'); } catch (e) {}
     if (active && color) document.body.style.setProperty('--accent', color); else document.body.style.removeProperty('--accent');
+    try {
+      var band = document.getElementById('team-band');
+      if (!band) { var hd = document.querySelector('#app > header'); if (hd) { band = document.createElement('div'); band.id = 'team-band'; band.setAttribute('role', 'button'); band.onclick = function () { try { if (window.teamUi && teamUi().multi && window.teamSwitch) teamSwitch(); } catch (e) {} }; hd.insertAdjacentElement('afterend', band); } }
+      if (band) {
+        if (active && nm) {
+          var rl = g('dcp_team_host') === '1' ? 'Host' : (g('dcp_team_role') === 'admin' ? 'Admin' : 'Member'), mu2 = false; try { mu2 = (window.teamUi && teamUi().multi) || false; } catch (e) {}
+          var cn2 = parseInt(g('dcp_team_cnt') || '0', 10) || 0;
+          band.innerHTML = '<span>🏢</span><span class="tb-name"></span><span class="tb-role"></span>' + (cn2 ? '<span class="tb-sub">' + cn2 + ' due today</span>' : '') + (mu2 ? '<span class="tb-sub">▾</span>' : '');
+          band.querySelector('.tb-name').textContent = nm; band.querySelector('.tb-role').textContent = rl; band.style.display = 'flex';
+        } else band.style.display = 'none';
+      }
+    } catch (e) {}
     var chip = document.getElementById('team-chip');
     if (chip) { var many = false; try { many = (window.teamUi && teamUi().multi) || false; } catch (e) {} chip.style.display = active && (many || g('dcp_team_host') === '1') ? 'inline-block' : 'none'; var cn = parseInt(g('dcp_team_cnt') || '0', 10) || 0, mu = g('dcp_team_mute'), muted = mu && Date.parse(mu) > Date.now(); chip.textContent = (muted ? '🔕 ' : '🏢 ') + (nm || 'Team') + (cn ? ' · ' + cn : '') + ' ▾'; }
   };
