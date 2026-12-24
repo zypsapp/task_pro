@@ -4855,7 +4855,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 24Dec-E';
+var WW_BUILD = 'build 24Dec-F';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11687,16 +11687,30 @@ function acceptDPDPConsent() {
   function waNum(p) { var d = String(p || '').replace(/[^0-9]/g, ''); if (d.length === 10) d = '91' + d; return d; }
   window.teamFilter = function (f) { T.tf = f; render(); };
   function markRead() { if (T.teamId) { try { localStorage.setItem('dcp_msg_read_' + T.teamId, String(Date.now())); } catch (e) {} } badge(); }
+  function mselText(admin, others) { var n = Object.keys(T.msel || {}).filter(function (k) { return T.msel[k]; }).length; return n ? n + ' selected' : (admin ? 'No one picked: goes to the whole team' : 'Choose who to message'); }
+  window.teamMsgWho = function (all) {
+    var bx = document.querySelectorAll('#tm-mpick-list input[type=checkbox]');
+    bx.forEach(function (c) { if (all === 1) c.checked = true; else if (all === 0) c.checked = false; });
+    T.msel = {}; bx.forEach(function (c) { if (c.checked) T.msel[c.value] = 1; });
+    var el = $('tm-mpick-n'); if (el) el.textContent = mselText(T.role !== 'member', []);
+  };
+  window.teamMsgFind = function (q) { q = String(q || '').toLowerCase().trim(); document.querySelectorAll('#tm-mpick-list label').forEach(function (l) { l.style.display = !q || (l.getAttribute('data-q') || '').indexOf(q) >= 0 ? '' : 'none'; }); };
   window.teamSend = async function () {
-    var to = $('tm-mto').value, body = $('tm-mbody').value.trim();
-    if (!body) return note('Type a message', 'error');
+    var body = $('tm-mbody').value.trim(); if (!body) return note('Type a message', 'error');
+    var ids = Object.keys(T.msel || {}).filter(function (k) { return T.msel[k]; });
+    var admin = T.role !== 'member';
+    if (!ids.length && !admin) return note('Choose who to message', 'error');
+    var allOthers = active().filter(function (m) { return m.user_id !== me(); }).map(function (m) { return m.user_id; });
+    var rows = (!ids.length || (admin && ids.length === allOthers.length && allOthers.length > 1))
+      ? [{ team_id: T.teamId, sender_id: me(), to_user: null, body: body.slice(0, 2000) }]
+      : ids.map(function (u) { return { team_id: T.teamId, sender_id: me(), to_user: u, body: body.slice(0, 2000) }; });
     try {
-      var r = await rest('/rest/v1/team_messages', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H),
-        body: JSON.stringify({ team_id: T.teamId, sender_id: me(), to_user: to || null, body: body.slice(0, 2000) }) });
-      $('tm-mbody').value = ''; if (r && r[0]) notify(r[0].id, 'message', true); await load(true); markRead();
+      var r = await rest('/rest/v1/team_messages', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify(rows) });
+      $('tm-mbody').value = ''; T.msel = {}; (r || []).forEach(function (x) { notify(x.id, 'message', true); }); await load(true); markRead();
+      note(rows.length > 1 ? 'Sent to ' + rows.length + ' people' : 'Sent', 'success');
     } catch (e) { note('Could not send: ' + e.message, 'error'); }
   };
-  window.teamDelMsg = async function (id) { try { await rest('/rest/v1/team_messages?id=eq.' + id, { method: 'DELETE' }); await load(true); } catch (e) { note(e.message, 'error'); } };
+  window.teamDelMsg = async function (id) { try { var ids = String(id).split(',').filter(function (x) { return /^[0-9a-f-]{36}$/.test(x); }); if (!ids.length) return; await rest('/rest/v1/team_messages?id=in.(' + ids.join(',') + ')', { method: 'DELETE' }); await load(true); } catch (e) { note(e.message, 'error'); } };
   async function markSeen() {
     var uid = me(), ids = T.tasks.filter(function (t) { return t.assigned_to === uid && !t.seen_at; }).map(function (t) { return t.id; });
     if (!ids.length) return;
@@ -11758,15 +11772,20 @@ function acceptDPDPConsent() {
     return h;
   }
   function msgHtml(admin, uid) {
-    var opts = (admin ? '<option value="">📣 Everyone (broadcast)</option>' : '') + active().filter(function (m) { return m.user_id !== uid; }).map(function (m) { return '<option value="' + m.user_id + '">' + esc(nm(m)) + ' · ' + esc(m.email) + '</option>'; }).join('');
-    var h = '<b>💬 Messages</b><div style="display:grid;gap:8px;margin:10px 0"><select id="tm-mto" style="' + IN + '">' + opts + '</select>' +
+    var others = active().filter(function (m) { return m.user_id !== uid; }); T.msel = T.msel || {};
+    var pick = '<div id="tm-mpick"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><span id="tm-mpick-n" style="font-size:13px;color:var(--muted)">' + mselText(admin, others) + '</span><span style="display:flex;gap:6px"><button type="button" class="btn btn-secondary btn-sm" onclick="teamMsgWho(1)">Everyone</button><button type="button" class="btn btn-secondary btn-sm" onclick="teamMsgWho(0)">None</button></span></div>' +
+      (others.length > 6 ? '<input type="search" oninput="teamMsgFind(this.value)" placeholder="Search name or email…" aria-label="Search people" style="' + IN + 'margin-bottom:6px">' : '') +
+      '<div id="tm-mpick-list" style="max-height:176px;overflow:auto;display:grid;gap:6px">' + others.map(function (m) { return '<label data-q="' + esc((nm(m) + ' ' + (m.email || '')).toLowerCase()) + '" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);min-height:40px"><input type="checkbox" value="' + m.user_id + '"' + (T.msel[m.user_id] ? ' checked' : '') + ' onchange="teamMsgWho()" style="width:18px;height:18px;flex:none"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(nm(m)) + '</span></label>'; }).join('') + '</div></div>';
+    var h = '<b>💬 Messages</b><div style="display:grid;gap:8px;margin:10px 0">' + pick +
       '<textarea id="tm-mbody" rows="2" maxlength="2000" style="' + IN + '" placeholder="' + (admin ? 'Message your team…' : 'Message a teammate…') + '"></textarea><button class="btn btn-primary" onclick="teamSend()">Send</button></div>';
     if (!T.msgs.length) return h + '<div style="font-size:13px;color:var(--muted)">No messages yet.</div>';
-    T.msgs.slice(0, 30).forEach(function (m) {
+    var grp = [], gi = {};
+    T.msgs.forEach(function (m) { var k = m.to_user ? m.sender_id + '|' + m.body + '|' + m.created_at : ''; if (k && gi[k] !== undefined) { grp[gi[k]]._to.push(m.to_user); grp[gi[k]]._ids.push(m.id); } else { var c = Object.assign({}, m); c._to = m.to_user ? [m.to_user] : []; c._ids = [m.id]; if (k) gi[k] = grp.length; grp.push(c); } });
+    grp.slice(0, 30).forEach(function (m) {
       var mine = m.sender_id === uid, dt = new Date(m.created_at);
       h += '<div style="display:flex;' + (mine ? 'justify-content:flex-end' : '') + ';margin:6px 0"><div style="max-width:85%;background:' + (mine ? 'var(--accent)' : 'var(--surface)') + ';color:' + (mine ? '#fff' : 'var(--text)') + ';border-radius:14px;padding:8px 12px;font-size:14px;word-break:break-word">' +
-        '<div style="font-size:10px;opacity:.75;margin-bottom:2px">' + (mine ? 'You' : esc(who(m.sender_id))) + (m.to_user ? (mine ? ' → ' + esc(who(m.to_user)) : '') : ' · 📣 everyone') + ' · ' + dt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div><div onclick="this.style.webkitLineClamp=this.style.webkitLineClamp?\'\':3" style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;cursor:pointer;white-space:pre-wrap;word-break:break-word">' + esc(m.body) + '</div>' + (!mine && (!m.to_user || m.to_user === uid) ? '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + ['👍 On it', '✅ Done', '⏳ Need 1 hour', '📞 Call me'].map(function (q) { return '<button onclick="teamQuick(\'' + m.sender_id + '\',this)" data-q="' + q + '" style="font-size:11px;padding:3px 9px;border-radius:14px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer">' + q + '</button>'; }).join('') + '</div>' : '') +
-        ((mine || admin) ? ' <button aria-label="Delete message" onclick="teamDelMsg(\'' + m.id + '\')" style="background:none;border:none;color:inherit;opacity:.6;cursor:pointer;font-size:12px">🗑️</button>' : '') + '</div></div>';
+        '<div style="font-size:10px;opacity:.75;margin-bottom:2px">' + (mine ? 'You' : esc(who(m.sender_id))) + (m.to_user ? (mine ? ' → ' + m._to.map(function (u) { return esc(who(u)); }).join(', ') : (m._to.length > 1 ? ' · to you and ' + (m._to.length - 1) + ' more' : '')) : ' · 📣 everyone') + ' · ' + dt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div><div onclick="this.style.webkitLineClamp=this.style.webkitLineClamp?\'\':3" style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;cursor:pointer;white-space:pre-wrap;word-break:break-word">' + esc(m.body) + '</div>' + (!mine && (!m.to_user || m.to_user === uid) ? '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + ['👍 On it', '✅ Done', '⏳ Need 1 hour', '📞 Call me'].map(function (q) { return '<button onclick="teamQuick(\'' + m.sender_id + '\',this)" data-q="' + q + '" style="font-size:11px;padding:3px 9px;border-radius:14px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer">' + q + '</button>'; }).join('') + '</div>' : '') +
+        ((mine || admin) ? ' <button aria-label="Delete message" onclick="teamDelMsg(\'' + m._ids.join(',') + '\')" style="background:none;border:none;color:inherit;opacity:.6;cursor:pointer;font-size:12px">🗑️</button>' : '') + '</div></div>';
     });
     return h;
   }
