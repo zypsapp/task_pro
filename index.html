@@ -4843,7 +4843,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 24Dec-B';
+var WW_BUILD = 'build 24Dec-C';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -8161,6 +8161,19 @@ const APP_CONFIG = {
 };
 
 // ── SCREEN MANAGER ────────────────────────────────────────────────────────
+function showHeard(transcript, o) {
+  o = o || {}; var old = document.getElementById('heard-bar'); if (old) old.remove();
+  var hb = document.createElement('div'); hb.id = 'heard-bar'; hb.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:99990;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px 12px;display:flex;gap:6px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.5)';
+  hb.innerHTML = '<div style="flex:1;min-width:0;font-size:12px;line-height:1.4"><div style="color:var(--muted)">Heard</div><div style="font-weight:600;word-break:break-word;max-height:3.2em;overflow:hidden">' + esc(String(transcript || '').slice(0, 140)) + '</div></div>' +
+    (o.id ? '<button class="btn btn-secondary btn-sm" id="heard-edit">✏️ Edit</button><button class="btn btn-secondary btn-sm" id="heard-again">🎤 Say again</button>' : '') + '<button class="btn btn-secondary btn-sm" id="heard-x" aria-label="Close">✕</button>';
+  document.body.appendChild(hb);
+  document.getElementById('heard-x').onclick = function () { hb.remove(); };
+  if (o.id) {
+    document.getElementById('heard-edit').onclick = function () { hb.remove(); var ix = tasks.findIndex(function (t) { return t.id === o.id; }); if (ix >= 0) editTask(ix); };
+    document.getElementById('heard-again').onclick = function () { hb.remove(); window.__replaceId = o.id; setTimeout(function () { window.__replaceId = null; }, 60000); var m = document.getElementById('mic-fab'); if (m) m.click(); };
+  }
+  setTimeout(function () { if (hb.parentNode) hb.remove(); }, 9000);
+}
 function welcomeCard() {
   if (localStorage.getItem('dcp_welcome_card') === '1') return; localStorage.setItem('dcp_welcome_card', '1');
   var o = document.createElement('div'); o.id = 'welcome-card'; o.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px';
@@ -11212,15 +11225,7 @@ function acceptDPDPConsent() {
         });
         saveTasks(); renderToday(); renderAll(); renderStats();
         say('✅ task saved (' + tasks.length + ' total)'); note('✅ ' + (k.reply || 'Task added'), 'success');
-        try {
-          var _nid = tasks[tasks.length - 1].id, _old = document.getElementById('heard-bar'); if (_old) _old.remove();
-          var hb = document.createElement('div'); hb.id = 'heard-bar'; hb.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:99990;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px 12px;display:flex;gap:8px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.5)';
-          hb.innerHTML = '<div style="flex:1;min-width:0;font-size:12px;line-height:1.4"><div style="color:var(--muted)">Heard</div><div style="font-weight:600;word-break:break-word;max-height:3.2em;overflow:hidden">' + esc(String(j.transcript || '').slice(0, 140)) + '</div></div><button class="btn btn-secondary btn-sm" id="heard-edit">✏️ Edit</button><button class="btn btn-secondary btn-sm" id="heard-x" aria-label="Close">✕</button>';
-          document.body.appendChild(hb);
-          document.getElementById('heard-x').onclick = function () { hb.remove(); };
-          document.getElementById('heard-edit').onclick = function () { hb.remove(); var ix = tasks.findIndex(function (t) { return t.id === _nid; }); if (ix >= 0) { editTask(ix); showModal('task-modal'); } };
-          setTimeout(function () { if (hb.parentNode) hb.remove(); }, 9000);
-        } catch (e) {}
+        try { var _nid = tasks[tasks.length - 1].id; if (window.__replaceId) { var _rid = window.__replaceId; window.__replaceId = null; var _ri = tasks.findIndex(function (t) { return t.id === _rid; }); if (_ri >= 0) { tasks.splice(_ri, 1); saveTasks(); renderToday(); renderAll(); renderStats(); } } showHeard(j.transcript, { id: _nid }); } catch (e) {}
         try { var _sw = (contact ? (k.agenda ? k.agenda + ' ' : '') + contact : k.agenda) || ''; _speak(readBack('own', { what: _sw, when: spokenWhen(k.date, k.time, __hiOf(_sw)) })); } catch (e) { try { _speak(k.reply || 'Done'); } catch (e2) {} }
       } else if (j.transcript) { _runVoiceCommand(j.transcript); }
     } catch (e) {
@@ -11560,7 +11565,7 @@ function acceptDPDPConsent() {
       var title = (k.agenda || transcript || '').trim() + (k.contact && (k.agenda || '').toLowerCase().indexOf(String(k.contact).toLowerCase()) < 0 ? ' — ' + k.contact : '');
       var go = async function (m) {
         await createFor(m, title.slice(0, 200), '', k.date, k.time, false);
-        note('✅ Assigned to ' + nm(m), 'success'); try { _speak(readBack('assign', { what: title, who: nm(m), when: spokenWhen(k.date, k.time, __hiOf(title)) })); } catch (e) {}
+        note('✅ Assigned to ' + nm(m), 'success'); try { showHeard(transcript); } catch (e) {} try { _speak(readBack('assign', { what: title, who: nm(m), when: spokenWhen(k.date, k.time, __hiOf(title)) })); } catch (e) {}
       };
       if (list.length === 1) await go(list[0]);
       else if (list.length > 1) pick(list, function (m) { go(m).catch(function (e) { note(e.message, 'error'); }); });
@@ -12711,6 +12716,18 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     var b = document.createElement('button'); b.id = 'lang-chip'; b.setAttribute('aria-label', 'Task language'); b.onclick = cycleTaskLang; document.body.appendChild(b); draw();
   }
   setInterval(mount, 1500);
+  (function () {
+    var VL = { 'en-IN': 'EN', 'hi-IN': 'HI', 'hinglish': 'HI+EN' }, ORD = ['en-IN', 'hi-IN', 'hinglish'];
+    function vd() { var b = document.getElementById('vl-chip'); if (b) b.textContent = '🎤 ' + (VL[localStorage.getItem('zyps_voice_lang') || 'en-IN'] || 'EN'); var sel = document.getElementById('voice-lang-sel'); if (sel) sel.value = localStorage.getItem('zyps_voice_lang') || 'en-IN'; }
+    window.cycleVoiceLang = function () { var c = localStorage.getItem('zyps_voice_lang') || 'en-IN'; var n = ORD[(ORD.indexOf(c) + 1) % ORD.length]; setVoiceLang(n); vd(); };
+    function vmount() {
+      if (document.getElementById('vl-chip') || !document.getElementById('mic-fab')) { vd(); return; }
+      var st = document.createElement('style'); st.textContent = '#vl-chip{position:fixed;right:84px;bottom:114px;z-index:9000;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:99px;padding:5px 10px;font-size:12px;cursor:pointer;min-height:30px}body:has(input:focus,textarea:focus) #vl-chip{display:none}body.lefty #vl-chip{right:auto;left:84px}';
+      document.head.appendChild(st);
+      var b = document.createElement('button'); b.id = 'vl-chip'; b.setAttribute('aria-label', 'Voice language'); b.onclick = cycleVoiceLang; document.body.appendChild(b); vd();
+    }
+    setInterval(vmount, 1500);
+  })();
 })();
 
 (function () {
