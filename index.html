@@ -4843,7 +4843,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 24Dec-C';
+var WW_BUILD = 'build 24Dec-D';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -8161,6 +8161,21 @@ const APP_CONFIG = {
 };
 
 // ── SCREEN MANAGER ────────────────────────────────────────────────────────
+document.addEventListener('click', function (e) {
+  var m = e.target && e.target.closest ? e.target.closest('#mic-fab') : null; if (!m || window.__tutGo) return;
+  try { if (localStorage.getItem('dcp_voice_tut') === '1') return; } catch (x) { return; }
+  e.stopImmediatePropagation(); e.preventDefault();
+  if (document.getElementById('voice-tut')) return;
+  var o = document.createElement('div'); o.id = 'voice-tut'; o.style.cssText = 'position:fixed;inset:0;z-index:100002;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:16px';
+  o.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:18px;padding:20px;max-width:360px;width:100%;max-height:90dvh;overflow:auto"><b style="font-size:17px">🎤 Talk to add tasks</b><p style="font-size:13px;color:var(--muted);margin:8px 0">Tap the mic, wait for the beep, then say one sentence. Say the person, what to do, and when. Try:</p>' +
+    '<div style="font-size:13px;font-weight:700;margin-top:8px">English</div><ul style="margin:4px 0 8px;padding-left:18px;font-size:14px;line-height:1.7"><li>“Call Mr Sharma tomorrow at 11”</li><li>“Remind me to send the quote at 4 pm”</li><li>“Meet Priya on Monday morning”</li></ul>' +
+    '<div style="font-size:13px;font-weight:700">हिंदी</div><ul style="margin:4px 0 8px;padding-left:18px;font-size:14px;line-height:1.7"><li>“कल सुबह 11 बजे शर्मा जी को कॉल करो”</li><li>“शाम 4 बजे कोटेशन भेजना याद दिलाओ”</li><li>“सोमवार को प्रिया से मिलना है”</li></ul>' +
+    '<p style="font-size:12px;color:var(--muted);margin:6px 0 12px">Team host? Say “Assign call Sumit to Meena at 4”. Wrong words? Tap Edit or Say again on the bar that appears. Pick your language with the 🎤 EN chip.</p>' +
+    '<button class="btn btn-primary" id="voice-tut-go" style="width:100%">Got it, start talking</button></div>';
+  document.body.appendChild(o);
+  document.getElementById('voice-tut-go').onclick = function () { try { localStorage.setItem('dcp_voice_tut', '1'); } catch (x) {} o.remove(); window.__tutGo = true; try { m.click(); } finally { setTimeout(function () { window.__tutGo = false; }, 300); } };
+  o.addEventListener('click', function (ev) { if (ev.target === o) { try { localStorage.setItem('dcp_voice_tut', '1'); } catch (x) {} o.remove(); } });
+}, true);
 function showHeard(transcript, o) {
   o = o || {}; var old = document.getElementById('heard-bar'); if (old) old.remove();
   var hb = document.createElement('div'); hb.id = 'heard-bar'; hb.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:99990;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px 12px;display:flex;gap:6px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.5)';
