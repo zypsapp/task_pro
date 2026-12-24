@@ -2557,6 +2557,13 @@ document.addEventListener('DOMContentLoaded', function() {
           </div>
 
           <div id="lang-card" style="margin-top:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px">
+            <strong>🎤 The language I speak</strong>
+            <div style="font-size:12px;color:var(--muted);margin:4px 0 8px">Pick the language you usually speak to the mic. This keeps English from being heard as another language.</div>
+            <select id="voice-lang-sel" onchange="setVoiceLang(this.value)" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:14px;margin-bottom:14px">
+              <option value="en-IN">English (Indian accent)</option>
+              <option value="hi-IN">Hindi</option>
+              <option value="hinglish">Hindi and English mixed</option>
+            </select>
             <strong>🌐 Language of tasks you speak</strong>
             <div style="font-size:12px;color:var(--muted);margin:4px 0 8px">Choose how the task text is saved when you add a task by voice.</div>
             <select id="task-lang" onchange="try{localStorage.setItem('dcp_task_lang',this.value)}catch(e){}" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:14px">
@@ -4836,7 +4843,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 24Dec-A';
+var WW_BUILD = 'build 24Dec-B';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11205,6 +11212,15 @@ function acceptDPDPConsent() {
         });
         saveTasks(); renderToday(); renderAll(); renderStats();
         say('✅ task saved (' + tasks.length + ' total)'); note('✅ ' + (k.reply || 'Task added'), 'success');
+        try {
+          var _nid = tasks[tasks.length - 1].id, _old = document.getElementById('heard-bar'); if (_old) _old.remove();
+          var hb = document.createElement('div'); hb.id = 'heard-bar'; hb.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:99990;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px 12px;display:flex;gap:8px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.5)';
+          hb.innerHTML = '<div style="flex:1;min-width:0;font-size:12px;line-height:1.4"><div style="color:var(--muted)">Heard</div><div style="font-weight:600;word-break:break-word;max-height:3.2em;overflow:hidden">' + esc(String(j.transcript || '').slice(0, 140)) + '</div></div><button class="btn btn-secondary btn-sm" id="heard-edit">✏️ Edit</button><button class="btn btn-secondary btn-sm" id="heard-x" aria-label="Close">✕</button>';
+          document.body.appendChild(hb);
+          document.getElementById('heard-x').onclick = function () { hb.remove(); };
+          document.getElementById('heard-edit').onclick = function () { hb.remove(); var ix = tasks.findIndex(function (t) { return t.id === _nid; }); if (ix >= 0) { editTask(ix); showModal('task-modal'); } };
+          setTimeout(function () { if (hb.parentNode) hb.remove(); }, 9000);
+        } catch (e) {}
         try { var _sw = (contact ? (k.agenda ? k.agenda + ' ' : '') + contact : k.agenda) || ''; _speak(readBack('own', { what: _sw, when: spokenWhen(k.date, k.time, __hiOf(_sw)) })); } catch (e) { try { _speak(k.reply || 'Done'); } catch (e2) {} }
       } else if (j.transcript) { _runVoiceCommand(j.transcript); }
     } catch (e) {
@@ -12676,7 +12692,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     } catch (e) { msg('Could not save: ' + e.message, true); }
   };
   var _sp2 = window.showPage;
-  window.showPage = function (p) { var r = _sp2.apply(this, arguments); if (p === 'settings') setTimeout(function () { try { var tl = document.getElementById('task-lang'); if (tl) tl.value = localStorage.getItem('dcp_task_lang') || 'same'; } catch (e) {} try { loadDigest(); } catch (e) {} }, 150); return r; };
+  window.showPage = function (p) { var r = _sp2.apply(this, arguments); if (p === 'settings') setTimeout(function () { try { var vs = document.getElementById('voice-lang-sel'); if (vs) vs.value = localStorage.getItem('zyps_voice_lang') || 'en-IN'; } catch (e) {} try { var tl = document.getElementById('task-lang'); if (tl) tl.value = localStorage.getItem('dcp_task_lang') || 'same'; } catch (e) {} try { loadDigest(); } catch (e) {} }, 150); return r; };
 })();
 
 (function () {
