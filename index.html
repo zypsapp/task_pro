@@ -4836,7 +4836,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 22Dec-E';
+var WW_BUILD = 'build 24Dec-A';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -6225,7 +6225,7 @@ async function testWakeWord() {
   const r = new SR();
   r._active = true;
   recognition = r;
-  r.lang = USER_LANG;
+  r.lang = VOICE_LANG;
   r.continuous = false;
   r.interimResults = false;
   r.maxAlternatives = 5;
@@ -7882,7 +7882,7 @@ async function voiceInput(fieldId, btnId) {
 
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   recognition = new SR();
-  recognition.lang = USER_LANG;
+  recognition.lang = VOICE_LANG;
   recognition.continuous = false;
   recognition.interimResults = false;
   recognition._active = true;
@@ -11180,12 +11180,13 @@ function acceptDPDPConsent() {
       if (!spoke) { say('☁️ heard nothing'); return; }
       var blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
       say('☁️ sending ' + Math.round(blob.size / 1024) + ' KB…');
-      var r = await api('/functions/v1/voice', { method: 'POST', headers: { 'Content-Type': blob.type, 'x-client-now': new Date().toISOString(), 'x-client-tz': Intl.DateTimeFormat().resolvedOptions().timeZone, 'x-task-lang': (function () { try { return localStorage.getItem('dcp_task_lang') || 'same'; } catch (e) { return 'same'; } })(), 'x-team': encodeURIComponent(JSON.stringify(window.teamVoiceNames ? teamVoiceNames() : [])) }, body: blob });
+      var r = await api('/functions/v1/voice', { method: 'POST', headers: { 'Content-Type': blob.type, 'x-client-now': new Date().toISOString(), 'x-client-tz': Intl.DateTimeFormat().resolvedOptions().timeZone, 'x-task-lang': (function () { try { return localStorage.getItem('dcp_task_lang') || 'same'; } catch (e) { return 'same'; } })(), 'x-voice-lang': (function () { try { return localStorage.getItem('zyps_voice_lang') || 'en-IN'; } catch (e) { return 'en-IN'; } })(), 'x-team': encodeURIComponent(JSON.stringify(window.teamVoiceNames ? teamVoiceNames() : [])) }, body: blob });
       var j = await r.json();
       if (!r.ok && !j.transcript) { say('☁️ server ' + r.status + ' ' + (j.error || '')); if (j.error === 'license_required' || r.status === 402) { note('Cloud voice needs your licence linked to the cloud. Activating…', 'error'); cloudActivate(); return; }
         note('Cloud voice unavailable (' + (j.error || r.status) + ').', 'error'); return; }
       say('☁️ heard: "' + (j.transcript || '') + '"'); try { if (j.transcript) toast('☁️ Server heard: ' + j.transcript, 'info'); } catch (e) {}
       var k = j.task;
+      if (j.error === 'unsupported_language' || /[^\u0000-\u024F\u0900-\u097F\u2000-\u206F\u20A0-\u20CF\u2100-\u214F\u2190-\u21FF\s]/.test(String(j.transcript || '') + JSON.stringify(k || {}))) { note('Sorry, I could not understand that. Please say it again in English or Hindi.', 'error'); return; }
       if (j.error === 'personal_plan_required') { note('With the Teams plan, voice can assign tasks to teammates only, e.g. “Assign call Sumit to Meena at 4”. Get a personal plan for your own tasks.', 'info'); return; }
       if ((k && k.intent === 'cancel') || /^\s*(?:please\s+)?(?:cancel(?:led)?(?:\s+(?:it|that|this|task|the task))?|never\s?mind|forget\s+it|stop|कैंसल|रद्द(?:\s+करो)?|छोड़ो|रहने\s+दो)[\s.!।]*$/i.test(j.transcript || '')) { note('Task cancelled'); try { _speak(readBack('cancel', { hi: __hiOf(j.transcript) })); } catch (e) {} return; }
       if (k && k.intent === 'add_task' && k.assignee && window.teamAssignVoice) { await teamAssignVoice(k, j.transcript); return; }
