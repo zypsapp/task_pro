@@ -13,8 +13,9 @@
 <h2>What you get</h2>
 <ul><li>Voice tasks in English and Hindi, hands free.</li><li>Reminders and a morning summary on your phone.</li><li>Team tasks: assign work, see who is on time, chat per task.</li><li>Works from your phone browser. No download from a store.</li></ul>
 <h2>Price</h2>
-<p>Personal ₹100 a month. Teams from ₹80 per person a month. GST extra. 14 days free to try, no card needed.</p>
+<p>Personal <span class="px-personal">₹100</span> a month. Teams from <span class="px-from">₹80</span> per person a month. GST extra. 14 days free to try, no card needed.</p>
 <h2 id="hindi" lang="hi">हिंदी में</h2>
 <p lang="hi">Zyps Task Pro सेल्स वालों के लिए है। बोलिए "कल 11 बजे शर्मा जी को कॉल याद दिलाओ", और काम रिमाइंडर के साथ सेव हो जाता है। टीम को काम बाँटिए, समय पर हुआ या देर से, सब एक जगह देखिए। पहले 14 दिन मुफ़्त।</p>
 <p class="m"><a href="/privacy.html" style="color:#94a3b8">Privacy</a> · <a href="/terms.html" style="color:#94a3b8">Terms</a></p>
-</main></body></html>
+</main>
+<script>fetch('https://wbcerrfhtoxrfocrimju.supabase.co/rest/v1/rpc/public_prices',{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_j2DGdPkIQuhqqsPh5R1Yfg_V-alFCnR'},body:'{}'}).then(function(r){return r.ok?r.json():null}).then(function(rows){if(!Array.isArray(rows))return;var rs=function(p){return '\u20b9'+(Math.round(p)/100)};var t=rows.filter(function(x){return x.kind==='team'})[0],p=rows.filter(function(x){return x.kind==='personal'})[0];[].forEach.call(document.querySelectorAll('.px-personal'),function(e){if(p)e.textContent=rs(p.monthly_paise)});[].forEach.call(document.querySelectorAll('.px-from'),function(e){if(t)e.textContent=rs(t.monthly_paise)})}).catch(function(){});</script></body></html>

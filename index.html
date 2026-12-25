@@ -2370,7 +2370,7 @@ document.addEventListener('DOMContentLoaded', function() {
           <!-- Team upgrade prompt -->
           <div id="team-upgrade-prompt" style="background:linear-gradient(135deg,rgba(59,130,246,.12),rgba(16,185,129,.08));border:1px solid rgba(59,130,246,.25);border-radius:10px;padding:12px 14px">
             <div style="font-size:13px;font-weight:700;margin-bottom:4px">👥 Upgrade to Team Plan</div>
-            <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Assign tasks to colleagues, get completion alerts, shared task board. From ₹80 per person per month, 14-day free trial.</div>
+            <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Assign tasks to colleagues, get completion alerts, shared task board. From <span class="px-from">₹80</span> per person per month, 14-day free trial.</div>
             <button class="btn btn-sm" onclick="billOpen()" style="background:#3b82f6;color:#fff;width:100%;font-size:12px">
               👥 See Team Plans →
             </button>
@@ -3665,7 +3665,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <div class="help-note">💡 All team times are Indian time (IST).</div>
       </div></div>
       <div class="help-panel" id="hpanel-faq"><div class="help-section">
-        <details class="faq"><summary>How much does it cost?</summary><p>Personal is ₹100 a month. Team is ₹80 per person a month for up to 10 people, then less per person as the team grows. GST is extra. Yearly is 10 months for the price of 12. New accounts get a 14-day free trial.</p></details>
+        <details class="faq"><summary>How much does it cost?</summary><p>Personal is <span class="px-personal">₹100</span> a month. Team is <span class="px-from">₹80</span> per person a month for up to <span class="px-to1">10</span> people, then less per person as the team grows. GST is extra. Yearly is 10 months for the price of 12. New accounts get a 14-day free trial.</p></details>
         <details class="faq"><summary>Voice does not answer or does not hear me</summary><p>Allow the microphone when the browser asks. Check the phone volume. In Settings, use Sound check to hear a test. Speak after the chime. If it still fails, tap Copy wake log in Settings and send it to support.</p></details>
         <details class="faq"><summary>I forgot my PIN</summary><p>On the PIN screen tap Forgot PIN and follow the steps. You may need to sign in with Google again.</p></details>
         <details class="faq"><summary>I did not get the invite email</summary><p>Check Spam. The host can tap Resend email, or Resend link to send it on WhatsApp. The invited Gmail must be the one you sign in with.</p></details>
@@ -4859,7 +4859,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 25Dec-G';
+var WW_BUILD = 'build 25Dec-H';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -5362,6 +5362,18 @@ function phoneVoicePick(name, hindi) {
 }
 if (window.speechSynthesis) { window.speechSynthesis.addEventListener && window.speechSynthesis.addEventListener('voiceschanged', function () { phoneVoiceUI(); }); }
 window.addEventListener('load', function () { setTimeout(phoneVoiceUI, 600); setTimeout(phoneVoiceUI, 2500); });
+// Price words in the Help and Team screens follow the live plan prices (set in the admin panel). Falls back to the printed text.
+window.zypsPriceText = function () {
+  fetch('https://wbcerrfhtoxrfocrimju.supabase.co/rest/v1/rpc/public_prices', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: 'sb_publishable_j2DGdPkIQuhqqsPh5R1Yfg_V-alFCnR' }, body: '{}' })
+    .then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) {
+      if (!Array.isArray(rows) || !rows.length) return;
+      var rs = function (p) { return '\u20b9' + (Math.round(p) / 100); }, team = rows.filter(function (x) { return x.kind === 'team'; }), per = rows.filter(function (x) { return x.kind === 'personal'; })[0];
+      var set = function (c, t) { Array.prototype.forEach.call(document.querySelectorAll('.' + c), function (e) { e.textContent = t; }); };
+      if (per) set('px-personal', rs(per.monthly_paise));
+      if (team.length) { set('px-from', rs(team[0].monthly_paise)); set('px-to1', String(team[0].to_seat)); }
+    }).catch(function () {});
+};
+window.addEventListener('load', function () { setTimeout(zypsPriceText, 1500); setTimeout(zypsPriceText, 8000); });
 function cycleVoice() {
   const list = _indianVoices();
   if (!list.length) { _wwLog('no Indian voices installed on this phone'); toast('No Indian voices found. Install one in Android Settings → Text-to-speech.', 'error'); return; }
