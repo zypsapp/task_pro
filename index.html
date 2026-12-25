@@ -4859,7 +4859,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 25Dec-F';
+var WW_BUILD = 'build 25Dec-G';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -12252,7 +12252,7 @@ function acceptDPDPConsent() {
           (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + (t.edited_at && !done && t.assigned_by === uid && !t.seen_at ? chip('⏳ update not seen yet', '#f59e0b') : '') + (t.edited_at && !done ? chip('✏️ edited ' + new Date(t.edited_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }), '#64748b') : '') + '</div>' + threadHtml(t) + '</div>' +
           '<button aria-label="Replies"' + (done && !(t.assigned_by === uid && !t.ack_at) ? ' disabled' : '') + ' onclick="teamReply(\'' + t.id + '\')" style="' + (done && !(t.assigned_by === uid && !t.ack_at) ? 'opacity:.35;' : '') + 'background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;position:relative">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + (T.cu && T.cu[t.id] ? '<span style="position:absolute;top:0;right:-2px;width:9px;height:9px;border-radius:50%;background:#ef4444"></span>' : '') + '</button>' +
           ((!done && t.assigned_to !== uid && (t.assigned_by === uid || admin) && isLate(t)) ? '<button class="btn btn-secondary btn-sm" aria-label="Ping about overdue task" onclick="teamPing(\'' + t.id + '\')" style="font-size:11px;padding:3px 9px">🔔 Ping</button>' : '') +
-          ((t.assigned_by === uid && !done) ? '<button aria-label="Edit task" onclick="teamEditTask(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer">✏️</button>' : '') +
+          (((t.assigned_by === uid || admin) && !done) ? '<button aria-label="Edit task" onclick="teamEditTask(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer">✏️</button>' : '') +
           ((t.assigned_by === uid) ? '<button aria-label="Delete task" onclick="teamDelete(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">🗑️</button>' : '') + '</div>';
       });
       h += '</div>'; seg.t1 = h.length;
@@ -12954,9 +12954,10 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
       '<input id="bl-phone" type="tel" inputmode="numeric" maxlength="14" value="' + esc2(ph) + '" placeholder="Your mobile number (needed by the payment page)" style="' + IN + 'margin-bottom:6px">' +
       '<div id="bl-price" style="color:var(--text);margin:6px 0"></div>' +
       '<button class="btn btn-primary" id="bl-pay" style="width:100%" onclick="billPay()">Pay securely</button>' +
-      '<div style="font-size:11px;margin-top:6px">Team price per person per month: first 10 ₹80, next 40 ₹70, after that ₹60, plus 18% GST. Payment by UPI, cards or net banking through Cashfree.</div>' +
+      '<div style="font-size:11px;margin-top:6px"><span id="bl-bands">Team price per person per month: first 10 ₹80, next 40 ₹70, after that ₹60.</span> Plus 18% GST. Payment by UPI, cards or net banking through Cashfree.</div>' +
       '<div id="bl-rcpts"></div>';
     el.innerHTML = h; billQuote(); billReceipts(); billReferral(b);
+    try { S().api('/rest/v1/plans?select=kind,from_seat,to_seat,monthly_paise&kind=eq.team&order=from_seat', {}).then(function (r) { return r.json(); }).then(function (rows) { var e = document.getElementById('bl-bands'); if (!e || !Array.isArray(rows) || !rows.length) return; e.textContent = 'Team price per person per month: ' + rows.map(function (x, i) { var rs = '\u20b9' + (x.monthly_paise / 100); return (i === 0 ? 'first ' + x.to_seat + ' ' : i === rows.length - 1 ? 'after that ' : 'seats ' + x.from_seat + ' to ' + x.to_seat + ' ') + rs; }).join(', ') + '.'; }).catch(function () {}); } catch (e) {}
   };
 
   window.billQuote = async function () {
