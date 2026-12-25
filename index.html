@@ -4855,7 +4855,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 25Dec-A';
+var WW_BUILD = 'build 25Dec-B';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11706,6 +11706,22 @@ function acceptDPDPConsent() {
     var rb = $('tm-reply-bar'); if (rb) rb.innerHTML = replyBar();
     var ta = $('tm-mbody'); if (ta) { ta.focus(); try { ta.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }
   };
+  function gKey() { return 'dcp_msg_groups_' + T.teamId; }
+  function gGet() { try { var g = JSON.parse(localStorage.getItem(gKey()) || '{}'); return g && typeof g === 'object' ? g : {}; } catch (e) { return {}; } }
+  function grpBar() {
+    var g = gGet(), names = Object.keys(g), ok = {}; active().forEach(function (m) { ok[m.user_id] = 1; });
+    var chips = names.map(function (n) { var c = g[n].filter(function (u) { return ok[u]; }).length; return '<span style="display:inline-flex;align-items:center;gap:2px;border:1px solid var(--border);border-radius:99px;background:var(--surface);margin:0 6px 6px 0"><button type="button" class="btn btn-sm" style="background:none;border:none;padding:6px 6px 6px 12px;min-height:34px" data-g="' + esc(n) + '" onclick="teamGrpUse(this.getAttribute(\'data-g\'))">👥 ' + esc(n) + ' (' + c + ')</button><button type="button" aria-label="Delete group" style="background:none;border:none;color:var(--muted);padding:6px 10px;cursor:pointer" data-g="' + esc(n) + '" onclick="teamGrpDel(this.getAttribute(\'data-g\'))">✕</button></span>'; }).join('');
+    return '<div style="margin-bottom:8px">' + (chips ? '<div style="margin-bottom:2px">' + chips + '</div>' : '') + '<div style="display:flex;gap:6px"><input id="tm-gname" maxlength="24" placeholder="Save the ticked people as a group, e.g. Delhi sales" aria-label="Group name" style="' + IN + 'flex:1;min-width:0"><button type="button" class="btn btn-secondary btn-sm" onclick="teamGrpSave()">💾 Save</button></div></div>';
+  }
+  window.teamGrpSave = function () {
+    var n = String(($('tm-gname') || {}).value || '').replace(/[<>"]/g, '').trim().slice(0, 24); var ids = Object.keys(T.msel || {}).filter(function (k) { return T.msel[k]; });
+    if (!n) return note('Type a group name', 'error'); if (!ids.length) return note('Tick the people first', 'error');
+    var g = gGet(); if (!g[n] && Object.keys(g).length >= 12) return note('You can save up to 12 groups', 'error');
+    g[n] = ids; try { localStorage.setItem(gKey(), JSON.stringify(g)); } catch (e) {} note('Saved group ' + n, 'success'); render();
+  };
+  window.teamGrpUse = function (n) { var g = gGet(); var ids = g[n] || [], ppl = {}; active().forEach(function (m) { if (ids.indexOf(m.user_id) >= 0 && m.user_id !== me()) ppl[m.user_id] = 1; }); T.msel = ppl; document.querySelectorAll('#tm-mpick-list input[type=checkbox]').forEach(function (c) { c.checked = !!ppl[c.value]; }); var el = $('tm-mpick-n'); if (el) el.textContent = mselText(T.role !== 'member', []); };
+  window.teamGrpDel = function (n) { var g = gGet(); delete g[n]; try { localStorage.setItem(gKey(), JSON.stringify(g)); } catch (e) {} render(); };
+  window.teamThreadToggle = function (id) { T.openThr = T.openThr || {}; T.openThr[id] = !T.openThr[id]; render(); };
   function mselText(admin, others) { var n = Object.keys(T.msel || {}).filter(function (k) { return T.msel[k]; }).length; return n ? n + ' selected' : (admin ? 'No one picked: goes to the whole team' : 'Choose who to message'); }
   window.teamMsgWho = function (all) {
     var bx = document.querySelectorAll('#tm-mpick-list input[type=checkbox]');
@@ -11798,6 +11814,7 @@ function acceptDPDPConsent() {
   function msgHtml(admin, uid) {
     var others = active().filter(function (m) { return m.user_id !== uid; }); T.msel = T.msel || {};
     var pick = '<div id="tm-mpick"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><span id="tm-mpick-n" style="font-size:13px;color:var(--muted)">' + mselText(admin, others) + '</span><span style="display:flex;gap:6px"><button type="button" class="btn btn-secondary btn-sm" onclick="teamMsgWho(1)">Everyone</button><button type="button" class="btn btn-secondary btn-sm" onclick="teamMsgWho(0)">None</button></span></div>' +
+      grpBar() +
       (others.length > 6 ? '<input type="search" oninput="teamMsgFind(this.value)" placeholder="Search name or email…" aria-label="Search people" style="' + IN + 'margin-bottom:6px">' : '') +
       '<div id="tm-mpick-list" style="max-height:176px;overflow:auto;display:grid;gap:6px">' + others.map(function (m) { return '<label data-q="' + esc((nm(m) + ' ' + (m.email || '')).toLowerCase()) + '" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);min-height:40px"><input type="checkbox" value="' + m.user_id + '"' + (T.msel[m.user_id] ? ' checked' : '') + ' onchange="teamMsgWho()" style="width:18px;height:18px;flex:none"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(nm(m)) + '</span></label>'; }).join('') + '</div></div>';
     var h = '<b>💬 Messages</b><div style="display:grid;gap:8px;margin:10px 0">' + pick +
@@ -11807,11 +11824,12 @@ function acceptDPDPConsent() {
     var grp = [], gi = {};
     T.msgs.forEach(function (m) { var k = m.to_user ? m.sender_id + '|' + m.body + '|' + m.created_at : ''; if (k && gi[k] !== undefined) { grp[gi[k]]._to.push(m.to_user); grp[gi[k]]._ids.push(m.id); } else { var c = Object.assign({}, m); c._to = m.to_user ? [m.to_user] : []; c._ids = [m.id]; if (k) gi[k] = grp.length; grp.push(c); } });
     grp.slice(0, 30).forEach(function (m) {
-      var mine = m.sender_id === uid, dt = new Date(m.created_at);
+      var mine = m.sender_id === uid, dt = new Date(m.created_at), nrep = (T.msgs || []).filter(function (x) { return x.reply_to === m.id; }), thr = '';
+      if (nrep.length) { var seenKey = {}; nrep = nrep.filter(function (x) { var k = x.sender_id + x.body + x.created_at; if (seenKey[k]) return false; seenKey[k] = 1; return true; }); thr = '<div style="margin:-2px 0 6px ' + (mine ? '0;text-align:right' : '8px') + '"><button class="btn btn-secondary btn-sm" style="font-size:11px" onclick="teamThreadToggle(\'' + m.id + '\')">' + ((T.openThr || {})[m.id] ? '▾ Hide' : '▸ Show') + ' ' + nrep.length + (nrep.length === 1 ? ' reply' : ' replies') + '</button></div>' + ((T.openThr || {})[m.id] ? nrep.slice().reverse().map(function (x) { return '<div style="margin:4px 0 4px 18px;padding:6px 10px;border-left:3px solid var(--accent);background:var(--surface);border-radius:8px;font-size:13px;word-break:break-word"><b>' + esc(x.sender_id === uid ? 'You' : who(x.sender_id)) + '</b> <span style="color:var(--muted);font-size:11px">' + new Date(x.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</span><div style="white-space:pre-wrap">' + esc(x.body) + '</div></div>'; }).join('') : ''); }
       h += '<div style="display:flex;' + (mine ? 'justify-content:flex-end' : '') + ';margin:6px 0"><div style="max-width:85%;background:' + (mine ? 'var(--accent)' : 'var(--surface)') + ';color:' + (mine ? '#fff' : 'var(--text)') + ';border-radius:14px;padding:8px 12px;font-size:14px;word-break:break-word">' +
         '<div style="font-size:10px;opacity:.75;margin-bottom:2px">' + (mine ? 'You' : esc(who(m.sender_id))) + (m.to_user ? (mine ? ' → ' + m._to.map(function (u) { return esc(who(u)); }).join(', ') : (m._to.length > 1 ? ' · to you and ' + (m._to.length - 1) + ' more' : '')) : ' · 📣 everyone') + ' · ' + dt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>' + quoteHtml(m, mine) + '<div onclick="this.style.webkitLineClamp=this.style.webkitLineClamp?\'\':3" style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;cursor:pointer;white-space:pre-wrap;word-break:break-word">' + esc(m.body) + '</div>' + (!mine && (!m.to_user || m.to_user === uid) ? '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + ['👍 On it', '✅ Done', '⏳ Need 1 hour', '📞 Call me'].map(function (q) { return '<button onclick="teamQuick(\'' + m.sender_id + '\',this)" data-q="' + q + '" style="font-size:11px;padding:3px 9px;border-radius:14px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer">' + q + '</button>'; }).join('') + '</div>' : '') +
         ' <button aria-label="Reply" onclick="teamMsgReply(\'' + m.id + '\')" style="background:none;border:none;color:inherit;opacity:.85;cursor:pointer;font-size:12px;padding:6px">↩ Reply</button>' +
-        ((mine || admin) ? ' <button aria-label="Delete message" onclick="teamDelMsg(\'' + m._ids.join(',') + '\')" style="background:none;border:none;color:inherit;opacity:.6;cursor:pointer;font-size:12px">🗑️</button>' : '') + '</div></div>';
+        ((mine || admin) ? ' <button aria-label="Delete message" onclick="teamDelMsg(\'' + m._ids.join(',') + '\')" style="background:none;border:none;color:inherit;opacity:.6;cursor:pointer;font-size:12px">🗑️</button>' : '') + '</div></div>' + thr;
     });
     return h;
   }
