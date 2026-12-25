@@ -4855,7 +4855,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 24Dec-F';
+var WW_BUILD = 'build 25Dec-A';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11687,6 +11687,25 @@ function acceptDPDPConsent() {
   function waNum(p) { var d = String(p || '').replace(/[^0-9]/g, ''); if (d.length === 10) d = '91' + d; return d; }
   window.teamFilter = function (f) { T.tf = f; render(); };
   function markRead() { if (T.teamId) { try { localStorage.setItem('dcp_msg_read_' + T.teamId, String(Date.now())); } catch (e) {} } badge(); }
+  function replyBar() {
+    if (!T.replyTo) return '';
+    var m = (T.msgs || []).filter(function (x) { return x.id === T.replyTo; })[0]; if (!m) return '';
+    return '<div style="display:flex;gap:8px;align-items:center;border-left:3px solid var(--accent);background:var(--surface);border-radius:8px;padding:6px 10px;font-size:12px"><div style="flex:1;min-width:0"><b>Replying to ' + esc(m.sender_id === me() ? 'yourself' : who(m.sender_id)) + '</b><div style="color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(String(m.body).slice(0, 90)) + '</div></div><button type="button" class="btn btn-secondary btn-sm" onclick="teamReplyCancel()">✕</button></div>';
+  }
+  window.teamReplyCancel = function () { T.replyTo = null; var el = $('tm-reply-bar'); if (el) el.innerHTML = ''; };
+  window.teamMsgReply = function (id) {
+    var m = (T.msgs || []).filter(function (x) { return x.id === id; })[0]; if (!m) return;
+    T.replyTo = id; T.msel = {};
+    // default: private to the people in that message (the sender and its other recipients); Everyone if it was a broadcast. Change freely.
+    var grp = (T.msgs || []).filter(function (x) { return x.sender_id === m.sender_id && x.body === m.body && x.created_at === m.created_at && x.to_user; }).map(function (x) { return x.to_user; });
+    var ppl = {}; if (m.sender_id !== me()) ppl[m.sender_id] = 1; grp.forEach(function (u) { if (u !== me()) ppl[u] = 1; });
+    if (!m.to_user) { active().forEach(function (x) { if (x.user_id !== me()) ppl[x.user_id] = 1; }); }
+    T.msel = ppl;
+    document.querySelectorAll('#tm-mpick-list input[type=checkbox]').forEach(function (c) { c.checked = !!ppl[c.value]; });
+    var n = $('tm-mpick-n'); if (n) n.textContent = mselText(T.role !== 'member', []);
+    var rb = $('tm-reply-bar'); if (rb) rb.innerHTML = replyBar();
+    var ta = $('tm-mbody'); if (ta) { ta.focus(); try { ta.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }
+  };
   function mselText(admin, others) { var n = Object.keys(T.msel || {}).filter(function (k) { return T.msel[k]; }).length; return n ? n + ' selected' : (admin ? 'No one picked: goes to the whole team' : 'Choose who to message'); }
   window.teamMsgWho = function (all) {
     var bx = document.querySelectorAll('#tm-mpick-list input[type=checkbox]');
@@ -11702,11 +11721,11 @@ function acceptDPDPConsent() {
     if (!ids.length && !admin) return note('Choose who to message', 'error');
     var allOthers = active().filter(function (m) { return m.user_id !== me(); }).map(function (m) { return m.user_id; });
     var rows = (!ids.length || (admin && ids.length === allOthers.length && allOthers.length > 1))
-      ? [{ team_id: T.teamId, sender_id: me(), to_user: null, body: body.slice(0, 2000) }]
-      : ids.map(function (u) { return { team_id: T.teamId, sender_id: me(), to_user: u, body: body.slice(0, 2000) }; });
+      ? [{ team_id: T.teamId, sender_id: me(), to_user: null, body: body.slice(0, 2000), reply_to: T.replyTo || null }]
+      : ids.map(function (u) { return { team_id: T.teamId, sender_id: me(), to_user: u, body: body.slice(0, 2000), reply_to: T.replyTo || null }; });
     try {
       var r = await rest('/rest/v1/team_messages', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify(rows) });
-      $('tm-mbody').value = ''; T.msel = {}; (r || []).forEach(function (x) { notify(x.id, 'message', true); }); await load(true); markRead();
+      $('tm-mbody').value = ''; T.msel = {}; T.replyTo = null; (r || []).forEach(function (x) { notify(x.id, 'message', true); }); await load(true); markRead();
       note(rows.length > 1 ? 'Sent to ' + rows.length + ' people' : 'Sent', 'success');
     } catch (e) { note('Could not send: ' + e.message, 'error'); }
   };
@@ -11771,12 +11790,18 @@ function acceptDPDPConsent() {
     }
     return h;
   }
+  function quoteHtml(m, mine) {
+    if (!m.reply_to) return '';
+    var q = (T.msgs || []).filter(function (x) { return x.id === m.reply_to; })[0];
+    return '<div style="border-left:3px solid ' + (mine ? 'rgba(255,255,255,.6)' : 'var(--accent)') + ';padding:2px 8px;margin:2px 0 6px;font-size:12px;opacity:.85;max-height:2.8em;overflow:hidden">' + (q ? '<b>' + esc(who(q.sender_id)) + '</b> ' + esc(String(q.body).slice(0, 80)) : 'Earlier message') + '</div>';
+  }
   function msgHtml(admin, uid) {
     var others = active().filter(function (m) { return m.user_id !== uid; }); T.msel = T.msel || {};
     var pick = '<div id="tm-mpick"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><span id="tm-mpick-n" style="font-size:13px;color:var(--muted)">' + mselText(admin, others) + '</span><span style="display:flex;gap:6px"><button type="button" class="btn btn-secondary btn-sm" onclick="teamMsgWho(1)">Everyone</button><button type="button" class="btn btn-secondary btn-sm" onclick="teamMsgWho(0)">None</button></span></div>' +
       (others.length > 6 ? '<input type="search" oninput="teamMsgFind(this.value)" placeholder="Search name or email…" aria-label="Search people" style="' + IN + 'margin-bottom:6px">' : '') +
       '<div id="tm-mpick-list" style="max-height:176px;overflow:auto;display:grid;gap:6px">' + others.map(function (m) { return '<label data-q="' + esc((nm(m) + ' ' + (m.email || '')).toLowerCase()) + '" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);min-height:40px"><input type="checkbox" value="' + m.user_id + '"' + (T.msel[m.user_id] ? ' checked' : '') + ' onchange="teamMsgWho()" style="width:18px;height:18px;flex:none"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(nm(m)) + '</span></label>'; }).join('') + '</div></div>';
     var h = '<b>💬 Messages</b><div style="display:grid;gap:8px;margin:10px 0">' + pick +
+      '<div id="tm-reply-bar">' + replyBar() + '</div>' +
       '<textarea id="tm-mbody" rows="2" maxlength="2000" style="' + IN + '" placeholder="' + (admin ? 'Message your team…' : 'Message a teammate…') + '"></textarea><button class="btn btn-primary" onclick="teamSend()">Send</button></div>';
     if (!T.msgs.length) return h + '<div style="font-size:13px;color:var(--muted)">No messages yet.</div>';
     var grp = [], gi = {};
@@ -11784,7 +11809,8 @@ function acceptDPDPConsent() {
     grp.slice(0, 30).forEach(function (m) {
       var mine = m.sender_id === uid, dt = new Date(m.created_at);
       h += '<div style="display:flex;' + (mine ? 'justify-content:flex-end' : '') + ';margin:6px 0"><div style="max-width:85%;background:' + (mine ? 'var(--accent)' : 'var(--surface)') + ';color:' + (mine ? '#fff' : 'var(--text)') + ';border-radius:14px;padding:8px 12px;font-size:14px;word-break:break-word">' +
-        '<div style="font-size:10px;opacity:.75;margin-bottom:2px">' + (mine ? 'You' : esc(who(m.sender_id))) + (m.to_user ? (mine ? ' → ' + m._to.map(function (u) { return esc(who(u)); }).join(', ') : (m._to.length > 1 ? ' · to you and ' + (m._to.length - 1) + ' more' : '')) : ' · 📣 everyone') + ' · ' + dt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div><div onclick="this.style.webkitLineClamp=this.style.webkitLineClamp?\'\':3" style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;cursor:pointer;white-space:pre-wrap;word-break:break-word">' + esc(m.body) + '</div>' + (!mine && (!m.to_user || m.to_user === uid) ? '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + ['👍 On it', '✅ Done', '⏳ Need 1 hour', '📞 Call me'].map(function (q) { return '<button onclick="teamQuick(\'' + m.sender_id + '\',this)" data-q="' + q + '" style="font-size:11px;padding:3px 9px;border-radius:14px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer">' + q + '</button>'; }).join('') + '</div>' : '') +
+        '<div style="font-size:10px;opacity:.75;margin-bottom:2px">' + (mine ? 'You' : esc(who(m.sender_id))) + (m.to_user ? (mine ? ' → ' + m._to.map(function (u) { return esc(who(u)); }).join(', ') : (m._to.length > 1 ? ' · to you and ' + (m._to.length - 1) + ' more' : '')) : ' · 📣 everyone') + ' · ' + dt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>' + quoteHtml(m, mine) + '<div onclick="this.style.webkitLineClamp=this.style.webkitLineClamp?\'\':3" style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;cursor:pointer;white-space:pre-wrap;word-break:break-word">' + esc(m.body) + '</div>' + (!mine && (!m.to_user || m.to_user === uid) ? '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + ['👍 On it', '✅ Done', '⏳ Need 1 hour', '📞 Call me'].map(function (q) { return '<button onclick="teamQuick(\'' + m.sender_id + '\',this)" data-q="' + q + '" style="font-size:11px;padding:3px 9px;border-radius:14px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer">' + q + '</button>'; }).join('') + '</div>' : '') +
+        ' <button aria-label="Reply" onclick="teamMsgReply(\'' + m.id + '\')" style="background:none;border:none;color:inherit;opacity:.85;cursor:pointer;font-size:12px;padding:6px">↩ Reply</button>' +
         ((mine || admin) ? ' <button aria-label="Delete message" onclick="teamDelMsg(\'' + m._ids.join(',') + '\')" style="background:none;border:none;color:inherit;opacity:.6;cursor:pointer;font-size:12px">🗑️</button>' : '') + '</div></div>';
     });
     return h;
