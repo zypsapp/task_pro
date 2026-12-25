@@ -3957,6 +3957,7 @@ async function pinPress(d) {
     }
     return;
   }
+  if (!_pinNew && pinNeedsSetup()) { _pinNew = { stage: 'set', first: '' }; pinBuffer = ''; try { pinSetupUI(); } catch (e) {} }
   if (pinBuffer.length >= 6) return;
   pinBuffer += d;
   document.getElementById('d'+(pinBuffer.length-1)).classList.add('filled');
@@ -4027,6 +4028,7 @@ function lockApp() {
   stopWakeWordListener();
   document.getElementById('app').style.display = 'none';
   document.getElementById('pin-screen').style.display = 'flex';
+  _pinNew = pinNeedsSetup() ? { stage: 'set', first: '' } : null; try { pinSetupUI(); } catch (e) {}
   pinClear();
 }
 function changePIN() {
@@ -4855,7 +4857,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 25Dec-C';
+var WW_BUILD = 'build 25Dec-D';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11683,7 +11685,7 @@ function acceptDPDPConsent() {
   };
   window.teamSetRole = async function (id, role) {
     try { await rest('/rest/v1/rpc/set_member_role', { method: 'POST', headers: H, body: JSON.stringify({ p_member: id, p_role: role }) }); note(role === 'admin' ? 'Made admin' : 'Admin removed', 'success'); await load(true); }
-    catch (e) { note(e.message === 'only_host' ? 'Only the host can do this' : /admin_limit/.test(e.message) ? 'Your plan size allows only ' + ((e.message.match(/admin_limit:?\s*(\d+)/) || [])[1] || 'a limited number of') + ' admins including the host. Remove an admin first, or add seats.' : e.message, 'error'); }
+    catch (e) { note(e.message === 'only_host' ? 'Only the host can do this' : e.message === 'not_active' ? 'He has not joined yet. He must sign in once first, then you can make him admin.' : /admin_limit/.test(e.message) ? 'Your plan size allows only ' + ((e.message.match(/admin_limit:?\s*(\d+)/) || [])[1] || 'a limited number of') + ' admins including the host. Remove an admin first, or add seats.' : e.message, 'error'); }
   };
 
 
