@@ -19,8 +19,8 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (/\.(png|json|ico|webmanifest)$/.test(url.pathname)) {
-    e.respondWith(caches.match(req).then(hit => {
-      const net = fetch(req).then(res => { if (res && res.ok) { const cp = res.clone(); caches.open(SHELL).then(c => c.put(req, cp)).catch(() => {}); } return res; }).catch(() => hit);
+    e.respondWith(caches.match(url.pathname).then(hit => {
+      const net = fetch(req).then(res => { if (res && res.ok) { const cp = res.clone(); caches.open(SHELL).then(c => c.put(url.pathname, cp)).catch(() => {}); } return res; }).catch(() => hit);
       return hit || net;
     }));
   }
@@ -64,7 +64,8 @@ self.addEventListener('notificationclick', e => {
     }));
     return;
   }
-  const targetUrl = d.url || '/?notif=today';
+  let targetUrl = d.url || '/?notif=today';
+  try { if (new URL(targetUrl, self.location.origin).origin !== self.location.origin) targetUrl = '/?notif=today'; } catch (x) { targetUrl = '/?notif=today'; }
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
       const existing = clients.find(c => c.url.includes('task.zypsapp.com') || c.url.includes('zypsapp'));

@@ -9,7 +9,7 @@
      would require a full refactor to external JS files.
      OPERATOR: add your GAS deployment URL to connect-src, e.g.:
        https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://cdn.sheetjs.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://wbcerrfhtoxrfocrimju.supabase.co https://script.google.com https://script.googleusercontent.com https://www.googleapis.com https://accounts.google.com https://api.anthropic.com https://www.googleapis.com/calendar; img-src 'self' data: blob:; object-src 'none'; base-uri 'self';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; form-action 'self'; base-uri 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://cdn.sheetjs.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://wbcerrfhtoxrfocrimju.supabase.co https://script.google.com https://script.googleusercontent.com https://www.googleapis.com https://accounts.google.com https://api.anthropic.com https://www.googleapis.com/calendar; img-src 'self' data: blob:; object-src 'none'; base-uri 'self';">
 <script>try{if(window.top!==window.self){document.documentElement.style.display='none';window.top.location=window.self.location}}catch(e){document.documentElement.style.display='none'}</script>
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAG80lEQVR4nL2XfXBU1RnGf++5d2+S3Q0xQCQVFAgKGGbCRzEVBCxUGaAyFEUKUmFK6VSQgZa2U2urdUqtSjvtDAr9QqtFi0odYErtpB3tBxUtSlunLYMiQhEIH0lIstndu/fjnP5xbz42JoU/Opy/dt97z3me87zved5zpWJILb2G6R34Pw/p+UddZvAPYaj+HlwuEnbPwMn3DyASKSQmiipb4ZQkMH3w6xnRoSbItWCcasgfR0SBUw3Gp1N1E4s/dOQNndPF7rlOJ3jnU2Ursu053n33LJZSCCACgsS/BYmnK8dhYFWWsvxewur5oBIxOEXgmKKNGJt+hjaGkhKbU0fOsXnNL0gmE4gBSwRbBIVgGcEWhWCoGDSAhd/5FMlBV2LOvY5cNRu0D5KINhYDm+IapF8CxMIZY3B9H/EVyhgUUeGU2gmcZAmCoCzFheYM/254m+q10zCui0kkozT6eYzpv7z6JaAQgkLAR2qqWP39pV0pUIBKKPKtLr994lWCIMRRguv6lA6uJHHhj+izhxAxUFKJuWYZSAIwUf56Hbw+CYiJth+GmgED00yZNxEFNBmPPV4znysZyravP097Jk+6ooyWlg4mzJ7AjJXT8Y6+iJQOBlPAqFJwKiMpBUQDQfbiBIxEc2wR0Bq3I0/SEv7ZnmFPmEU/t5vXdx2kYlCa9qY2hl1/DYvWjsFrWINJVGDCDmTMClRqEPKXu6G0HIIMpvpWGLHsElIQp6zF1wQmOoBZYziYFUbmhb37D5O+7wZa3jpP2eEObtu0FKfKJxg+HxI2KixAqgqTSELNXaBD0C4mXQNhcAkEJErDjg9ynHR9LNE46TKa/vEfzuz6M/k5dfipAGdcOaPnG/ZldiP/OsQoP4tnCUoJHNmDGA+drELVfwspLUeCAMLCJRCIRVhdk8Rog+MkaGvN8tUf/5rsBxdouXcuqS0NrK0dxuKl08m1tsL4SYQmwBYFOoAgT6dxiPHAy8TWY10iAYHAgBKFRvj2V7bz9junqb4iTW77fuZdP5yFy0fQ9OImxEmAGCShEJ1DDf8YzrRVGD+MHNHPRWsq+RBOEQFjTJEboqGkzOEHG3fSsPcg1UMqae4ocPOpczzw+ArsXCMDZnwabBsRQ6g1nptHlVdh3GykBApE0asJ9k2gJ7gONalUKX8/cISnf/J7KgYOwA1CtGXICzyw9meE2sIpS2KL4LsB140bxt3r5+AXfAjdIrlN3/j9HMNOfxchk3HJZFyMMRgDSineeO0wJgxIWApbhFLbJp91mXHrRFasnYb2PJSlMEWopnOXFyFgomaDGMJQc0Vlips+XktpqRNZqoCtFMqK3NJWioRt4eUDxtZdQ6gBeoN34/fOhFQMqe0y6lPvv0l304pVUELC6cnTdK/S1WAi0lprgiCIw9L9bmczioswbsd9KGAMRsC2bBK2QmsdhTUUCl6sYASkJFpea7Cs6F2lFNpobMtCa4MRGzFhtHbvu1dfBMIwJJ1Os/XnO9j23C6GXDmIwPOpHjKYZzY/DIBb8Eilknieh21Z2AkHz/NwHAfXzZEqTZPp6CBhO5A/QWBVohKpfq9bRSk4efQACdvmnfeOc/rseRrPNbFy9f088tA63jt+klumT2HJ7Z9kw4OPcfVV1Rw5eoLG800cO3Gam6dM4uH717H1qRd4Zd8bKIEH1y+lvv4m8q4X+UHclHqmoEgYJYLve9TVXsecWdPY8uTzfOauBdy3/h5SyTQ/emYnjWfP8stdDUweP5bfvPIaA9IpHv3mel7Y/Tu2PLmDTVue5tqaESxbspiRoycShCa+OdGnFRQRMMYgSgi14c5VX6a8PMn2LY8AcO/KxZw538yqDRuZOXUS06dMJgh87lwwmzmzpjFixFDa2tt4dut3aWtv5tCfHudvb+3Htm20CTEqvmT+LwJBGJJKpnniqR386tmXUEpY+NkvsWjlFxk9qoY7bruFl/c08IXli/A8n3Qqxdc2bmb2kjWcOnOe2TOn8tLLf+D2jw7m82MauTbdjGesqPj7xi8uQkspXNdlyuQ6du78Kb7v4xZ8ShybV/f9leamVibUj2f6jZO50NpGa3s7G+5ZzsDKCm6ctJ7Ro4bT3OZS6R1nyLjvYV1dT1DIAVZ8Ii/SC5QIQRAwua6W+ol1RS+u+8ajHDvZyLYfPoQxBstSLJg7i7mfmEpd7Vi8gosfBNwxbyYayPkGEzehrtFHDRQb0bE3AaIzrHWXlwhQnk6BKALfxy0UUEqRTJaRz7t4vo9lCwqF1pHWokz3zqPddYH2NqLODHUroQRU1EgkftKRzWHie6WKk5rJZCOntO2iuUYA3WPJfhoRINLj4/RyfppBTEv1DlxO8N4ELheJIoz/Asyy4MxRPOw1AAAAAElFTkSuQmCC">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -4855,7 +4855,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 25Dec-B';
+var WW_BUILD = 'build 25Dec-C';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -8103,7 +8103,7 @@ document.querySelectorAll('.modal-overlay').forEach(el => {
 function _localDate(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
 function todayStr() { return _localDate(new Date()); }
 function saveTasks() { if (window._spawnRepeats) _spawnRepeats(); safeSave('dcp_tasks', JSON.stringify(tasks)); safeSave('dcp_last_save', String(Date.now())); if (window.cloudSyncSoon) cloudSyncSoon(); if (window.teamAfterSave) teamAfterSave(); }
-function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/\//g,'&#x2F;'); }
+function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/\//g,'&#x2F;'); }
 function safeTel(s) {
   if (!s) return '';
   const digits = String(s).replace(/[^\d+\s\-().]/g,'').trim();
@@ -8113,7 +8113,7 @@ function safeTel(s) {
 function safeMail(s) {
   if (!s) return '';
   const m = String(s).trim();
-  return /^[^\s@<>"']+@[^\s@<>"'.]+\.[^\s@<>"']+$/.test(m) ? m : '';
+  return /^[^\s@<>"'?&=#%]+@[^\s@<>"'.?&=#%]+\.[^\s@<>"'?&=#%]+$/.test(m) ? m : '';
 }
 
 
@@ -10371,7 +10371,7 @@ function _taskCard(t, showDoneBtn) {
     '<span style="background:' + priorityColor + ';color:#fff;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700">' + String(t.priority||'').toUpperCase() + '</span>' +
     (t.status === 'done'
       ? '<span style="font-size:11px;color:var(--success);font-weight:700">✅ Done</span>'
-      : (showDoneBtn ? '<button class="btn btn-sm" onclick="markTeamTaskDone(\'' + t.taskId + '\')" style="font-size:11px;padding:4px 10px;background:var(--success);color:#fff">✅ Done</button>' : '')) +
+      : (showDoneBtn ? '<button class="btn btn-sm" onclick="markTeamTaskDone(\'' + String(t.taskId).replace(/[^A-Za-z0-9_-]/g, '') + '\')" style="font-size:11px;padding:4px 10px;background:var(--success);color:#fff">✅ Done</button>' : '')) +
     '</div></div>' +
     (t.notes ? '<div style="font-size:11px;color:var(--muted);margin-top:6px;padding-top:6px;border-top:1px solid var(--border)">' + String(t.notes).replace(/[<>"&]/g,'') + '</div>' : '') +
     '</div>';
@@ -10412,7 +10412,7 @@ function renderTeamMembers() {
     const roleBg   = m.role==='admin' ? '#3b82f6' : 'var(--border)';
     const roleClr  = m.role==='admin' ? '#fff'    : 'var(--muted)';
     const assignBtn = isSelf ? '' :
-      '<button onclick="openAssignTaskModal(\'' + safeEmail + '\')" ' +
+      '<button onclick="openAssignTaskModal(\'' + String(safeEmail).replace(/[^A-Za-z0-9@._+-]/g, '') + '\')" ' +
       'style="margin-left:6px;padding:4px 10px;font-size:11px;font-weight:700;border:1px solid var(--accent);background:transparent;color:var(--accent);border-radius:8px;cursor:pointer;white-space:nowrap" ' +
       'title="Assign a task to ' + safeName + '">+ Assign</button>';
     return '<div style="display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px">' +
@@ -11094,7 +11094,26 @@ function acceptDPDPConsent() {
     try { localStorage.setItem('dcp_oauth_pending', String(Date.now())); } catch (e) {}
     location.href = URL_ + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + '/');
   };
-  window.cloudSignOut = function () { localStorage.removeItem(SK); localStorage.removeItem(LK); cloudRender(); note('Signed out of cloud'); };
+  window.cloudSignOut = function () {
+    var s0 = sess();
+    try { if (s0 && (s0.access_token || s0.at || s0.token)) fetch(URL_ + '/auth/v1/logout', { method: 'POST', headers: { apikey: ANON, Authorization: 'Bearer ' + (s0.access_token || s0.at || s0.token) } }).catch(function () {}); } catch (e) {}
+    localStorage.removeItem(SK); localStorage.removeItem(LK); cloudRender(); note('Signed out of cloud');
+  };
+  // A different account on the same phone must never inherit the previous account data
+  var OWN_KEYS = ['dcp_tasks', 'dcp_cloud_ids', 'dcp_cloud_rem', 'dcp_license_key', 'dcp_in_team', 'dcp_team_host', 'dcp_team_role', 'dcp_team_name', 'dcp_team_cnt', 'dcp_apikey', 'dcp_join', 'dcp_done_log', 'dcp_welcome_card'];
+  function ownerCheck() {
+    try {
+      var s = sess(); if (!s || !s.uid) return true;
+      var o = localStorage.getItem('dcp_data_owner');
+      if (!o) { localStorage.setItem('dcp_data_owner', s.uid); return true; }
+      if (o === s.uid) return true;
+      var ks = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (OWN_KEYS.indexOf(k) >= 0 || /^dcp_(team_|msg_read_|msg_groups_)/.test(k)) ks.push(k); }
+      ks.forEach(function (k) { localStorage.removeItem(k); });
+      localStorage.setItem('dcp_data_owner', s.uid);
+      location.reload(); return false;
+    } catch (e) { return true; }
+  }
+  window.ownerCheck = ownerCheck;
   window.cloudActivate = async function () {
     var key = (lg('dcp_license_key') || '').toUpperCase();
     if (!/^DCP-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(key)) key = (prompt('Enter your licence key (DCP-XXXX-XXXX-XXXX)') || '').trim().toUpperCase();
@@ -11128,6 +11147,7 @@ function acceptDPDPConsent() {
   async function cloudPush() {
     try {
       var s = sess(); if (!s) return;
+      if (!ownerCheck()) return;
       var prev = []; try { prev = JSON.parse(lg(IDS) || '[]'); } catch (e) {}
       var now = tasks.map(function (t) { return String(t.id); });
       var REM = 'dcp_cloud_rem', prevRem = {}; try { prevRem = JSON.parse(lg(REM) || '{}'); } catch (e) {}
@@ -12967,6 +12987,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
       var j = await r.json();
       if (j.free) { if (btn) { btn.disabled = false; btn.textContent = 'Activated'; } note('✅ Done. Your plan is active.', 'success'); try { await billRender(); } catch (e2) {} return; }
       if (!r.ok || !j.link_url) { var m = { bad_phone: 'Check the mobile number', too_many_attempts: 'Too many attempts. Try again in an hour.', cashfree_refused: 'The payment page could not be created (' + (j.code || '') + ')' }; throw new Error(m[j.error] || ERR[j.error] || j.error || ('error ' + r.status)); }
+      if (!/^https:\/\/[a-z0-9.-]*cashfree\.com\//i.test(String(j.link_url || ''))) throw new Error('bad_payment_link');
       location.href = j.link_url;
     } catch (e) { if (e.message === 'timeout') { e = new Error('No reply yet. Your plan may already be active. Reopen Settings to check before trying again'); try { billRender(); } catch (e3) {} } note('Payment: ' + e.message, 'error'); if (btn) { btn.disabled = false; btn.textContent = free ? 'Activate for free' : 'Pay securely'; } }
   };
@@ -13125,7 +13146,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     if (j.e && !other) u += '&login_hint=' + encodeURIComponent(j.e);
     lsd('dcp_auth_err'); location.href = u;
   };
-  window.joinSwitch = function () { lsd('dcp_sb_session'); joinGoogle(true); };
+  window.joinSwitch = function () { lsd('dcp_sb_session'); lsd('dcp_cloud_linked'); joinGoogle(true); };
   window.joinCancel = function () { lsd('dcp_join'); var o = document.getElementById('join-ov'); if (o) o.remove(); };
   window.joinOpen = function () { lss('dcp_join', JSON.stringify({ t: '', e: '', at: Date.now() })); show(); };
   window.joinRetry = function () { show(); };
