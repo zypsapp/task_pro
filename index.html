@@ -523,6 +523,10 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
   /* ── Lean mode (default): hide the advanced stuff, keep the essentials ── */
   body.lean #team-logo-banner { display:none !important; }
   #cloud-status, body.lean #export-btn { display:none !important; }
+  #hdr-more-menu .hm-item{display:flex;align-items:center;width:100%;text-align:left;padding:10px 12px;border-radius:8px;height:auto;font-size:15px}
+  #hdr-more-menu .hm-item:hover{background:var(--bg)}
+  #hdr-more-menu .hm-l{font-size:14px;color:var(--text)}
+  #hdr-more-wrap:has(#auth-btn.synced) #hdr-more{color:var(--success)}
   @media (max-width:600px) {
     header { padding-left:10px !important; padding-right:10px !important; }
     .header-right { gap:6px !important; flex-wrap:wrap; justify-content:flex-end; min-width:0; }
@@ -1981,11 +1985,16 @@ document.addEventListener('DOMContentLoaded', function() {
       </div>
       <button class="btn-icon" title="Add reminder" onclick="showModal('alarm-modal')">⏰</button>
       <button class="btn-icon" id="hdr-settings" title="Settings" aria-label="Settings" onclick="try{uiGo('settings')}catch(e){showPage('settings',null)}">⚙️</button>
-      <button class="btn-icon" title="Export to Excel" onclick="exportExcel()" id="export-btn" style="position:relative">📊<span style="position:absolute;top:-8px;right:-4px;background:var(--accent);color:#fff;font-size:8px;padding:1px 3px;border-radius:3px;font-weight:700;line-height:1.2">XLS</span></button>
-      <button class="btn-icon" id="auth-btn" title="Sign in with Google / Backup & Sync" onclick="showModal('auth-modal')">👤</button>
       <button class="btn-icon" title="Help &amp; Guides" onclick="showModal('help-modal')" style="font-size:16px">❓</button>
       <button class="btn-icon" title="Lock app (returns to PIN)" onclick="lockApp()">🔒</button>
-      <button class="btn-icon" id="signout-btn" title="Sign out of Google / Switch account" onclick="signOutGoogle()" style="display:none;font-size:13px">⏏️</button>
+      <div id="hdr-more-wrap" style="position:relative">
+        <button class="btn-icon" id="hdr-more" title="More: account, export, sign out" aria-label="More" aria-haspopup="true" aria-expanded="false" onclick="hdrMore()" style="font-size:18px;font-weight:700">&#8943;</button>
+        <div id="hdr-more-menu" role="menu" style="display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:60;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:6px;min-width:190px;flex-direction:column;gap:2px">
+      <button class="btn-icon hm-item" title="Export to Excel" onclick="exportExcel()" id="export-btn" style="position:relative;width:100%;justify-content:flex-start;gap:8px">📊 <span class="hm-l">Export to Excel</span></button>
+      <button class="btn-icon hm-item" id="auth-btn" title="Sign in with Google / Backup & Sync" onclick="showModal('auth-modal')">👤 <span class="hm-l">Account and sync</span></button>
+      <button class="btn-icon hm-item" id="signout-btn" title="Sign out of Google / Switch account" onclick="signOutGoogle()" style="display:none;font-size:13px;width:100%;justify-content:flex-start;gap:8px">⏏️ <span class="hm-l">Sign out</span></button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -4873,7 +4882,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 26Dec-B';
+var WW_BUILD = 'build 26Dec-C';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -10262,11 +10271,20 @@ function _saveTeamState() {
 // ── Voice language toggle ────────────────────────────────────────────
 var _voiceLang = localStorage.getItem('zyps_voice_lang') || 'en-IN';
 
+function hdrMore(force) {
+  var m = document.getElementById('hdr-more-menu'), b = document.getElementById('hdr-more'); if (!m) return;
+  var open = force === false ? false : m.style.display === 'none';
+  m.style.display = open ? 'flex' : 'none'; if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+document.addEventListener('click', function (e) { var w = document.getElementById('hdr-more-wrap'); if (w && !w.contains(e.target)) hdrMore(false); else if (e.target.closest && e.target.closest('.hm-item')) hdrMore(false); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hdrMore(false); });
+function micWaitSave(v) { try { if (window.__sb && __sb.sess && __sb.sess()) __sb.api('/rest/v1/user_prefs', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ user_id: __sb.sess().uid, mic_wait: v }) }); } catch (e) {} }
+function micWaitPull() { try { if (!(window.__sb && __sb.sess && __sb.sess())) return; __sb.api('/rest/v1/user_prefs?select=mic_wait&user_id=eq.' + __sb.sess().uid, { method: 'GET' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j[0] && j[0].mic_wait != null) { localStorage.setItem('dcp_mic_wait', String(parseFloat(j[0].mic_wait))); micWaitUI(); } }).catch(function () {}); } catch (e) {} }
 function micSilenceMs() { try { var v = parseFloat(localStorage.getItem('dcp_mic_wait')); if (v >= 1 && v <= 15) return Math.round(v * 1000); } catch (e) {} return 3500; }
 function setMicWait(v) {
   var c = document.getElementById('mic-wait-custom'), n = document.getElementById('mic-wait-num');
-  if (v === 'custom') { if (c) c.style.display = 'block'; var x = parseFloat(n && n.value); if (x >= 1 && x <= 15) { try { localStorage.setItem('dcp_mic_wait', String(x)); } catch (e) {} } return; }
-  if (c) c.style.display = 'none'; try { localStorage.setItem('dcp_mic_wait', String(v)); } catch (e) {}
+  if (v === 'custom') { if (c) c.style.display = 'block'; var x = parseFloat(n && n.value); if (x >= 1 && x <= 15) { try { localStorage.setItem('dcp_mic_wait', String(x)); } catch (e) {} clearTimeout(window.__mwT); window.__mwT = setTimeout(function () { micWaitSave(x); }, 800); } return; }
+  if (c) c.style.display = 'none'; try { localStorage.setItem('dcp_mic_wait', String(v)); } catch (e) {} micWaitSave(parseFloat(v));
   try { toast('Mic will wait ' + v + ' seconds after you stop talking', 'success'); } catch (e) {}
 }
 function micWaitUI() {
@@ -12910,7 +12928,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     } catch (e) { msg('Could not save: ' + e.message, true); }
   };
   var _sp2 = window.showPage;
-  window.showPage = function (p) { var r = _sp2.apply(this, arguments); if (p === 'settings') setTimeout(function () { try { micWaitUI(); } catch (e) {} try { var vs = document.getElementById('voice-lang-sel'); if (vs) vs.value = localStorage.getItem('zyps_voice_lang') || 'en-IN'; } catch (e) {} try { var tl = document.getElementById('task-lang'); if (tl) tl.value = localStorage.getItem('dcp_task_lang') || 'same'; } catch (e) {} try { loadDigest(); } catch (e) {} }, 150); return r; };
+  window.showPage = function (p) { var r = _sp2.apply(this, arguments); if (p === 'settings') setTimeout(function () { try { micWaitPull(); micWaitUI(); } catch (e) {} try { var vs = document.getElementById('voice-lang-sel'); if (vs) vs.value = localStorage.getItem('zyps_voice_lang') || 'en-IN'; } catch (e) {} try { var tl = document.getElementById('task-lang'); if (tl) tl.value = localStorage.getItem('dcp_task_lang') || 'same'; } catch (e) {} try { loadDigest(); } catch (e) {} }, 150); return r; };
 })();
 
 (function () {
