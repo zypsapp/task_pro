@@ -2572,6 +2572,18 @@ document.addEventListener('DOMContentLoaded', function() {
             </div>
           </div>
 
+          <div id="mic-wait-card" style="margin-top:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px">
+            <strong>⏱ How long the mic waits for me</strong>
+            <div style="font-size:12px;color:var(--muted);margin:4px 0 8px">After you stop talking, the mic waits this long before it sends your task. Pick a longer time if you pause to think. You can also tap the mic again to send at once.</div>
+            <select id="mic-wait-sel" onchange="setMicWait(this.value)" aria-label="How long the mic waits" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:14px">
+              <option value="2">Quick (2 seconds)</option>
+              <option value="3.5">Standard (3.5 seconds)</option>
+              <option value="6">Patient (6 seconds)</option>
+              <option value="9">Very patient (9 seconds)</option>
+              <option value="custom">My own time…</option>
+            </select>
+            <div id="mic-wait-custom" style="display:none;margin-top:8px"><input id="mic-wait-num" type="number" min="1" max="15" step="0.5" aria-label="Seconds the mic waits" oninput="setMicWait('custom')" style="width:90px;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text)"> seconds (1 to 15)</div>
+          </div>
           <div id="lang-card" style="margin-top:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px">
             <strong>🎤 The language I speak</strong>
             <div style="font-size:12px;color:var(--muted);margin:4px 0 8px">Pick the language you usually speak to the mic. This keeps English from being heard as another language.</div>
@@ -4861,7 +4873,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 26Dec-A';
+var WW_BUILD = 'build 26Dec-B';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -5593,7 +5605,7 @@ function listenForCommand(toastEl) {
       _wwLog('cmd heard: ' + _best);
       if (/^(?:please\s+)?(?:cancel|stop|never ?mind|forget it|leave it|ignore)\b/i.test(_best)) { _cancel(); return; }
       clearTimeout(_silenceTimer);
-      _silenceTimer = setTimeout(function() { _end(true); }, SILENCE_MS);
+      _silenceTimer = setTimeout(function() { _end(true); }, micSilenceMs());
     };
     cr.onerror = function(evt) {
       if (_cmdDone) return;
@@ -10250,6 +10262,18 @@ function _saveTeamState() {
 // ── Voice language toggle ────────────────────────────────────────────
 var _voiceLang = localStorage.getItem('zyps_voice_lang') || 'en-IN';
 
+function micSilenceMs() { try { var v = parseFloat(localStorage.getItem('dcp_mic_wait')); if (v >= 1 && v <= 15) return Math.round(v * 1000); } catch (e) {} return 3500; }
+function setMicWait(v) {
+  var c = document.getElementById('mic-wait-custom'), n = document.getElementById('mic-wait-num');
+  if (v === 'custom') { if (c) c.style.display = 'block'; var x = parseFloat(n && n.value); if (x >= 1 && x <= 15) { try { localStorage.setItem('dcp_mic_wait', String(x)); } catch (e) {} } return; }
+  if (c) c.style.display = 'none'; try { localStorage.setItem('dcp_mic_wait', String(v)); } catch (e) {}
+  try { toast('Mic will wait ' + v + ' seconds after you stop talking', 'success'); } catch (e) {}
+}
+function micWaitUI() {
+  var sel = document.getElementById('mic-wait-sel'); if (!sel) return;
+  var v = localStorage.getItem('dcp_mic_wait') || '3.5', opts = Array.prototype.map.call(sel.options, function (o) { return o.value; });
+  if (opts.indexOf(v) >= 0) sel.value = v; else { sel.value = 'custom'; var c = document.getElementById('mic-wait-custom'), n = document.getElementById('mic-wait-num'); if (c) c.style.display = 'block'; if (n) n.value = v; }
+}
 function setVoiceLang(lang) {
   _voiceLang = lang;
   localStorage.setItem('zyps_voice_lang', lang);
@@ -11258,7 +11282,7 @@ function acceptDPDPConsent() {
           an.getByteTimeDomainData(buf); var m = 0;
           for (var i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128));
           var now = Date.now(); if (m > 8) { spoke = true; lastVoice = now; }
-          if (window.__cloudAbort || window.__cloudStop || now - t0 > 45000 || (spoke && now - lastVoice > 3500) || (!spoke && now - t0 > 12000)) { clearInterval(iv); res(); }
+          if (window.__cloudAbort || window.__cloudStop || now - t0 > 45000 || (spoke && now - lastVoice > micSilenceMs()) || (!spoke && now - t0 > 12000)) { clearInterval(iv); res(); }
         }, 100);
       });
       window.__cloudRec = false; rec.stop(); await done; window.__micRelease(stream); try { ctx.close(); } catch (e) {}
@@ -11636,6 +11660,7 @@ function acceptDPDPConsent() {
     document.body.appendChild(d);
   }
   // spoken: "assign follow up with Acme to Ravi tomorrow 11am"
+  function exceptNames(x) { var m = /(?:everyone|everybody|all(?: the)? (?:members|team)|whole team|all)\s+(?:except|but not|excluding|apart from|other than|without)\s+([a-z\u0900-\u097f .,'&-]+?)(?:\s+(?:by|at|on|for|today|tomorrow|to|that|saying|in)\b|[,.]|$)/i.exec(String(x || '')); if (!m) return []; return m[1].split(/\s*(?:,|and|&|और)\s*/i).map(function (w) { return w.trim(); }).filter(Boolean); }
   function isEveryone(x) { return /(?:^|\b|\s)(everyone|everybody|all members|all the members|all of them|whole team|entire team|all team|to all|sabko|sabhi|सबको|सभी को|सभी)(?:\b|$|\s)/i.test(String(x || '').trim()) || /^all$/i.test(String(x || '').trim()); }
   async function assignEveryone(title, k, transcript) {
     if (T.role === 'member') { note('Only the host or an admin can give a task to everyone', 'error'); return true; }
@@ -11643,9 +11668,11 @@ function acceptDPDPConsent() {
     var dt = { date: (k && k.date) || '', time: (k && k.time) || '' };
     if (!dt.date && !dt.time) { try { dt = parseNaturalDateTime(transcript || title) || dt; } catch (e) {} }
     var ppl = active().filter(function (m) { return m.user_id !== me(); });
+    var ex = exceptNames(transcript || title), skipped = [];
+    if (ex.length) { ex.forEach(function (w) { var r = resolve(w); if (r.length) { r.forEach(function (m) { skipped.push(nm(m)); }); ppl = ppl.filter(function (m) { return r.indexOf(m) < 0; }); } }); title = title.replace(/^.*?\b(?:except|but not|excluding|apart from|other than|without)\s+[a-z\u0900-\u097f .,'&-]+?\s+(?=(?:to|saying|that)\b)/i, '').replace(/^(?:to|saying|that)\s+/i, '').trim() || title; }
     if (!ppl.length) { note('There is nobody else in your team yet', 'error'); return true; }
     var ok = 0; for (var i = 0; i < ppl.length; i++) { try { await createFor(ppl[i], title.slice(0, 200), '', dt.date, dt.time, false); ok++; } catch (e) {} }
-    note('\u2705 Assigned to everyone (' + ok + ' ' + (ok === 1 ? 'person' : 'people') + ')', ok ? 'success' : 'error'); try { showHeard(transcript || title); } catch (e) {}
+    note('\u2705 Assigned to ' + (skipped.length ? 'everyone except ' + skipped.join(', ') : 'everyone') + ' (' + ok + ' ' + (ok === 1 ? 'person' : 'people') + ')', ok ? 'success' : 'error'); try { showHeard(transcript || title); } catch (e) {}
     try { _speak(readBack('assign', { what: title, who: 'everyone', when: spokenWhen(dt.date, dt.time, __hiOf(title)) })); } catch (e) {}
     return true;
   }
@@ -12040,6 +12067,11 @@ function acceptDPDPConsent() {
     T.tasks = []; T.members = []; T.msgs = []; T.cm = {}; T.cu = {}; T.cc = {}; T.ed = {}; T.pushIds = null; T.sheet = null;
     load(); note('Switched team', 'success');
   };
+  window.teamStartOwn = async function () {
+    var n = (($('tm-own-new') || {}).value || '').trim(); if (n.length < 2) return note('Give your team a name', 'error');
+    try { var id = await rest('/rest/v1/rpc/create_team', { method: 'POST', headers: H, body: JSON.stringify({ p_name: n }) }); if (typeof id === 'string') localStorage.setItem('dcp_team_sel', id); T.sec = 'people'; note('Team created. Start the free trial or choose a Team plan to add people.', 'success'); load(); }
+    catch (e) { note('Could not create team: ' + e.message, 'error'); }
+  };
   window.teamCreateMore = async function () {
     var n = (($('tm-sw-new') || {}).value || '').trim(); if (n.length < 2) return note('Give the team a name', 'error');
     try { var id = await rest('/rest/v1/rpc/create_team', { method: 'POST', headers: H, body: JSON.stringify({ p_name: n }) }); if (typeof id === 'string') localStorage.setItem('dcp_team_sel', id); var el = document.getElementById('tm-switch'); if (el) el.remove(); note('Team created', 'success'); load(); }
@@ -12334,7 +12366,7 @@ function acceptDPDPConsent() {
       }
       if (!host) h += '<div style="margin-top:10px"><button class="btn btn-secondary btn-sm" onclick="teamLeave()">Leave team</button></div>';
       h += '</div>';
-      var A = h.slice(seg.a0, seg.a1), N = h.slice(seg.a1, seg.n1), TK = h.slice(seg.n1, seg.t1), M = h.slice(seg.t1, seg.m1), ST = h.slice(seg.m1, seg.s1), PE = h.slice(seg.s1), sec = T.sec || 'tasks';
+      var A = h.slice(seg.a0, seg.a1), N = h.slice(seg.a1, seg.n1), TK = h.slice(seg.n1, seg.t1), M = h.slice(seg.t1, seg.m1), ST = h.slice(seg.m1, seg.s1), PE = h.slice(seg.s1) + (T.owner !== uid ? '<div style="' + CARD + '"><b>🏢 Run your own team?</b><div style="font-size:12px;color:var(--muted);margin:4px 0 8px">Start a team of your own with its own plan and people. You stay a member of this team too, and you can switch between them.</div><div style="display:flex;gap:6px"><input id="tm-own-new" maxlength="40" placeholder="Your team name" aria-label="Your team name" style="' + IN + 'flex:1;min-width:0"><button class="btn btn-primary btn-sm" onclick="teamStartOwn()">Start</button></div></div>' : ''), sec = T.sec || 'tasks';
       var nUn = unread(), SEG = [['tasks', '📋 Tasks'], ['chat', '💬 Chat' + (nUn ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + nUn + '</b>' : '')], ['people', '👥 People'], ['stats', '📊 Stats']];
       var bar = '<div class="tm-seg" style="display:flex;gap:6px;margin:0 0 12px;overflow-x:auto">' + SEG.map(function (x) { return '<button onclick="teamSec(\'' + x[0] + '\')" style="flex:1;white-space:nowrap;border:1px solid var(--border);border-radius:10px;padding:8px 6px;font-size:13px;font-weight:600;cursor:pointer;' + (sec === x[0] ? 'background:var(--accent);color:#fff;border-color:var(--accent)' : 'background:var(--surface);color:var(--muted)') + '">' + x[1] + '</button>'; }).join('') + '</div>';
       var asg = T.assignOpen ? A + '<div style="text-align:right;margin:-6px 0 12px"><button class="btn btn-secondary btn-sm" onclick="teamAssignClose()">Cancel</button></div>' : '<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn btn-primary" style="flex:1" onclick="teamAssignOpen()">＋ Assign a task</button>' + (admin ? '<button class="btn btn-secondary" style="flex:0 0 auto" onclick="teamSec(\'people\')">👤＋ Add member</button>' : '') + '</div>';
@@ -12878,7 +12910,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     } catch (e) { msg('Could not save: ' + e.message, true); }
   };
   var _sp2 = window.showPage;
-  window.showPage = function (p) { var r = _sp2.apply(this, arguments); if (p === 'settings') setTimeout(function () { try { var vs = document.getElementById('voice-lang-sel'); if (vs) vs.value = localStorage.getItem('zyps_voice_lang') || 'en-IN'; } catch (e) {} try { var tl = document.getElementById('task-lang'); if (tl) tl.value = localStorage.getItem('dcp_task_lang') || 'same'; } catch (e) {} try { loadDigest(); } catch (e) {} }, 150); return r; };
+  window.showPage = function (p) { var r = _sp2.apply(this, arguments); if (p === 'settings') setTimeout(function () { try { micWaitUI(); } catch (e) {} try { var vs = document.getElementById('voice-lang-sel'); if (vs) vs.value = localStorage.getItem('zyps_voice_lang') || 'en-IN'; } catch (e) {} try { var tl = document.getElementById('task-lang'); if (tl) tl.value = localStorage.getItem('dcp_task_lang') || 'same'; } catch (e) {} try { loadDigest(); } catch (e) {} }, 150); return r; };
 })();
 
 (function () {
