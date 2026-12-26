@@ -4882,7 +4882,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 26Dec-C';
+var WW_BUILD = 'build 26Dec-D';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -10949,7 +10949,7 @@ function acceptDPDPConsent() {
   if (!localStorage.getItem('zyps_dpdp_consent')) {
     // Delay 2 seconds so app loads first
     setTimeout(function() {
-      document.getElementById('dpdp-consent-modal').style.display = 'flex';
+      var dm = document.getElementById('dpdp-consent-modal'); if (dm) dm.style.display = 'flex';
     }, 2000);
   }
 })();
