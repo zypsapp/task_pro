@@ -4882,7 +4882,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 26Dec-D';
+var WW_BUILD = 'build 26Dec-E';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -13052,8 +13052,8 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     var ph = ''; try { ph = localStorage.getItem('dcp_bill_phone') || ''; } catch (e) {}
     BL.code = '';
     h += '<div style="color:var(--text);font-weight:600;margin:6px 0">' + (b && b.active && b.plan !== 'trial' ? 'Renew or change plan' : 'Choose a plan') + '</div>' +
-      '<div style="display:flex;gap:6px;margin-bottom:6px"><select id="bl-kind" onchange="billQuote()" style="' + IN + '"><option value="personal">Personal (just me)</option><option value="team">Team Bubble</option></select>' +
-      '<select id="bl-period" onchange="billQuote()" style="' + IN + '"><option value="monthly">Monthly</option><option value="annual">Annual (2 months free)</option></select></div>' +
+      '<div style="display:flex;gap:6px;margin-bottom:6px"><select id="bl-kind" onchange="billPlanChanged()" style="' + IN + '"><option value="personal">Personal (just me)</option><option value="team">Team Bubble</option></select>' +
+      '<select id="bl-period" onchange="billPlanChanged()" style="' + IN + '"><option value="monthly">Monthly</option><option value="annual">Annual (2 months free)</option></select></div>' +
       '<div id="bl-seatrow" style="display:none;margin-bottom:6px"><input id="bl-seats" type="number" min="1" max="5000" value="' + Math.max(5, (b && b.used_seats) || 5) + '" oninput="billQuote()" placeholder="Number of people, including you" style="' + IN + '"></div>' +
       '<div style="display:flex;gap:6px;margin-bottom:6px"><input id="bl-code" maxlength="30" autocapitalize="characters" placeholder="Coupon code (optional)" style="' + IN + 'text-transform:uppercase"><button class="btn btn-secondary" onclick="billApplyCode()">Apply</button></div>' +
       '<input id="bl-phone" type="tel" inputmode="numeric" maxlength="14" value="' + esc2(ph) + '" placeholder="Your mobile number (needed by the payment page)" style="' + IN + 'margin-bottom:6px">' +
@@ -13065,6 +13065,10 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     try { S().api('/rest/v1/plans?select=kind,from_seat,to_seat,monthly_paise&kind=eq.team&order=from_seat', {}).then(function (r) { return r.json(); }).then(function (rows) { var e = document.getElementById('bl-bands'); if (!e || !Array.isArray(rows) || !rows.length) return; e.textContent = 'Team price per person per month: ' + rows.map(function (x, i) { var rs = '\u20b9' + (x.monthly_paise / 100); return (i === 0 ? 'first ' + x.to_seat + ' ' : i === rows.length - 1 ? 'after that ' : 'seats ' + x.from_seat + ' to ' + x.to_seat + ' ') + rs; }).join(', ') + '.'; }).catch(function () {}); } catch (e) {}
   };
 
+  window.billPlanChanged = function () {
+    if (BL.code) { BL.code = ''; var ci = document.getElementById('bl-code'); if (ci) ci.value = ''; try { note('Coupon removed because you changed the plan. Apply it again if it fits.', 'info'); } catch (e) {} }
+    return billQuote();
+  };
   window.billQuote = async function () {
     var k = (document.getElementById('bl-kind') || {}).value, p = (document.getElementById('bl-period') || {}).value, sr = document.getElementById('bl-seatrow'), n = parseInt((document.getElementById('bl-seats') || {}).value, 10) || 1;
     if (sr) sr.style.display = k === 'team' ? 'block' : 'none';
