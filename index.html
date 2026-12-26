@@ -296,8 +296,10 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
     border-bottom: 1px solid var(--border);
     padding: 0 24px;
     display: flex; align-items: center; justify-content: space-between;
-    height: 64px; position: sticky; top: 0; z-index: 100;
+    height:auto; min-height:64px; flex-wrap:wrap; row-gap:4px; position: sticky; top: 0; z-index: 100;
   }
+  #team-logo-banner, #team-band, #team-chip { position:relative; z-index:1; clear:both; }
+  #team-band { flex-wrap:wrap; }
   .header-left { display: flex; align-items: center; gap: 14px; }
   .logo-small { width:56px; height:56px; background:#fff; border-radius:10px; overflow:hidden; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
   .logo-text { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
@@ -4859,7 +4861,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 25Dec-H';
+var WW_BUILD = 'build 26Dec-A';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -5362,6 +5364,7 @@ function phoneVoicePick(name, hindi) {
 }
 if (window.speechSynthesis) { window.speechSynthesis.addEventListener && window.speechSynthesis.addEventListener('voiceschanged', function () { phoneVoiceUI(); }); }
 window.addEventListener('load', function () { setTimeout(phoneVoiceUI, 600); setTimeout(phoneVoiceUI, 2500); });
+document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('#mic-fab'); if (b && window.__cloudRec) { e.preventDefault(); e.stopImmediatePropagation(); window.__cloudStop = true; } }, true);
 // Price words in the Help and Team screens follow the live plan prices (set in the admin panel). Falls back to the printed text.
 window.zypsPriceText = function () {
   fetch('https://wbcerrfhtoxrfocrimju.supabase.co/rest/v1/rpc/public_prices', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: 'sb_publishable_j2DGdPkIQuhqqsPh5R1Yfg_V-alFCnR' }, body: '{}' })
@@ -5518,14 +5521,14 @@ function listenForCommand(toastEl) {
   var _acc = '';            // text captured in earlier sessions
   var _best = '';           // everything heard so far
   var _silenceTimer = null; // fires when you stop talking
-  var SILENCE_MS = 2200;    // how long a pause ends the command
+  var SILENCE_MS = 3500;    // how long a pause ends the command
   var _t0 = Date.now();
 
   // Hard stop: 25s max, or 12s if nothing was said at all
   var _cmdTimeout = setInterval(function() {
     var el = Date.now() - _t0;
     if (_cmdDone) return;
-    if (el > 25000 || (!_best && el > 12000)) { _wwLog('cmd timeout'); _end(false); }
+    if (el > 40000 || (!_best && el > 15000)) { _wwLog('cmd timeout'); _end(false); }
   }, 1000);
 
   if (toastEl) {
@@ -8118,6 +8121,7 @@ document.querySelectorAll('.modal-overlay').forEach(el => {
 // ── UTILITIES ─────────────────────────────────────────────────────────────────
 function _localDate(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
 function todayStr() { return _localDate(new Date()); }
+function _nowLocalIso() { var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); }, o = -d.getTimezoneOffset(), a = Math.abs(o); return _localDate(d) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) + (o >= 0 ? '+' : '-') + p(Math.floor(a / 60)) + ':' + p(a % 60); }
 function saveTasks() { if (window._spawnRepeats) _spawnRepeats(); safeSave('dcp_tasks', JSON.stringify(tasks)); safeSave('dcp_last_save', String(Date.now())); if (window.cloudSyncSoon) cloudSyncSoon(); if (window.teamAfterSave) teamAfterSave(); }
 function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/\//g,'&#x2F;'); }
 function safeTel(s) {
@@ -11116,7 +11120,7 @@ function acceptDPDPConsent() {
     localStorage.removeItem(SK); localStorage.removeItem(LK); cloudRender(); note('Signed out of cloud');
   };
   // A different account on the same phone must never inherit the previous account data
-  var OWN_KEYS = ['dcp_tasks', 'dcp_cloud_ids', 'dcp_cloud_rem', 'dcp_license_key', 'dcp_in_team', 'dcp_team_host', 'dcp_team_role', 'dcp_team_name', 'dcp_team_cnt', 'dcp_apikey', 'dcp_join', 'dcp_done_log', 'dcp_welcome_card'];
+  var OWN_KEYS = ['dcp_tasks', 'dcp_cloud_ids', 'dcp_cloud_rem', 'dcp_license_key', 'dcp_in_team', 'dcp_team_host', 'dcp_team_role', 'dcp_team_name', 'dcp_team_cnt', 'dcp_apikey', 'dcp_join', 'dcp_done_log', 'dcp_welcome_card', 'dcp_pin_hash', 'dcp_pin'];
   function ownerCheck() {
     try {
       var s = sess(); if (!s || !s.uid) return true;
@@ -11130,6 +11134,7 @@ function acceptDPDPConsent() {
     } catch (e) { return true; }
   }
   window.ownerCheck = ownerCheck;
+  setTimeout(ownerCheck, 0); window.addEventListener('load', function () { setTimeout(ownerCheck, 800); });
   window.cloudActivate = async function () {
     var key = (lg('dcp_license_key') || '').toUpperCase();
     if (!/^DCP-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(key)) key = (prompt('Enter your licence key (DCP-XXXX-XXXX-XXXX)') || '').trim().toUpperCase();
@@ -11244,26 +11249,26 @@ function acceptDPDPConsent() {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       var an = ctx.createAnalyser(); an.fftSize = 1024; ctx.createMediaStreamSource(stream).connect(an);
       var buf = new Uint8Array(an.fftSize), t0 = Date.now(), lastVoice = 0, spoke = false;
-      window.__cloudAbort = false;
+      window.__cloudAbort = false; window.__cloudStop = false; window.__cloudRec = true;
       if (toastEl) { toastEl.onclick = function () { window.__cloudAbort = true; }; }
       rec.start(250);
-      try { navigator.vibrate && navigator.vibrate(40); var sp = toastEl && toastEl.querySelector('span'); if (sp) sp.textContent = 'Speak now… tap to cancel'; say('☁️ mic ready in ' + (Date.now() - tTap) + ' ms'); } catch (e) {}
+      try { navigator.vibrate && navigator.vibrate(40); var sp = toastEl && toastEl.querySelector('span'); if (sp) sp.textContent = 'Speak now. Tap the mic when you are done'; say('☁️ mic ready in ' + (Date.now() - tTap) + ' ms'); } catch (e) {}
       await new Promise(function (res) {
         var iv = setInterval(function () {
           an.getByteTimeDomainData(buf); var m = 0;
           for (var i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128));
           var now = Date.now(); if (m > 8) { spoke = true; lastVoice = now; }
-          if (window.__cloudAbort || now - t0 > 14000 || (spoke && now - lastVoice > 1700) || (!spoke && now - t0 > 6000)) { clearInterval(iv); res(); }
+          if (window.__cloudAbort || window.__cloudStop || now - t0 > 45000 || (spoke && now - lastVoice > 3500) || (!spoke && now - t0 > 12000)) { clearInterval(iv); res(); }
         }, 100);
       });
-      rec.stop(); await done; window.__micRelease(stream); try { ctx.close(); } catch (e) {}
+      window.__cloudRec = false; rec.stop(); await done; window.__micRelease(stream); try { ctx.close(); } catch (e) {}
       if (toastEl) toastEl.remove();
       document.getElementById('wake-indicator') && document.getElementById('wake-indicator').classList.remove('heard');
       if (window.__cloudAbort) { say('☁️ cancelled'); return; }
       if (!spoke) { say('☁️ heard nothing'); return; }
       var blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
       say('☁️ sending ' + Math.round(blob.size / 1024) + ' KB…');
-      var r = await api('/functions/v1/voice', { method: 'POST', headers: { 'Content-Type': blob.type, 'x-client-now': new Date().toISOString(), 'x-client-tz': Intl.DateTimeFormat().resolvedOptions().timeZone, 'x-task-lang': (function () { try { return localStorage.getItem('dcp_task_lang') || 'same'; } catch (e) { return 'same'; } })(), 'x-voice-lang': (function () { try { return localStorage.getItem('zyps_voice_lang') || 'en-IN'; } catch (e) { return 'en-IN'; } })(), 'x-team': encodeURIComponent(JSON.stringify(window.teamVoiceNames ? teamVoiceNames() : [])) }, body: blob });
+      var r = await api('/functions/v1/voice', { method: 'POST', headers: { 'Content-Type': blob.type, 'x-client-now': _nowLocalIso(), 'x-client-tz': Intl.DateTimeFormat().resolvedOptions().timeZone, 'x-task-lang': (function () { try { return localStorage.getItem('dcp_task_lang') || 'same'; } catch (e) { return 'same'; } })(), 'x-voice-lang': (function () { try { return localStorage.getItem('zyps_voice_lang') || 'en-IN'; } catch (e) { return 'en-IN'; } })(), 'x-team': encodeURIComponent(JSON.stringify(window.teamVoiceNames ? teamVoiceNames() : [])) }, body: blob });
       var j = await r.json();
       if (!r.ok && !j.transcript) { say('☁️ server ' + r.status + ' ' + (j.error || '')); if (j.error === 'license_required' || r.status === 402) { note('Cloud voice needs your licence linked to the cloud. Activating…', 'error'); cloudActivate(); return; }
         note('Cloud voice unavailable (' + (j.error || r.status) + ').', 'error'); return; }
@@ -11631,9 +11636,24 @@ function acceptDPDPConsent() {
     document.body.appendChild(d);
   }
   // spoken: "assign follow up with Acme to Ravi tomorrow 11am"
+  function isEveryone(x) { return /(?:^|\b|\s)(everyone|everybody|all members|all the members|all of them|whole team|entire team|all team|to all|sabko|sabhi|सबको|सभी को|सभी)(?:\b|$|\s)/i.test(String(x || '').trim()) || /^all$/i.test(String(x || '').trim()); }
+  async function assignEveryone(title, k, transcript) {
+    if (T.role === 'member') { note('Only the host or an admin can give a task to everyone', 'error'); return true; }
+    title = String(title || '').trim(); if (!title) { note('I did not catch the task. Try again.', 'error'); return true; }
+    var dt = { date: (k && k.date) || '', time: (k && k.time) || '' };
+    if (!dt.date && !dt.time) { try { dt = parseNaturalDateTime(transcript || title) || dt; } catch (e) {} }
+    var ppl = active().filter(function (m) { return m.user_id !== me(); });
+    if (!ppl.length) { note('There is nobody else in your team yet', 'error'); return true; }
+    var ok = 0; for (var i = 0; i < ppl.length; i++) { try { await createFor(ppl[i], title.slice(0, 200), '', dt.date, dt.time, false); ok++; } catch (e) {} }
+    note('\u2705 Assigned to everyone (' + ok + ' ' + (ok === 1 ? 'person' : 'people') + ')', ok ? 'success' : 'error'); try { showHeard(transcript || title); } catch (e) {}
+    try { _speak(readBack('assign', { what: title, who: 'everyone', when: spokenWhen(dt.date, dt.time, __hiOf(title)) })); } catch (e) {}
+    return true;
+  }
   window.teamAssignVoice = async function (k, transcript) {
     try {
       if (!T.teamId) { note('You are not in a team yet', 'error'); return true; }
+      var title0 = (k.agenda || transcript || '').trim();
+      if (isEveryone(k.assignee) || isEveryone(transcript)) return await assignEveryone(title0, k, transcript);
       var list = resolve(k.assignee);
       var title = (k.agenda || transcript || '').trim() + (k.contact && (k.agenda || '').toLowerCase().indexOf(String(k.contact).toLowerCase()) < 0 ? ' — ' + k.contact : '');
       var go = async function (m) {
@@ -11667,6 +11687,7 @@ function acceptDPDPConsent() {
   // Team mode: a spoken task with no teammate named is still a team task: ask who gets it (never a personal task)
   window.teamAskWho = function (k, transcript) {
     if (!T.teamId) { note('Open Team Bubble once to load your team, then try again.', 'error'); return true; }
+    if (isEveryone(transcript) || isEveryone(k && k.assignee)) { assignEveryone(String((k && (k.agenda || k.contact)) || transcript || '').replace(/^(?:please\s+)?(?:give|assign|send)\s+(?:a\s+|the\s+)?(?:new\s+)?(?:task\s+)?(?:to\s+)?(?:everyone|everybody|all)\s*(?:saying|to|that)?\s*[-:,]?\s*/i, '').trim() || String(transcript || ''), k, transcript); return true; }
     var title = String((k && (k.agenda || k.contact)) ? ((k.agenda || '') + (k.contact && (k.agenda || '').toLowerCase().indexOf(String(k.contact).toLowerCase()) < 0 ? (k.agenda ? ' — ' : '') + k.contact : '')) : (transcript || '')).trim();
     if (!title) { note('I did not catch the task. Try again.', 'error'); return true; }
     var dt = { date: (k && k.date) || '', time: (k && k.time) || '' };
@@ -11812,6 +11833,28 @@ function acceptDPDPConsent() {
   function catOf(t) { var d = dueAt(t), now = Date.now(); if (t.status === 'Done') { var dn = t.done_at ? Date.parse(t.done_at) : now; return (d === null || dn <= d) ? 'onTime' : 'late'; } return (d !== null && d < now) ? 'overdue' : 'pending'; }
   function lateTxt(ms) { var m = Math.max(1, Math.round(ms / 60000)); if (m < 60) return m + ' min'; if (m < 2880) return Math.round(m / 60) + ' h'; return Math.round(m / 1440) + ' days'; }
   var CATN = { all: 'All tasks', onTime: 'Done on time', late: 'Done late', pending: 'Pending', overdue: 'Overdue' };
+  window.teamHistory = async function (tab) {
+    tab = tab || 'done';
+    var old = document.getElementById('tm-hist'); if (old) old.remove();
+    var el = document.createElement('div'); el.id = 'tm-hist'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Task history');
+    el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px';
+    el.addEventListener('click', function (e) { if (e.target === el) el.remove(); });
+    var fmt = function (d) { return d ? new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; };
+    var row = function (t, who, when, extra) { return '<div style="padding:8px 0;border-bottom:1px solid var(--border)"><div style="font-size:13px;font-weight:600;word-break:break-word">' + esc(t) + '</div><div style="font-size:11px;color:var(--muted)">' + who + ' \u00b7 ' + when + (extra || '') + '</div></div>'; };
+    var body = '';
+    if (tab === 'done') {
+      var dn = (T.tasks || []).filter(function (t) { return t.status === 'Done'; }).sort(function (a, b) { return String(b.done_at || '').localeCompare(String(a.done_at || '')); }).slice(0, 300);
+      body = dn.length ? dn.map(function (t) { return row(t.title, esc(who(t.assigned_to)) + ' finished it', fmt(t.done_at), t.done_by && t.done_by !== t.assigned_to ? ' \u00b7 marked by ' + esc(who(t.done_by)) : ''); }).join('') : '<p style="color:var(--muted);font-size:13px">No completed tasks yet.</p>';
+    } else {
+      try {
+        var r = await rest('/rest/v1/team_task_log?team_id=eq.' + T.teamId + '&select=title,assigned_to,assigned_by,status,deleted_by,deleted_at&order=deleted_at.desc&limit=300', { headers: H });
+        body = (r && r.length) ? r.map(function (t) { return row(t.title, 'Was for ' + esc(who(t.assigned_to)), fmt(t.deleted_at), ' \u00b7 deleted by ' + (t.deleted_by ? esc(who(t.deleted_by)) : 'the system') + (t.status === 'Done' ? ' \u00b7 was done' : '')); }).join('') : '<p style="color:var(--muted);font-size:13px">No deleted tasks. Deletions are recorded from now on.</p>';
+      } catch (e) { body = '<p style="color:var(--muted);font-size:13px">Deleted-task history is not switched on yet.</p>'; }
+    }
+    var tb = function (k, l) { return '<button class="btn ' + (tab === k ? 'btn-primary' : 'btn-secondary') + ' btn-sm" onclick="teamHistory(\'' + k + '\')" style="flex:1">' + l + '</button>'; };
+    el.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:440px;max-height:80vh;overflow:auto"><b>🗂 Task history</b><div style="display:flex;gap:6px;margin:10px 0">' + tb('done', '\u2705 Completed') + tb('deleted', '\ud83d\uddd1 Deleted') + '</div>' + body + '<div style="text-align:right;margin-top:10px"><button class="btn btn-secondary" onclick="document.getElementById(\'tm-hist\').remove()">Close</button></div></div>';
+    document.body.appendChild(el);
+  };
   window.teamDrill = function (u, cat) {
     var o = document.getElementById('tm-drill'); if (o) o.remove();
     var list = T.tasks.filter(inRange).filter(function (t) { return (!u || t.assigned_to === u) && (cat === 'all' || catOf(t) === cat); })
@@ -11839,7 +11882,7 @@ function acceptDPDPConsent() {
     var list = T.tasks.filter(inRange).filter(function (t) { return admin ? true : t.assigned_to === uid; });
     var all = stats(list), pct = (all.onTime + all.late) ? Math.round(all.onTime * 100 / (all.onTime + all.late)) : null;
     var tile = function (n, l, c, k) { return '<div onclick="teamDrill(\'\',\'' + (k || 'all') + '\')" style="cursor:pointer;flex:1;min-width:70px;background:var(--surface);border-radius:10px;padding:8px 6px;text-align:center"><div style="font-size:20px;font-weight:700;color:' + c + '">' + n + '</div><div style="font-size:10px;color:var(--muted)">' + l + '</div></div>'; };
-    var h = '<div style="display:flex;justify-content:space-between;align-items:center"><b>📊 ' + (admin ? 'Team stats' : 'My stats') + '</b><select onchange="teamRange(this.value)" style="' + IN + 'width:auto;padding:6px 8px;font-size:12px">' +
+    var h = '<div style="display:flex;justify-content:space-between;align-items:center"><b>📊 ' + (admin ? 'Team stats' : 'My stats') + '</b>' + (admin ? '<button class="btn btn-secondary btn-sm" onclick="teamHistory()" style="font-size:12px">🗂 History</button>' : '') + '<select onchange="teamRange(this.value)" style="' + IN + 'width:auto;padding:6px 8px;font-size:12px">' +
       [[7, 'Last 7 days'], [30, 'Last 30 days'], [0, 'All time']].map(function (o) { return '<option value="' + o[0] + '"' + (T.range === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">' + tile(all.assigned, 'Assigned', 'var(--text)') + tile(all.onTime, 'On time', '#22c55e', 'onTime') + tile(all.late, 'Late', '#f59e0b', 'late') + tile(all.pending, 'Pending', '#3b82f6', 'pending') + tile(all.overdue, 'Overdue', '#ef4444', 'overdue') + '</div>' + bar(all, '') +
       '<div style="font-size:12px;color:var(--muted);margin-top:6px">' + (pct === null ? 'No finished tasks in this period yet.' : pct + '% of finished tasks were completed on time.') + '</div>';
