@@ -4882,7 +4882,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 26Dec-E';
+var WW_BUILD = 'build 26Dec-F';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -5549,7 +5549,7 @@ function listenForCommand(toastEl) {
   var _cmdTimeout = setInterval(function() {
     var el = Date.now() - _t0;
     if (_cmdDone) return;
-    if (el > 40000 || (!_best && el > 15000)) { _wwLog('cmd timeout'); _end(false); }
+    if (el > 90000 || (!_best && el > 20000)) { _wwLog('cmd timeout'); _end(false); }
   }, 1000);
 
   if (toastEl) {
@@ -11290,7 +11290,7 @@ function acceptDPDPConsent() {
       var done = new Promise(function (res) { rec.onstop = res; });
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       var an = ctx.createAnalyser(); an.fftSize = 1024; ctx.createMediaStreamSource(stream).connect(an);
-      var buf = new Uint8Array(an.fftSize), t0 = Date.now(), lastVoice = 0, spoke = false;
+      var buf = new Uint8Array(an.fftSize), t0 = Date.now(), lastVoice = 0, spoke = false, floor = 0;
       window.__cloudAbort = false; window.__cloudStop = false; window.__cloudRec = true;
       if (toastEl) { toastEl.onclick = function () { window.__cloudAbort = true; }; }
       rec.start(250);
@@ -11299,8 +11299,8 @@ function acceptDPDPConsent() {
         var iv = setInterval(function () {
           an.getByteTimeDomainData(buf); var m = 0;
           for (var i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128));
-          var now = Date.now(); if (m > 8) { spoke = true; lastVoice = now; }
-          if (window.__cloudAbort || window.__cloudStop || now - t0 > 45000 || (spoke && now - lastVoice > micSilenceMs()) || (!spoke && now - t0 > 12000)) { clearInterval(iv); res(); }
+          var now = Date.now(); if (now - t0 < 400) { floor = Math.max(floor, m); } else if (m > Math.max(5, floor * 1.6 + 2)) { spoke = true; lastVoice = now; }
+          if (window.__cloudAbort || window.__cloudStop || now - t0 > 90000 || (spoke && now - lastVoice > micSilenceMs()) || (!spoke && now - t0 > 15000)) { clearInterval(iv); res(); }
         }, 100);
       });
       window.__cloudRec = false; rec.stop(); await done; window.__micRelease(stream); try { ctx.close(); } catch (e) {}
