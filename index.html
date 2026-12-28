@@ -4904,7 +4904,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 28Dec-B';
+var WW_BUILD = 'build 28Dec-C';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -13005,7 +13005,12 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   function chipH(x) { return '<span class="cal-chip ' + cls(x) + (x.team ? ' p' : '') + (mouse() && !why(x) ? ' mv' : '') + '"' + pst(x) + dg(x) + ' title="' + esc((x.team && PP[x.uid] ? 'For ' + PP[x.uid].name + ': ' : '') + x.title) + '">' + ini(x) + (x.time ? '<b>' + t12(x.time) + '</b> ' : '') + (x.rep ? '↻ ' : '') + esc(x.title) + '</span>'; }
   var RN = { daily: 'every day', weekdays: 'every weekday', weekly: 'every week', monthly: 'every month' };
   function ghostH(x) { return '<div class="cal-gh">↻ <span><b>' + esc(x.title) + '</b>' + (x.time ? ', ' + t12(x.time) : '') + '<br><small>Repeats ' + (RN[x.p.repeat] || '') + '. Current one: ' + esc(D(x.p.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })) + '</small></span><button type="button" class="btn btn-secondary btn-sm" onclick="calGo(\'' + esc(x.p.date) + '\')">Open</button></div>'; }
-  function cardW(x) { return x.ghost ? ghostH(x) : '<div class="cal-w' + (x.team ? ' p' : '') + (mouse() && !why(x) ? ' mv' : '') + '"' + pst(x) + dg(x) + '>' + cardH(x) + '</div>'; }
+  function cardW(x) { return x.ghost ? ghostH(x) : '<div class="cal-w' + (x.team ? ' p' : '') + (mouse() && !why(x) ? ' mv' : '') + '"' + pst(x) + dg(x) + '>' + moveBtn(x, cardH(x)) + '</div>'; }
+  // "Move to…" sits right after the first button of the card, for tasks this person may move
+  function moveBtn(x, h) {
+    if (why(x)) return h; var a = h.indexOf('class="tcard-actions"'), b = a < 0 ? -1 : h.indexOf('</button>', a); if (b < 0) return h;
+    return h.slice(0, b + 9) + '<button type="button" class="btn btn-secondary btn-sm cal-mv" onclick="calMoveTo(' + L.indexOf(x) + ')">📅 Move to…</button>' + h.slice(b + 9);
+  }
   function cardH(x) {
     if (x.p) return taskCard(x.p, false);
     var t = x.t;
@@ -13122,7 +13127,10 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   document.addEventListener('visibilitychange', function () { if (document.hidden && barFin) barFin(); });
   function dl(k) { return D(k).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }); }
   function redraw() { try { renderToday(); renderAll(); renderStats(); } catch (e) {} calRender(true); }
-  async function move(x, k) {
+  // stay = keep showing the same day (used by the Move to… button, so several tasks can be moved one after another)
+  async function move(x, k, stay) {
+    var show = function (d) { if (stay) return; C.sel = d; if (C.view !== 'list') C.d = d; };
+    if (x.p) { var live = tasks.filter(function (z) { return z.id === x.p.id; })[0]; if (!live) return toast('This task is no longer in your list.', 'info'); x.p = live; if (!x.fu && live.date) x.date = live.date; }
     if (k === x.date) return;
     if (k < todayStr()) return toast('That day has already passed. Pick today or a later day.', 'info');
     var no = why(x); if (no) return toast(no, 'info');
@@ -13130,20 +13138,40 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     if (tid) {
       var err = function (e) { toast(/only_assigner|forbidden/.test(e.message) ? 'Only the person who assigned this task, an admin or the host can move it.' : /task_done/.test(e.message) ? 'This task is already done.' : 'Could not move the task. Check your internet and try again.', 'error'); try { teamRefresh(); } catch (z) {} };
       try {
-        var r = await teamMoveTask(tid, k); C.sel = k; redraw();
-        bar('Moved “' + name + '” to ' + dl(k), function () { r.undo().then(function () { C.sel = x.date; redraw(); toast('Moved back to ' + dl(x.date), 'info'); }).catch(err); }, r.tell);
+        var r = await teamMoveTask(tid, k); show(k); redraw();
+        bar('Moved “' + name + '” to ' + dl(k), function () { r.undo().then(function () { show(x.date); redraw(); toast('Moved back to ' + dl(x.date), 'info'); }).catch(err); }, r.tell);
       } catch (e) { err(e); }
       return;
     }
     var id = x.p.id, was = JSON.stringify(x.p), al = JSON.stringify(alarms.filter(function (a) { return a.taskId === id; })), t = x.p;
     if (x.fu) t.followup = k; else { if (t.followup === t.date) t.followup = k; t.date = k; delete t._spawned; delete t.snoozeUntil; alarms.forEach(function (a) { if (a.taskId === id && a.date) { a.date = k; a.active = true; } }); safeSave('dcp_alarms', JSON.stringify(alarms)); }
-    saveTasks(); C.sel = k; redraw();
+    saveTasks(); show(k); redraw();
     bar('Moved “' + name + '” to ' + dl(k), function () {
       var i = tasks.findIndex(function (z) { return z.id === id; }); if (i < 0) return; tasks[i] = JSON.parse(was);
       alarms = alarms.filter(function (a) { return a.taskId !== id; }).concat(JSON.parse(al)); safeSave('dcp_alarms', JSON.stringify(alarms));
-      saveTasks(); C.sel = x.date; redraw(); toast('Moved back to ' + dl(x.date), 'info');
+      saveTasks(); show(x.date); redraw(); toast('Moved back to ' + dl(x.date), 'info');
     });
   }
+  window.calMoveTo = function (i) {
+    var x = L[i]; if (!x) return; var no = why(x); if (no) return toast(no, 'info');
+    var old = document.getElementById('cal-move'); if (old) old.remove();
+    var t0 = todayStr(), mon = plus(t0, ((8 - D(t0).getDay()) % 7) || 7), O = [[t0, 'Today'], [plus(t0, 1), 'Tomorrow'], [plus(t0, 2), D(plus(t0, 2)).toLocaleDateString('en-IN', { weekday: 'long' })], [mon, 'Next Monday'], [plus(t0, 7), 'In a week']], seen = {};
+    O = O.filter(function (o) { if (o[0] === x.date || seen[o[0]]) return false; seen[o[0]] = 1; return true; });
+    var p = x.team && x.uid && PP[x.uid], tell = p && p.name !== 'You' ? p.name + ' will be told.' : '';
+    var d = document.createElement('div'); d.id = 'cal-move'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Move task to another day');
+    d.innerHTML = '<div class="cm-box"><b class="cm-t">Move “' + esc(x.title) + '”</b><p>Now on ' + esc(dl(x.date)) + (x.time ? ', ' + t12(x.time) : '') + '. ' + (x.time ? 'The time stays the same. ' : '') + esc(tell) + '</p>' +
+      O.map(function (o) { return '<button type="button" class="btn btn-secondary cm-o" data-k="' + o[0] + '"><span>' + esc(o[1]) + '</span><small>' + esc(dl(o[0])) + '</small></button>'; }).join('') +
+      '<label class="cm-l" for="cm-d">Another day</label><div class="cm-r"><input type="date" id="cm-d" min="' + t0 + '"><button type="button" class="btn btn-primary" id="cm-go">Move</button></div><button type="button" class="btn btn-secondary cm-x">Cancel</button></div>';
+    var from = document.activeElement, close = function () { d.remove(); document.removeEventListener('keydown', key, true); try { if (from && from.isConnected) from.focus({ preventScroll: true }); } catch (e) {} };
+    var key = function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    var go = function (k) { if (k < todayStr()) return toast('That day has already passed. Pick today or a later day.', 'info'); close(); move(x, k, true); };
+    d.addEventListener('click', function (e) {
+      if (e.target === d || e.target.closest('.cm-x')) return close();
+      var o = e.target.closest('.cm-o'); if (o) return go(o.getAttribute('data-k'));
+      if (e.target.closest('#cm-go')) { var v = d.querySelector('#cm-d').value; if (!v) return toast('Pick a day first.', 'info'); go(v); }
+    });
+    document.addEventListener('keydown', key, true); document.body.appendChild(d); try { d.querySelector('.cm-o').focus(); } catch (e) {}
+  };
   function cellAt(e) { return e.target.closest ? e.target.closest('#cal-body .cal-cell') : null; }
   function clear() { document.querySelectorAll('#cal-body .drop').forEach(function (c) { c.classList.remove('drop'); }); }
   // remember what was pressed, so a page that scrolls under the mouse can never move the wrong task
@@ -13696,7 +13724,17 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   .cal-gh { display:flex; align-items:center; gap:8px; border:1px dashed var(--border); border-radius:12px; padding:10px 12px; color:var(--muted); font-size:13px; line-height:1.4; } .cal-gh span { flex:1; min-width:0; word-break:break-word; } .cal-gh b { color:var(--text); font-weight:600; }
   .cal-chip.mv, .cal-w.mv { cursor:grab; } .dragging { opacity:.4; }
   #cal-body.moving .cal-cell.drop { border-color:var(--success); background:rgba(16,185,129,.16); }
-  #cal-undo { position:fixed; left:50%; transform:translateX(-50%); bottom:32px; z-index:99991; display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--accent); border-radius:12px; padding:10px 14px; font-size:14px; box-shadow:0 6px 24px rgba(0,0,0,.5); max-width:min(560px,92vw); }
+  #cal-undo { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(92px + env(safe-area-inset-bottom)); z-index:99991; display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--accent); border-radius:12px; padding:10px 14px; font-size:14px; box-shadow:0 6px 24px rgba(0,0,0,.5); width:max-content; max-width:min(560px,92vw); }
+  #cal-undo span { min-width:0; word-break:break-word; } #cal-undo .btn { flex:none; min-height:40px; }
+  @media (min-width:1024px) { #cal-undo { bottom:32px; } }
+  @media (orientation:landscape) and (max-height:500px) { #cal-undo { bottom:12px; } }
+  #cal-move { position:fixed; inset:0; z-index:100000; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; justify-content:center; padding:12px; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+  @media (min-width:600px) { #cal-move { align-items:center; } }
+  #cal-move .cm-box { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:16px; width:100%; max-width:420px; max-height:100%; overflow-y:auto; }
+  #cal-move .cm-t { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; word-break:break-word; } #cal-move p { font-size:13px; color:var(--muted); margin:4px 0 10px; }
+  #cal-move .cm-o { width:100%; min-height:48px; margin-top:6px; justify-content:space-between; font-size:15px; } #cal-move .cm-o small { color:var(--muted); font-size:13px; font-weight:500; }
+  #cal-move .cm-l { display:block; font-size:13px; color:var(--muted); margin:14px 0 6px; } #cal-move .cm-r { display:flex; gap:8px; } #cal-move .cm-r input { flex:1; min-width:0; min-height:48px; font-size:16px; padding:8px 12px; border-radius:10px; border:1px solid var(--border); background:var(--surface); color:var(--text); color-scheme:dark; } #cal-move .cm-r .btn { min-height:48px; }
+  #cal-move .cm-x { width:100%; min-height:48px; margin-top:10px; justify-content:center; }
   .cal-day { margin-top:16px; min-width:0; }
   .cal-day .tcard-title { white-space:normal; }
   .cal-dh { display:flex; justify-content:flex-start; align-items:center; gap:10px; margin-bottom:10px; }
