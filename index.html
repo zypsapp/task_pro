@@ -2582,14 +2582,18 @@ document.addEventListener('DOMContentLoaded', function() {
           </div>
 
           <div id="mic-wait-card" style="margin-top:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px">
-            <strong>⏱ How long the mic waits for me</strong>
-            <div style="font-size:12px;color:var(--muted);margin:4px 0 8px">After you stop talking, the mic waits this long before it sends your task. Pick a longer time if you pause to think. You can also tap the mic again to send at once.</div>
+            <strong>⏱ Mic timing</strong>
+            <div style="font-size:12px;color:var(--muted);margin:4px 0 8px">By default the mic records everything until you tap it again (or the longest time below). If you want it to stop by itself after you go quiet, pick a wait here.</div>
             <select id="mic-wait-sel" onchange="setMicWait(this.value)" aria-label="How long the mic waits" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:14px">
-              <option value="2">Quick (2 seconds)</option>
-              <option value="3.5">Standard (3.5 seconds)</option>
-              <option value="6">Patient (6 seconds)</option>
-              <option value="9">Very patient (9 seconds)</option>
+              <option value="2">Stop after 2 seconds of quiet</option>
+              <option value="">Off: only tap or longest time</option><option value="3.5">Stop after 3.5 seconds of quiet</option>
+              <option value="6">Stop after 6 seconds of quiet</option>
+              <option value="9">Stop after 9 seconds of quiet</option>
               <option value="custom">My own time…</option>
+            </select>
+            <div style="font-size:12px;color:var(--muted);margin:10px 0 6px">Longest recording. The mic records everything you say until you tap it again or this time is up.</div>
+            <select id="mic-max-sel" onchange="setMicMax(this.value)" aria-label="Longest recording" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:14px">
+              <option value="15">15 seconds (standard)</option><option value="30">30 seconds</option><option value="60">60 seconds</option><option value="90">90 seconds</option>
             </select>
             <div id="mic-wait-custom" style="display:none;margin-top:8px"><input id="mic-wait-num" type="number" min="1" max="15" step="0.5" aria-label="Seconds the mic waits" oninput="setMicWait('custom')" style="width:90px;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text)"> seconds (1 to 15)</div>
           </div>
@@ -4882,7 +4886,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 26Dec-F';
+var WW_BUILD = 'build 26Dec-G';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -10280,16 +10284,19 @@ document.addEventListener('click', function (e) { var w = document.getElementByI
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hdrMore(false); });
 function micWaitSave(v) { try { if (window.__sb && __sb.sess && __sb.sess()) __sb.api('/rest/v1/user_prefs', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ user_id: __sb.sess().uid, mic_wait: v }) }); } catch (e) {} }
 function micWaitPull() { try { if (!(window.__sb && __sb.sess && __sb.sess())) return; __sb.api('/rest/v1/user_prefs?select=mic_wait&user_id=eq.' + __sb.sess().uid, { method: 'GET' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j[0] && j[0].mic_wait != null) { localStorage.setItem('dcp_mic_wait', String(parseFloat(j[0].mic_wait))); micWaitUI(); } }).catch(function () {}); } catch (e) {} }
+function micMaxMs() { try { var v = parseFloat(localStorage.getItem('dcp_mic_max')); if (v >= 5 && v <= 90) return Math.round(v * 1000); } catch (e) {} return 15000; }
+function micWaitChosen() { try { return !!localStorage.getItem('dcp_mic_wait'); } catch (e) { return false; } }
+function setMicMax(v) { try { localStorage.setItem('dcp_mic_max', String(v)); } catch (e) {} try { toast('Mic will record up to ' + v + ' seconds, or until you tap it', 'success'); } catch (e) {} }
 function micSilenceMs() { try { var v = parseFloat(localStorage.getItem('dcp_mic_wait')); if (v >= 1 && v <= 15) return Math.round(v * 1000); } catch (e) {} return 3500; }
 function setMicWait(v) {
   var c = document.getElementById('mic-wait-custom'), n = document.getElementById('mic-wait-num');
   if (v === 'custom') { if (c) c.style.display = 'block'; var x = parseFloat(n && n.value); if (x >= 1 && x <= 15) { try { localStorage.setItem('dcp_mic_wait', String(x)); } catch (e) {} clearTimeout(window.__mwT); window.__mwT = setTimeout(function () { micWaitSave(x); }, 800); } return; }
   if (c) c.style.display = 'none'; try { localStorage.setItem('dcp_mic_wait', String(v)); } catch (e) {} micWaitSave(parseFloat(v));
-  try { toast('Mic will wait ' + v + ' seconds after you stop talking', 'success'); } catch (e) {}
+  try { toast(v ? 'Mic will stop after ' + v + ' seconds of quiet' : 'Mic will record until you tap it', 'success'); } catch (e) {}
 }
 function micWaitUI() {
-  var sel = document.getElementById('mic-wait-sel'); if (!sel) return;
-  var v = localStorage.getItem('dcp_mic_wait') || '3.5', opts = Array.prototype.map.call(sel.options, function (o) { return o.value; });
+  var ms = document.getElementById('mic-max-sel'); if (ms) ms.value = String(Math.round(micMaxMs() / 1000)); var sel = document.getElementById('mic-wait-sel'); if (!sel) return;
+  var v = localStorage.getItem('dcp_mic_wait') || '', opts = Array.prototype.map.call(sel.options, function (o) { return o.value; });
   if (opts.indexOf(v) >= 0) sel.value = v; else { sel.value = 'custom'; var c = document.getElementById('mic-wait-custom'), n = document.getElementById('mic-wait-num'); if (c) c.style.display = 'block'; if (n) n.value = v; }
 }
 function setVoiceLang(lang) {
@@ -11299,8 +11306,8 @@ function acceptDPDPConsent() {
         var iv = setInterval(function () {
           an.getByteTimeDomainData(buf); var m = 0;
           for (var i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128));
-          var now = Date.now(); if (now - t0 < 400) { floor = Math.max(floor, m); } else if (m > Math.max(5, floor * 1.6 + 2)) { spoke = true; lastVoice = now; }
-          if (window.__cloudAbort || window.__cloudStop || now - t0 > 90000 || (spoke && now - lastVoice > micSilenceMs()) || (!spoke && now - t0 > 15000)) { clearInterval(iv); res(); }
+          var now = Date.now(); if (m > 5) { spoke = true; lastVoice = now; }
+          if (window.__cloudAbort || window.__cloudStop || now - t0 > micMaxMs() || (micWaitChosen() && spoke && now - lastVoice > micSilenceMs()) || (!spoke && now - t0 > 15000)) { clearInterval(iv); res(); }
         }, 100);
       });
       window.__cloudRec = false; rec.stop(); await done; window.__micRelease(stream); try { ctx.close(); } catch (e) {}
