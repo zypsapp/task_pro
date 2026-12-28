@@ -4886,7 +4886,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 26Dec-G';
+var WW_BUILD = 'build 26Dec-H';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11302,10 +11302,13 @@ function acceptDPDPConsent() {
       if (toastEl) { toastEl.onclick = function () { window.__cloudAbort = true; }; }
       rec.start(250);
       try { navigator.vibrate && navigator.vibrate(40); var sp = toastEl && toastEl.querySelector('span'); if (sp) sp.textContent = 'Speak now. Tap the mic when you are done'; say('☁️ mic ready in ' + (Date.now() - tTap) + ' ms'); } catch (e) {}
+      var meter = null, cdSp = toastEl && toastEl.querySelector('span');
+      try { if (toastEl) { meter = document.createElement('div'); meter.setAttribute('aria-hidden', 'true'); meter.style.cssText = 'height:6px;border-radius:3px;background:rgba(255,255,255,.25);margin-top:6px;overflow:hidden'; meter.innerHTML = '<div style="height:100%;width:0;background:#22c55e;border-radius:3px;transition:width .08s"></div>'; toastEl.appendChild(meter); } } catch (e) {}
       await new Promise(function (res) {
         var iv = setInterval(function () {
           an.getByteTimeDomainData(buf); var m = 0;
           for (var i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128));
+          try { if (meter) meter.firstChild.style.width = Math.min(100, Math.round(m * 2.2)) + '%'; if (cdSp) cdSp.textContent = 'Listening. Tap the mic when done (' + Math.max(0, Math.ceil((micMaxMs() - (Date.now() - t0)) / 1000)) + ' s left)'; } catch (e) {}
           var now = Date.now(); if (m > 5) { spoke = true; lastVoice = now; }
           if (window.__cloudAbort || window.__cloudStop || now - t0 > micMaxMs() || (micWaitChosen() && spoke && now - lastVoice > micSilenceMs()) || (!spoke && now - t0 > 15000)) { clearInterval(iv); res(); }
         }, 100);
