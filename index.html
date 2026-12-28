@@ -2081,6 +2081,7 @@ document.addEventListener('DOMContentLoaded', function() {
           <button class="btn btn-secondary btn-sm adv-only" onclick="sendMorningDigest('whatsapp')" title="Send yourself a WhatsApp summary">💬 WhatsApp My Day</button>
           <button class="btn btn-secondary btn-sm adv-only" onclick="localStorage.getItem('gdrive_signed_in')==='1'?pushToGoogleCalendar('today'):exportCalendarICS('today')">📆 Sync to GCal</button>
           <button class="btn btn-secondary btn-sm" onclick="readMyDay()">🔊 Read my day</button>
+          <button class="btn btn-secondary btn-sm" onclick="uiGo('calendar')" aria-label="Calendar">🗓️ <span class="cal-lbl">Calendar</span></button>
           <button class="btn btn-primary" onclick="openAddModal()">＋ Add Task</button>
         </div>
       </div>
@@ -2117,6 +2118,7 @@ document.addEventListener('DOMContentLoaded', function() {
           <option value="Meeting">Meeting</option>
           <option value="Online">Online</option>
         </select>
+        <button class="btn btn-secondary" onclick="uiGo('calendar')">🗓️ Calendar</button>
         <button class="btn btn-secondary adv-only" onclick="showModal('csv-modal')">📥 Import CSV</button>
         <button class="btn btn-primary" onclick="openAddModal()">＋ Add Task</button>
         <button class="btn btn-secondary adv-only" onclick="showDoneLog()" title="View completed task log" style="font-size:12px">📋 Done Log</button>
@@ -2127,6 +2129,9 @@ document.addEventListener('DOMContentLoaded', function() {
         <p>No tasks found.</p>
       </div>
     </div>
+
+    <!-- ── CALENDAR PAGE ── -->
+    <div class="page" id="page-calendar"><div id="cal-body"></div></div>
 
     <!-- ── KANBAN / PIPELINE PAGE ── -->
     <div class="page" id="page-kanban">
@@ -4283,6 +4288,7 @@ function showPage(p, tabEl) {
   else { logError('showPage', new Error('No element: page-'+p)); return; }
   if (tabEl) tabEl.classList.add('active');
   if (p==='all') renderAll();
+  if (p==='calendar' && window.calRender) calRender(true);
   if (p==='reminders') renderReminders();
   if (p==='ai-draft') loadAIDropdown();
   if (p==='kanban') renderKanban();
@@ -4886,7 +4892,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 26Dec-I';
+var WW_BUILD = 'build 28Dec-A';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -8233,10 +8239,38 @@ document.addEventListener('click', function (e) {
   document.getElementById('voice-tut-go').onclick = function () { try { localStorage.setItem('dcp_voice_tut', '1'); } catch (x) {} o.remove(); window.__tutGo = true; try { m.click(); } finally { setTimeout(function () { window.__tutGo = false; }, 300); } };
   o.addEventListener('click', function (ev) { if (ev.target === o) { try { localStorage.setItem('dcp_voice_tut', '1'); } catch (x) {} o.remove(); } });
 }, true);
+// A spoken task waits a few seconds before it is saved, so a wrong or accidental one can be undone.
+var _hold = null;
+function holdFlush() { if (_hold) _hold.fin(true); }
+function holdSummary(k, who) {
+  var what = [k.agenda, k.contact && String(k.agenda || '').toLowerCase().indexOf(String(k.contact).toLowerCase()) < 0 ? k.contact : ''].filter(Boolean).join(' — ');
+  var when = ''; try { if (k.date) when = new Date(k.date + 'T12:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }); if (k.time) { var p = k.time.split(':'), hh = +p[0]; when += (when ? ', ' : '') + (hh % 12 || 12) + ':' + p[1] + (hh < 12 ? ' am' : ' pm'); } } catch (e) {}
+  return { what: what, who: who || '', when: when };
+}
+function holdHeard(transcript, sm, commit) {
+  holdFlush();
+  var old = document.getElementById('heard-bar'); if (old) old.remove();
+  var hb = document.createElement('div'); hb.id = 'heard-bar'; hb.className = 'hold'; hb.setAttribute('role', 'status');
+  hb.innerHTML = '<div class="hb-l">Heard</div><div class="hb-t">' + esc(String(transcript || '').slice(0, 600)) + '</div>' +
+    '<div class="hb-s">' + (sm.who ? 'For <b>' + esc(sm.who) + '</b>: ' : 'Task: ') + esc(sm.what || '') + (sm.when ? ' <span>(' + esc(sm.when) + ')</span>' : '') + '</div>' +
+    '<div class="hb-p"><i></i></div><div class="hb-b"><button type="button" class="btn btn-secondary" id="heard-undo">↩ Undo</button><button type="button" class="btn btn-primary" id="heard-save" style="gap:0;white-space:pre">Save now (<span id="heard-n">6</span>)</button></div>';
+  document.body.appendChild(hb);
+  var end = Date.now() + 6000, h = _hold = { done: false };
+  h.fin = function (save) {
+    if (h.done) return; h.done = true; clearInterval(h.iv); if (_hold === h) _hold = null; if (hb.parentNode) hb.remove();
+    if (save) commit(); else { try { toast('Not saved. Tap the mic to say it again.', 'info'); } catch (e) {} }
+  };
+  h.iv = setInterval(function () { var l = end - Date.now(), n = document.getElementById('heard-n'); if (n) n.textContent = Math.max(0, Math.ceil(l / 1000)); if (l <= 0) h.fin(true); }, 200);
+  hb.querySelector('#heard-undo').onclick = function () { h.fin(false); };
+  hb.querySelector('#heard-save').onclick = function () { h.fin(true); };
+}
+// leaving the app during the countdown saves the task instead of losing it
+document.addEventListener('visibilitychange', function () { if (document.hidden) holdFlush(); });
+window.addEventListener('pagehide', holdFlush);
 function showHeard(transcript, o) {
   o = o || {}; var old = document.getElementById('heard-bar'); if (old) old.remove();
   var hb = document.createElement('div'); hb.id = 'heard-bar'; hb.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:99990;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px 12px;display:flex;gap:6px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.5)';
-  hb.innerHTML = '<div style="flex:1;min-width:0;font-size:12px;line-height:1.4"><div style="color:var(--muted)">Heard</div><div style="font-weight:600;word-break:break-word;max-height:3.2em;overflow:hidden">' + esc(String(transcript || '').slice(0, 140)) + '</div></div>' +
+  hb.innerHTML = '<div style="flex:1;min-width:0;font-size:12px;line-height:1.4"><div style="color:var(--muted)">Heard</div><div style="font-weight:600;word-break:break-word;max-height:7em;overflow:auto">' + esc(String(transcript || '').slice(0, 600)) + '</div></div>' +
     (o.id ? '<button class="btn btn-secondary btn-sm" id="heard-edit">✏️ Edit</button><button class="btn btn-secondary btn-sm" id="heard-again">🎤 Say again</button>' : '') + '<button class="btn btn-secondary btn-sm" id="heard-x" aria-label="Close">✕</button>';
   document.body.appendChild(hb);
   document.getElementById('heard-x').onclick = function () { hb.remove(); };
@@ -10283,10 +10317,10 @@ function hdrMore(force) {
 document.addEventListener('click', function (e) { var w = document.getElementById('hdr-more-wrap'); if (w && !w.contains(e.target)) hdrMore(false); else if (e.target.closest && e.target.closest('.hm-item')) hdrMore(false); });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hdrMore(false); });
 function micWaitSave(v) { try { if (window.__sb && __sb.sess && __sb.sess()) __sb.api('/rest/v1/user_prefs', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ user_id: __sb.sess().uid, mic_wait: v }) }); } catch (e) {} }
-function micWaitPull() { try { if (!(window.__sb && __sb.sess && __sb.sess())) return; __sb.api('/rest/v1/user_prefs?select=mic_wait&user_id=eq.' + __sb.sess().uid, { method: 'GET' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j[0] && j[0].mic_wait != null) { localStorage.setItem('dcp_mic_wait', String(parseFloat(j[0].mic_wait))); micWaitUI(); } }).catch(function () {}); } catch (e) {} }
+function micWaitPull() { try { if (!(window.__sb && __sb.sess && __sb.sess())) return; __sb.api('/rest/v1/user_prefs?select=mic_wait,mic_max&user_id=eq.' + __sb.sess().uid, { method: 'GET' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j[0]) { if (j[0].mic_wait != null) localStorage.setItem('dcp_mic_wait', String(parseFloat(j[0].mic_wait))); if (j[0].mic_max != null) localStorage.setItem('dcp_mic_max', String(parseFloat(j[0].mic_max))); micWaitUI(); } }).catch(function () {}); } catch (e) {} }
 function micMaxMs() { try { var v = parseFloat(localStorage.getItem('dcp_mic_max')); if (v >= 5 && v <= 90) return Math.round(v * 1000); } catch (e) {} return 15000; }
 function micWaitChosen() { try { return !!localStorage.getItem('dcp_mic_wait'); } catch (e) { return false; } }
-function setMicMax(v) { try { localStorage.setItem('dcp_mic_max', String(v)); } catch (e) {} try { toast('Mic will record up to ' + v + ' seconds, or until you tap it', 'success'); } catch (e) {} }
+function setMicMax(v) { try { localStorage.setItem('dcp_mic_max', String(v)); } catch (e) {} try { if (window.__sb && __sb.sess && __sb.sess()) __sb.api('/rest/v1/user_prefs', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ user_id: __sb.sess().uid, mic_max: parseFloat(v) }) }); } catch (e) {} try { toast('Mic will record up to ' + v + ' seconds, or until you tap it', 'success'); } catch (e) {} }
 function micSilenceMs() { try { var v = parseFloat(localStorage.getItem('dcp_mic_wait')); if (v >= 1 && v <= 15) return Math.round(v * 1000); } catch (e) {} return 3500; }
 function setMicWait(v) {
   var c = document.getElementById('mic-wait-custom'), n = document.getElementById('mic-wait-num');
@@ -11286,6 +11320,7 @@ function acceptDPDPConsent() {
   window.__micRelease = function (s, wait) { clearTimeout(warmT); warmT = setTimeout(function () { try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} if (warm && warm.s === s) warm = null; }, wait || 0); };
   window.cloudListen = async function (toastEl) {
     var fallback = function (why) { say('☁️ ' + why + ' → phone recogniser'); try { toast('Server voice failed (' + why + '). Using the phone recogniser, which cannot assign to teammates by sentence.', 'error'); } catch (e) {} try { listenForCommand(toastEl); } catch (e) {} };
+    try { holdFlush(); } catch (e) {}
     var stream, rec, ctx;
     var tTap = Date.now();
     try { stream = await window.__getMic(); }
@@ -11297,7 +11332,7 @@ function acceptDPDPConsent() {
       var done = new Promise(function (res) { rec.onstop = res; });
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       var an = ctx.createAnalyser(); an.fftSize = 1024; ctx.createMediaStreamSource(stream).connect(an);
-      var buf = new Uint8Array(an.fftSize), t0 = Date.now(), lastVoice = 0, spoke = false, floor = 0;
+      var buf = new Uint8Array(an.fftSize), t0 = Date.now(), lastVoice = 0, spoke = false, peak = 0;
       window.__cloudAbort = false; window.__cloudStop = false; window.__cloudRec = true;
       if (toastEl) { toastEl.onclick = function (e) { try { e.stopPropagation(); } catch (x) {} }; }
       rec.start(250);
@@ -11315,29 +11350,31 @@ function acceptDPDPConsent() {
           an.getByteTimeDomainData(buf); var m = 0;
           for (var i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128));
           try { if (meter) meter.firstChild.style.width = Math.min(100, Math.round(m * 2.2)) + '%'; if (cdSp) cdSp.textContent = 'Listening. Tap Send task when done (' + Math.max(0, Math.ceil((micMaxMs() - (Date.now() - t0)) / 1000)) + ' s left)'; } catch (e) {}
-          var now = Date.now(); if (m > 5) { spoke = true; lastVoice = now; }
-          if (window.__cloudAbort || window.__cloudStop || now - t0 > micMaxMs() || (micWaitChosen() && spoke && now - lastVoice > micSilenceMs()) || (!spoke && now - t0 > 15000)) { clearInterval(iv); res(); }
+          var now = Date.now(); if (now - t0 > 300) peak = Math.max(peak, m); if (m > 5) { spoke = true; lastVoice = now; }
+          if (window.__cloudAbort || window.__cloudStop || now - t0 > micMaxMs() || (micWaitChosen() && spoke && now - lastVoice > micSilenceMs()) || (!spoke && peak <= 2 && now - t0 > 15000)) { clearInterval(iv); res(); }
         }, 100);
       });
       window.__cloudRec = false; rec.stop(); await done; window.__micRelease(stream); try { ctx.close(); } catch (e) {}
       if (toastEl) toastEl.remove();
       document.getElementById('wake-indicator') && document.getElementById('wake-indicator').classList.remove('heard');
       if (window.__cloudAbort) { say('☁️ cancelled'); return; }
-      if (!spoke) { say('☁️ heard nothing'); return; }
+      // Send task always sends what was recorded (soft voices included); only a real silence is dropped, and the person is told
+      if (!spoke && peak <= 2 && !(window.__cloudStop && Date.now() - t0 > 1000)) { say('☁️ heard nothing'); note('I did not hear anything, so nothing was saved. Tap the mic and try again.', 'info'); return; }
       var blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
       say('☁️ sending ' + Math.round(blob.size / 1024) + ' KB…');
       var r = await api('/functions/v1/voice', { method: 'POST', headers: { 'Content-Type': blob.type, 'x-client-now': _nowLocalIso(), 'x-client-tz': Intl.DateTimeFormat().resolvedOptions().timeZone, 'x-task-lang': (function () { try { return localStorage.getItem('dcp_task_lang') || 'same'; } catch (e) { return 'same'; } })(), 'x-voice-lang': (function () { try { return localStorage.getItem('zyps_voice_lang') || 'en-IN'; } catch (e) { return 'en-IN'; } })(), 'x-team': encodeURIComponent(JSON.stringify(window.teamVoiceNames ? teamVoiceNames() : [])) }, body: blob });
       var j = await r.json();
       if (!r.ok && !j.transcript) { say('☁️ server ' + r.status + ' ' + (j.error || '')); if (j.error === 'license_required' || r.status === 402) { note('Cloud voice needs your licence linked to the cloud. Activating…', 'error'); cloudActivate(); return; }
         note('Cloud voice unavailable (' + (j.error || r.status) + ').', 'error'); return; }
-      say('☁️ heard: "' + (j.transcript || '') + '"'); try { if (j.transcript) toast('☁️ Server heard: ' + j.transcript, 'info'); } catch (e) {}
+      say('☁️ heard: "' + (j.transcript || '') + '"'); if (r.ok && !j.transcript && !j.error) { note('I could not make out any words, so nothing was saved. Please try again.', 'info'); return; }
       var k = j.task;
       if (j.error === 'unsupported_language' || /[^\u0000-\u024F\u0900-\u097F\u2000-\u206F\u20A0-\u20CF\u2100-\u214F\u2190-\u21FF\s]/.test(String(j.transcript || '') + JSON.stringify(k || {}))) { note('Sorry, I could not understand that. Please say it again in English or Hindi.', 'error'); return; }
       if (j.error === 'personal_plan_required') { note('With the Teams plan, voice can assign tasks to teammates only, e.g. “Assign call Sumit to Meena at 4”. Get a personal plan for your own tasks.', 'info'); return; }
       if ((k && k.intent === 'cancel') || /^\s*(?:please\s+)?(?:cancel(?:led)?(?:\s+(?:it|that|this|task|the task))?|never\s?mind|forget\s+it|stop|कैंसल|रद्द(?:\s+करो)?|छोड़ो|रहने\s+दो)[\s.!।]*$/i.test(j.transcript || '')) { note('Task cancelled'); try { _speak(readBack('cancel', { hi: __hiOf(j.transcript) })); } catch (e) {} return; }
-      if (k && k.intent === 'add_task' && k.assignee && window.teamAssignVoice) { await teamAssignVoice(k, j.transcript); return; }
-      if (k && k.intent === 'add_task' && document.body.classList.contains('m-team') && window.teamAskWho) { teamAskWho(k, j.transcript); return; }
+      if (k && k.intent === 'add_task' && k.assignee && window.teamAssignVoice) { holdHeard(j.transcript, holdSummary(k, k.assignee === 'EVERYONE' ? 'everyone' : k.assignee), function () { teamAssignVoice(k, j.transcript); }); return; }
+      if (k && k.intent === 'add_task' && document.body.classList.contains('m-team') && window.teamAskWho) { if (window.teamIsEveryone && teamIsEveryone(j.transcript)) holdHeard(j.transcript, holdSummary(k, 'everyone'), function () { teamAskWho(k, j.transcript); }); else teamAskWho(k, j.transcript); return; }
       if (k && k.intent === 'add_task' && (k.agenda || k.contact)) {
+        holdHeard(j.transcript, holdSummary(k, ''), function () {
         var contact = k.kind === 'crm' ? (k.contact || '') : '';
         var m = (k.action || '').toLowerCase();
         tasks.push({
@@ -11353,6 +11390,7 @@ function acceptDPDPConsent() {
         say('✅ task saved (' + tasks.length + ' total)'); note('✅ ' + (k.reply || 'Task added'), 'success');
         try { var _nid = tasks[tasks.length - 1].id; if (window.__replaceId) { var _rid = window.__replaceId; window.__replaceId = null; var _ri = tasks.findIndex(function (t) { return t.id === _rid; }); if (_ri >= 0) { tasks.splice(_ri, 1); saveTasks(); renderToday(); renderAll(); renderStats(); } } showHeard(j.transcript, { id: _nid }); } catch (e) {}
         try { var _sw = (contact ? (k.agenda ? k.agenda + ' ' : '') + contact : k.agenda) || ''; _speak(readBack('own', { what: _sw, when: spokenWhen(k.date, k.time, __hiOf(_sw)) })); } catch (e) { try { _speak(k.reply || 'Done'); } catch (e2) {} }
+        });
       } else if (j.transcript) { _runVoiceCommand(j.transcript); }
     } catch (e) {
       try { stream && window.__micRelease(stream); } catch (x) {}
@@ -11696,6 +11734,12 @@ function acceptDPDPConsent() {
   // spoken: "assign follow up with Acme to Ravi tomorrow 11am"
   function exceptNames(x) { var m = /(?:everyone|everybody|all(?: the)? (?:members|team)|whole team|all)\s+(?:except|but not|excluding|apart from|other than|without)\s+([a-z\u0900-\u097f .,'&-]+?)(?:\s+(?:by|at|on|for|today|tomorrow|to|that|saying|in)\b|[,.]|$)/i.exec(String(x || '')); if (!m) return []; return m[1].split(/\s*(?:,|and|&|और)\s*/i).map(function (w) { return w.trim(); }).filter(Boolean); }
   function isEveryone(x) { return /(?:^|\b|\s)(everyone|everybody|all members|all the members|all of them|whole team|entire team|all team|to all|sabko|sabhi|सबको|सभी को|सभी)(?:\b|$|\s)/i.test(String(x || '').trim()) || /^all$/i.test(String(x || '').trim()); }
+  // if the saved title is clearly shorter than what was said, keep the full sentence in the details
+  function spokenDetail(title, transcript) {
+    var wc = function (x) { return String(x || '').trim().split(/\s+/).filter(Boolean).length; }, t = String(transcript || '').trim();
+    return t && wc(t) >= 8 && wc(title) < wc(t) * 0.6 ? 'Said: ' + t.slice(0, 900) : '';
+  }
+  window.teamIsEveryone = isEveryone;
   async function assignEveryone(title, k, transcript) {
     if (T.role === 'member') { note('Only the host or an admin can give a task to everyone', 'error'); return true; }
     title = String(title || '').trim(); if (!title) { note('I did not catch the task. Try again.', 'error'); return true; }
@@ -11705,7 +11749,7 @@ function acceptDPDPConsent() {
     var ex = exceptNames(transcript || title), skipped = [];
     if (ex.length) { ex.forEach(function (w) { var r = resolve(w); if (r.length) { r.forEach(function (m) { skipped.push(nm(m)); }); ppl = ppl.filter(function (m) { return r.indexOf(m) < 0; }); } }); title = title.replace(/^.*?\b(?:except|but not|excluding|apart from|other than|without)\s+[a-z\u0900-\u097f .,'&-]+?\s+(?=(?:to|saying|that)\b)/i, '').replace(/^(?:to|saying|that)\s+/i, '').trim() || title; }
     if (!ppl.length) { note('There is nobody else in your team yet', 'error'); return true; }
-    var ok = 0; for (var i = 0; i < ppl.length; i++) { try { await createFor(ppl[i], title.slice(0, 200), '', dt.date, dt.time, false); ok++; } catch (e) {} }
+    var ok = 0; for (var i = 0; i < ppl.length; i++) { try { await createFor(ppl[i], title.slice(0, 200), spokenDetail(title, transcript), dt.date, dt.time, false); ok++; } catch (e) {} }
     note('\u2705 Assigned to ' + (skipped.length ? 'everyone except ' + skipped.join(', ') : 'everyone') + ' (' + ok + ' ' + (ok === 1 ? 'person' : 'people') + ')', ok ? 'success' : 'error'); try { showHeard(transcript || title); } catch (e) {}
     try { _speak(readBack('assign', { what: title, who: 'everyone', when: spokenWhen(dt.date, dt.time, __hiOf(title)) })); } catch (e) {}
     return true;
@@ -11718,7 +11762,7 @@ function acceptDPDPConsent() {
       var list = resolve(k.assignee);
       var title = (k.agenda || transcript || '').trim() + (k.contact && (k.agenda || '').toLowerCase().indexOf(String(k.contact).toLowerCase()) < 0 ? ' — ' + k.contact : '');
       var go = async function (m) {
-        await createFor(m, title.slice(0, 200), '', k.date, k.time, false);
+        await createFor(m, title.slice(0, 200), spokenDetail(title, transcript), k.date, k.time, false);
         note('✅ Assigned to ' + nm(m), 'success'); try { showHeard(transcript); } catch (e) {} try { _speak(readBack('assign', { what: title, who: nm(m), when: spokenWhen(k.date, k.time, __hiOf(title)) })); } catch (e) {}
       };
       if (list.length === 1) await go(list[0]);
@@ -11755,7 +11799,7 @@ function acceptDPDPConsent() {
     if (!k) { try { dt = parseNaturalDateTime(transcript) || dt; } catch (e) {} }
     try { _speak(readBack('askwho', { what: title.slice(0, 80) })); } catch (e) {}
     pick(active(), function (m) {
-      createFor(m, title.slice(0, 200), '', dt.date, dt.time, false)
+      createFor(m, title.slice(0, 200), spokenDetail(title, transcript), dt.date, dt.time, false)
         .then(function () { note('✅ Assigned to ' + nm(m), 'success'); try { _speak(readBack('assign', { what: title.slice(0, 120), who: nm(m), when: spokenWhen(dt.date, dt.time, __hiOf(title)) })); } catch (e) {} })
         .catch(function (e) { note('Could not assign: ' + e.message, 'error'); });
     });
@@ -12436,6 +12480,15 @@ function acceptDPDPConsent() {
     } catch (e) {}
   };
   window.teamRender = render;
+  // team tasks for the calendar: admins see all, members see their own and those they gave
+  window.teamCal = function () {
+    if (!T.teamId) return [];
+    var uid = me(), admin = T.role === 'admin';
+    return (T.tasks || []).filter(function (t) { return t.due_date && (admin || t.assigned_to === uid || t.assigned_by === uid); }).map(function (t) {
+      var done = t.status === 'Done';
+      return { id: t.id, title: t.title, agenda: t.agenda || '', date: t.due_date, time: t.due_time || '', done: done, high: t.priority === 'High', who: t.assigned_to === uid ? 'you' : who(t.assigned_to), by: t.assigned_by === uid ? 'you' : who(t.assigned_by), canTick: !done && (admin || t.assigned_to === uid), canEdit: !done && (admin || t.assigned_by === uid) };
+    });
+  };
 
   // open from a notification tap
   window.addEventListener('load', function () {
@@ -12759,10 +12812,16 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
 
   var BARS = {
     solo: [['today', '📅', 'Today'], ['all', '📋', 'Tasks'], ['add', '＋', 'Add', 1], ['kanban', '🗂️', 'Deals'], ['more', '⋯', 'More']],
-    tonly: [['today', '📅', 'Today'], ['all', '📋', 'All Tasks'], ['team2', '💬', 'Bubble'], ['settings', '⚙️', 'Settings']],
+    tonly: [['today', '📅', 'Today'], ['all', '📋', 'All Tasks'], ['calendar', '🗓️', 'Calendar'], ['team2', '💬', 'Bubble'], ['settings', '⚙️', 'Settings']],
     team: [['t:tasks', '📋', 'Tasks'], ['t:chat', '💬', 'Chat'], ['assign', '＋', 'Assign', 1], ['t:stats', '📊', 'Stats'], ['more', '⋯', 'More']]
   };
   BARS.personal = BARS.solo;
+  // extra entries shown only in the side menu of wide screens (on phones they sit under More)
+  var WIDE = {
+    solo: [['calendar', '🗓️', 'Calendar'], ['analytics', '📈', 'Analytics'], ['reminders', '⏰', 'Reminders'], ['ai-draft', '✍️', 'AI Draft'], ['team2', '💬', 'Team Bubble'], ['settings', '⚙️', 'Settings']],
+    personal: [['calendar', '🗓️', 'Calendar'], ['analytics', '📈', 'Analytics'], ['reminders', '⏰', 'Reminders'], ['ai-draft', '✍️', 'AI Draft'], ['settings', '⚙️', 'Settings']],
+    team: [['calendar', '🗓️', 'Calendar'], ['t:people', '👥', 'People'], ['settings', '⚙️', 'Settings']], tonly: []
+  };
 
   function ti() { try { return window.teamUi ? teamUi() : { inTeam: false, unread: 0, replies: 0 }; } catch (e) { return { inTeam: false, unread: 0, replies: 0 }; } }
   function mode() {
@@ -12784,11 +12843,14 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     var md = mode(), cl = document.body.classList;
     ['m-solo', 'm-tonly', 'm-personal', 'm-team'].forEach(function (c) { cl.remove(c); }); cl.add('m-' + md);
     var pg = curPage(), sec = ti().sec || 'tasks', n = badgeN();
-    var cur = md === 'team' ? (pg === 'team2' ? 't:' + sec : (pg === 'settings' ? 'more' : '')) : (BARS[md].some(function (x) { return x[0] === pg; }) ? pg : 'more');
+    var cur = md === 'team' ? (pg === 'team2' ? 't:' + sec : ((pg === 'settings' || pg === 'calendar') ? 'more' : '')) : (BARS[md].some(function (x) { return x[0] === pg; }) ? pg : 'more');
     if (md !== 'team' && pg === 'team2' && md !== 'tonly') cur = 'more';
     var html = BARS[md].map(function (x) {
       var bd = ((x[0] === 't:chat' || x[0] === 'team2') && n) ? '<span class="bdg">' + (n > 9 ? '9+' : n) + '</span>' : '';
-      return '<button class="' + (x[3] ? 'plus ' : '') + (cur === x[0] ? 'on' : '') + '" onclick="uiGo(\'' + x[0] + '\')" aria-label="' + x[2] + '"><span class="ic">' + x[1] + '</span><span>' + x[2] + '</span>' + bd + '</button>';
+      return '<button class="' + (x[3] ? 'plus ' : '') + (x[0] === 'more' ? 'narrow ' : '') + (cur === x[0] ? 'on' : '') + '" onclick="uiGo(\'' + x[0] + '\')" aria-label="' + x[2] + '"><span class="ic">' + x[1] + '</span><span>' + x[2] + '</span>' + bd + '</button>';
+    }).join('') + WIDE[md].map(function (x) {
+      var on = x[0].indexOf('t:') === 0 ? (pg === 'team2' && 't:' + sec === x[0]) : pg === x[0];
+      return '<button class="wide' + (on ? ' on' : '') + '" onclick="uiGo(\'' + x[0] + '\')" aria-label="' + x[2] + '"><span class="ic">' + x[1] + '</span><span>' + x[2] + '</span></button>';
     }).join('');
     var sw = '<button class="' + (md === 'personal' ? 'on' : '') + '" onclick="uiMode(\'personal\')">👤 Personal</button><button class="' + (md === 'team' ? 'on' : '') + '" onclick="uiMode(\'team\')">👥 Team' + (n && md !== 'team' ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + (n > 9 ? '9+' : n) + '</b>' : '') + '</button>';
     var bn = document.getElementById('bnav'), ms = document.getElementById('mode-switch');
@@ -12814,9 +12876,9 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   function openMore() {
     var md = mode(), old = document.getElementById('more-sheet'); if (old) old.remove();
     var rows;
-    if (md === 'team') rows = [['t:people', '👥', 'People and invites'], ['settings', '⚙️', 'Settings'], ['mode:personal', '👤', 'Back to Personal']];
+    if (md === 'team') rows = [['calendar', '🗓️', 'Calendar'], ['t:people', '👥', 'People and invites'], ['settings', '⚙️', 'Settings'], ['mode:personal', '👤', 'Back to Personal']];
     else {
-      rows = [['analytics', '📈', 'Analytics'], ['reminders', '⏰', 'Reminders'], ['ai-draft', '✍️', 'AI Draft'], ['settings', '⚙️', 'Settings']];
+      rows = [['calendar', '🗓️', 'Calendar'], ['analytics', '📈', 'Analytics'], ['reminders', '⏰', 'Reminders'], ['ai-draft', '✍️', 'AI Draft'], ['settings', '⚙️', 'Settings']];
       if (md === 'solo') rows.push(['team2', '💬', 'Team Bubble: create or join a team']);
       if (md === 'personal') rows.push(['mode:team', '👥', 'Switch to Team']);
     }
@@ -12844,10 +12906,132 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     if (!last || last === 'today') return;
     if (md === 'team') { if (last.indexOf('t:') === 0) uiGo(last); return; }
     if (last.indexOf('t:') === 0) return;
-    if (document.getElementById('page-' + last) && (md !== 'tonly' || ['today', 'all', 'team2', 'settings'].indexOf(last) >= 0)) showPage(last, null);
+    if (document.getElementById('page-' + last) && (md !== 'tonly' || ['today', 'all', 'calendar', 'team2', 'settings'].indexOf(last) >= 0)) showPage(last, null);
   }
   window.addEventListener('load', function () { setTimeout(function () { sync(); restore(); sync(); }, 900); });
   setInterval(function () { try { sync(); } catch (e) {} }, 4000);
+})();
+
+// ═══ CALENDAR: month, week and upcoming list, for own tasks and team tasks ═══
+(function () {
+  var DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], sig = '';
+  var C = { view: 'month', src: 'all', d: null, sel: null };
+  try { var v0 = localStorage.getItem('dcp_cal_view'); if (['month', 'week', 'list'].indexOf(v0) >= 0) C.view = v0; } catch (e) {}
+  function D(k) { return new Date(k + 'T12:00:00'); }
+  function K(d) { return _localDate(d); }
+  function plus(k, n) { var d = D(k); d.setDate(d.getDate() + n); return K(d); }
+  function t12(t) { if (!t) return ''; var p = t.split(':'), h = +p[0]; return (h % 12 || 12) + (p[1] === '00' ? '' : ':' + p[1]) + (h < 12 ? 'am' : 'pm'); }
+  function inTeam() { try { return !!(window.teamUi && teamUi().inTeam); } catch (e) { return false; } }
+  function items() {
+    var out = [], have = {}, now = new Date(), today = todayStr(), hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    var late = function (d, t, dn) { return !dn && (d < today || (d === today && !!t && t < hm)); };
+    tasks.forEach(function (t) {
+      if (t.teamTaskId) have[t.teamTaskId] = 1;
+      if (t.status === 'Cancelled') return;
+      var dn = t.status === 'Done', tm = !!t.teamTaskId;
+      if ((C.src === 'team' && !tm)) return;
+      var title = t.contact || t.agenda || 'Task';
+      if (t.date) out.push({ p: t, title: title, date: t.date, time: t.time || '', done: dn, late: late(t.date, t.time, dn), team: tm, rep: !!t.repeat });
+      if (!t.isPersonal && !dn && t.followup && t.followup !== t.date) out.push({ p: t, title: 'Follow up: ' + title, date: t.followup, time: '', done: false, late: late(t.followup, '', false), team: tm });
+    });
+    if (C.src !== 'mine' && window.teamCal) teamCal().forEach(function (t) { if (!have[t.id]) out.push({ t: t, title: t.title, date: t.date, time: t.time, done: t.done, late: late(t.date, t.time, t.done), team: true }); });
+    return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.done !== b.done ? (a.done ? 1 : -1) : (a.time || '99') < (b.time || '99') ? -1 : (a.time || '99') > (b.time || '99') ? 1 : 0; });
+  }
+  function byDay(l) { var m = {}; l.forEach(function (x) { (m[x.date] = m[x.date] || []).push(x); }); return m; }
+  function cls(x) { return x.done ? 'done' : x.late ? 'late' : x.team ? 'team' : 'own'; }
+  function chipH(x) { return '<span class="cal-chip ' + cls(x) + '">' + (x.time ? '<b>' + t12(x.time) + '</b> ' : '') + (x.rep ? '↻ ' : '') + esc(x.title) + '</span>'; }
+  function cardH(x) {
+    if (x.p) return taskCard(x.p, false);
+    var t = x.t;
+    return '<div class="tcard ' + (x.late ? 'late' : '') + (x.done ? ' done' : '') + '"><div class="tcard-time"><b>' + (x.time ? esc(t12(x.time)) : '—') + '</b></div><div class="tcard-body"><div class="tcard-title" style="white-space:normal">' + esc(t.title) + '</div>' +
+      '<div class="tcard-sub">' + esc('For ' + t.who + ', from ' + t.by) + '</div>' + (t.agenda ? '<div class="tcard-agenda">' + esc(t.agenda) + '</div>' : '') +
+      '<div class="tcard-actions">' + (t.canTick ? '<button class="btn btn-done btn-sm" onclick="teamToggle(\'' + esc(t.id) + '\',true)">✓ Mark done</button>' : '') +
+      (x.done ? '' : '<button class="btn btn-secondary btn-sm" onclick="teamReply(\'' + esc(t.id) + '\')">💬 Reply</button>') +
+      (t.canEdit ? '<button class="btn btn-secondary btn-sm" onclick="teamEditTask(\'' + esc(t.id) + '\')">✏️ Edit</button>' : '') + '</div></div></div>';
+  }
+  function dayBtn(k, list, month) {
+    var d = D(k), open = list.filter(function (x) { return !x.done; }).length;
+    var lab = d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + (list.length ? list.length + (list.length === 1 ? ' task' : ' tasks') : 'no tasks');
+    return '<button type="button" class="cal-cell' + (k === todayStr() ? ' today' : '') + (k === C.sel ? ' sel' : '') + (month != null && d.getMonth() !== month ? ' out' : '') + ([0].indexOf(d.getDay()) >= 0 ? ' sun' : '') + '" data-k="' + k + '" aria-label="' + esc(lab) + '" aria-pressed="' + (k === C.sel) + '" onclick="calSel(\'' + k + '\')">' +
+      '<span class="cal-n">' + (month == null ? '<i>' + DN[d.getDay()] + '</i>' : '') + d.getDate() + '</span>' +
+      '<span class="cal-chips">' + list.map(chipH).join('') + '</span><span class="cal-more"></span>' +
+      '<span class="cal-dots">' + list.slice(0, 3).map(function (x) { return '<i class="' + cls(x) + '"></i>'; }).join('') + (open > 3 ? '<em>+' + (open - 3) + '</em>' : '') + '</span></button>';
+  }
+  function dayPanel(m) {
+    var l = m[C.sel] || [], n = l.filter(function (x) { return !x.done; }).length;
+    return '<section class="cal-day" aria-live="polite"><div class="cal-dh"><div><b>' + esc(D(C.sel).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })) + '</b><span>' + (l.length ? n + ' open' + (l.length - n ? ', ' + (l.length - n) + ' done' : '') : 'Nothing planned') + '</span></div><button type="button" class="btn btn-primary btn-sm" onclick="calAdd()">＋ Add</button></div>' +
+      '<div class="tcard-list">' + (l.length ? l.map(cardH).join('') : '<p class="cal-none">Tap ＋ Add to plan something for this day.</p>') + '</div></section>';
+  }
+  function title() {
+    var d = D(C.d);
+    if (C.view === 'month') return d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    if (C.view === 'list') return 'Next 60 days';
+    var a = D(plus(C.d, -d.getDay())), b = D(plus(K(a), 6)), o = { day: 'numeric', month: 'short' };
+    return a.toLocaleDateString('en-IN', o) + ' to ' + b.toLocaleDateString('en-IN', o);
+  }
+  // how many task lines fit in a day box; the rest becomes "+N more"
+  function fit() {
+    document.querySelectorAll('#cal-body .cal-month .cal-cell').forEach(function (c) {
+      var box = c.querySelector('.cal-chips'), more = c.querySelector('.cal-more'), ch = box ? box.children : [];
+      more.textContent = ''; if (!box || !box.offsetParent) return;
+      for (var i = 0; i < ch.length; i++) ch[i].style.display = '';
+      if (box.scrollHeight <= box.clientHeight + 1) return;
+      var room = Math.max(0, Math.floor((box.clientHeight - 17 + 3) / 23)), show = Math.max(0, Math.min(ch.length, room));
+      for (var j = show; j < ch.length; j++) ch[j].style.display = 'none';
+      if (ch.length > show) more.textContent = '+' + (ch.length - show) + ' more';
+    });
+  }
+  window.calRender = function (force) {
+    var el = document.getElementById('cal-body'), pg = document.getElementById('page-calendar'); if (!el || !pg || !pg.classList.contains('active')) return;
+    if (!C.d) C.d = C.sel = todayStr();
+    if (!inTeam()) C.src = 'all';
+    var l = items(), s = JSON.stringify([C, todayStr(), inTeam(), l.map(function (x) { return [x.title, x.date, x.time, cls(x), x.t ? [x.t.who, x.t.agenda] : [x.p.agenda, x.p.status, x.p.repeat, x.p.priority]]; })]);
+    if (!force && s === sig) return; sig = s;
+    var m = byDay(l), today = todayStr(), h = '';
+    var late = l.filter(function (x) { return x.late && x.date < today; });
+    h += '<div class="cal-top"><div class="cal-nav">' + (C.view === 'list' ? '' : '<button type="button" class="btn-icon" aria-label="Previous" onclick="calMove(-1)">‹</button>') + '<h2>' + esc(title()) + '</h2>' + (C.view === 'list' ? '' : '<button type="button" class="btn-icon" aria-label="Next" onclick="calMove(1)">›</button><button type="button" class="btn btn-secondary btn-sm" onclick="calToday()">Today</button>') + '</div>' +
+      '<div class="cal-seg" role="group" aria-label="Calendar view">' + [['month', 'Month'], ['week', 'Week'], ['list', 'Upcoming']].map(function (x) { return '<button type="button" class="' + (C.view === x[0] ? 'on' : '') + '" aria-pressed="' + (C.view === x[0]) + '" onclick="calView(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>' +
+      (inTeam() ? '<div class="cal-seg" role="group" aria-label="Whose tasks">' + [['all', 'All'], ['mine', 'My tasks'], ['team', 'Team']].map(function (x) { return '<button type="button" class="' + (C.src === x[0] ? 'on' : '') + '" aria-pressed="' + (C.src === x[0]) + '" onclick="calSrc(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>' : '') + '</div>';
+    if (C.view === 'month') {
+      var d = D(C.d), mo = d.getMonth(), first = new Date(d.getFullYear(), mo, 1, 12), start = plus(K(first), -first.getDay()), last = new Date(d.getFullYear(), mo + 1, 0, 12), weeks = Math.ceil((first.getDay() + last.getDate()) / 7);
+      var g = DN.map(function (n) { return '<div class="cal-wd">' + n + '</div>'; }).join('');
+      for (var i = 0; i < weeks * 7; i++) { var k = plus(start, i); g += dayBtn(k, m[k] || [], mo); }
+      h += '<div class="cal-split"><div class="cal-month" style="--w:' + weeks + '">' + g + '</div>' + dayPanel(m) + '</div>';
+    } else if (C.view === 'week') {
+      var ws = plus(C.d, -D(C.d).getDay()), w = ''; for (var j = 0; j < 7; j++) { var q = plus(ws, j); w += dayBtn(q, m[q] || [], null); }
+      h += '<div class="cal-split wk"><div class="cal-week">' + w + '</div>' + dayPanel(m) + '</div>';
+    } else {
+      var up = l.filter(function (x) { return !x.done && x.date >= today && x.date <= plus(today, 60); }), ld = '', n = 0;
+      if (late.length) h += '<button type="button" class="cal-late" onclick="calLate()">⏰ <b>' + late.length + ' overdue</b> from earlier days. Tap to see the most recent.</button>';
+      h += '<div class="tcard-list">' + (up.length ? '' : '<p class="cal-none">Nothing planned in the next 60 days.</p>');
+      up.slice(0, 300).forEach(function (x) { if (x.date !== ld) { ld = x.date; h += '<div class="tcard-day">' + esc((x.date === today ? 'Today, ' : x.date === plus(today, 1) ? 'Tomorrow, ' : '') + D(x.date).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })) + '</div>'; } h += cardH(x); n++; });
+      h += '</div>' + (up.length > n ? '<p class="cal-none">Showing the first ' + n + ' tasks.</p>' : '');
+    }
+    el.innerHTML = h; fit();
+  };
+  window.calSel = function (k) {
+    C.sel = k; if (C.view === 'month' && D(k).getMonth() !== D(C.d).getMonth()) C.d = k; if (C.view === 'week') C.d = k; calRender(true);
+    var b = document.querySelector('#cal-body [data-k="' + k + '"]'); if (b) try { b.focus({ preventScroll: true }); } catch (e) {}
+  };
+  window.calMove = function (n) { if (C.view === 'week') C.d = plus(C.d, 7 * n); else { var d = D(C.d); C.d = K(new Date(d.getFullYear(), d.getMonth() + n, 1, 12)); if (C.d.slice(0, 7) === todayStr().slice(0, 7)) C.d = todayStr(); } C.sel = C.d; calRender(true); };
+  window.calToday = function () { C.d = C.sel = todayStr(); calRender(true); };
+  window.calView = function (v) { if (v !== 'list' && C.sel) C.d = C.sel; C.view = v; try { localStorage.setItem('dcp_cal_view', v); } catch (e) {} calRender(true); };
+  window.calSrc = function (v) { C.src = v; calRender(true); };
+  window.calLate = function () { var l = items().filter(function (x) { return x.late && x.date < todayStr(); }); if (!l.length) return; C.d = C.sel = l[l.length - 1].date; C.view = 'month'; calRender(true); };
+  window.calAdd = function () {
+    var k = C.sel || todayStr(), cl = document.body.classList;
+    if (cl.contains('m-team') || cl.contains('teamonly') || C.src === 'team') { showPage('team2', null); teamAssignOpen(); var e = document.getElementById('tm-date'); if (e) e.value = k; return; }
+    openAddModal(); ['f-date', 'f-personal-date'].forEach(function (i) { var x = document.getElementById(i); if (x) x.value = k; });
+  };
+  var _rt = window.renderToday; window.renderToday = function () { var r = _rt.apply(this, arguments); try { calRender(); } catch (e) {} return r; };
+  document.addEventListener('team-state', function () { try { calRender(); } catch (e) {} });
+  var rz = null; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { try { fit(); } catch (e) {} }, 120); });
+  // keyboard: arrow keys move between days
+  document.addEventListener('keydown', function (e) {
+    var a = document.activeElement; if (!a || !a.classList || !a.classList.contains('cal-cell')) return;
+    var n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: C.view === 'month' ? -7 : -1, ArrowDown: C.view === 'month' ? 7 : 1 }[e.key]; if (!n) return;
+    e.preventDefault(); calSel(plus(a.getAttribute('data-k'), n));
+  });
 })();
 
 // ═══ START MY DAY card (progress line, streak, spoken briefing) + END MY DAY ═══
@@ -13331,3 +13515,136 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   setTimeout(function () { claimPendingReferral(); }, 7000);
 })();
 </script>
+<style id="wide-css">
+  /* ── "Heard" bar with Undo ── */
+  #heard-bar.hold { position:fixed; left:10px; right:10px; bottom:calc(92px + env(safe-area-inset-bottom)); z-index:99990; background:var(--card); border:1px solid var(--accent); border-radius:14px; padding:12px 14px; box-shadow:0 6px 24px rgba(0,0,0,.5); font-size:14px; line-height:1.45; }
+  #heard-bar .hb-l { font-size:12px; color:var(--muted); }
+  #heard-bar .hb-t { font-weight:600; word-break:break-word; max-height:8.7em; overflow:auto; }
+  #heard-bar .hb-s { font-size:13px; color:var(--muted); margin-top:6px; word-break:break-word; max-height:5.8em; overflow:auto; }
+  #heard-bar .hb-s b { color:var(--text); }
+  #heard-bar .hb-p { height:4px; border-radius:2px; background:var(--border); margin:10px 0; overflow:hidden; }
+  #heard-bar .hb-p i { display:block; height:100%; background:var(--accent); transform-origin:left; animation:hbp 6s linear forwards; }
+  @keyframes hbp { to { transform:scaleX(0); } }
+  #heard-bar .hb-b { display:flex; gap:8px; }
+  #heard-bar .hb-b .btn { flex:1; justify-content:center; min-height:44px; }
+
+  /* ── Calendar ── */
+  .cal-top { display:flex; flex-wrap:wrap; gap:10px 12px; align-items:center; margin-bottom:12px; }
+  .cal-nav { display:flex; align-items:center; gap:8px; flex:1 1 280px; min-width:0; }
+  .cal-nav h2 { font-size:18px; font-weight:700; min-width:0; }
+  .cal-nav .btn-icon { width:40px; height:40px; font-size:22px; flex:none; }
+  .cal-nav .btn-sm { min-height:40px; }
+  .cal-seg { display:flex; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:3px; gap:3px; flex:1 1 auto; max-width:340px; }
+  .cal-seg button { flex:1; border:none; background:none; color:var(--muted); font:600 13px Sora,sans-serif; padding:8px 10px; border-radius:7px; cursor:pointer; white-space:nowrap; }
+  .cal-seg button.on { background:var(--accent); color:#fff; }
+  .cal-month { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; align-content:start; }
+  .cal-wd { text-align:center; font-size:12px; color:var(--muted); padding:4px 0; }
+  .cal-cell { font-family:inherit; color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:9px; cursor:pointer; min-width:0; min-height:50px; padding:5px 3px; display:flex; flex-direction:column; align-items:center; gap:4px; text-align:left; }
+  .cal-cell.out { opacity:.42; }
+  .cal-cell.sun .cal-n { color:var(--danger); }
+  .cal-cell.sel { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .cal-cell:focus-visible, .cal-seg button:focus-visible, #bnav button:focus-visible { outline:2px solid var(--accent2); outline-offset:1px; }
+  .cal-n { font-size:14px; font-weight:600; min-width:26px; height:26px; line-height:26px; text-align:center; border-radius:13px; flex:none; }
+  .cal-cell.today .cal-n { background:var(--accent); color:#fff; }
+  .cal-n i { font-style:normal; font-weight:500; font-size:12px; margin-right:6px; opacity:.8; }
+  .cal-dots { display:flex; gap:3px; align-items:center; height:8px; }
+  .cal-dots i { width:7px; height:7px; border-radius:50%; background:var(--accent); }
+  .cal-dots em { font-style:normal; font-size:10px; color:var(--muted); }
+  .cal-dots i.team { background:var(--success); } .cal-dots i.late { background:var(--danger); } .cal-dots i.done { background:var(--muted); opacity:.6; }
+  .cal-chips, .cal-more { display:none; }
+  .cal-chip { display:block; font-size:12px; line-height:16px; padding:2px 6px; border-radius:5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; background:rgba(59,130,246,.2); flex:none; }
+  .cal-chip.team { background:rgba(16,185,129,.22); } .cal-chip.late { background:rgba(239,68,68,.24); } .cal-chip.done { background:var(--card); color:var(--muted); text-decoration:line-through; }
+  .cal-day { margin-top:16px; min-width:0; }
+  .cal-day .tcard-title { white-space:normal; }
+  .cal-dh { display:flex; justify-content:flex-start; align-items:center; gap:10px; margin-bottom:10px; }
+  .cal-dh b { display:block; font-size:15px; } .cal-dh span { font-size:12px; color:var(--muted); }
+  .cal-dh .btn { min-height:40px; }
+  .cal-none { color:var(--muted); font-size:13px; padding:8px 0; }
+  .cal-late { display:block; width:100%; text-align:left; border:1px solid var(--danger); background:rgba(239,68,68,.08); color:var(--text); border-radius:12px; padding:12px; font:500 13px Sora,sans-serif; cursor:pointer; margin-bottom:10px; }
+  .cal-week { display:grid; gap:6px; }
+  .cal-week .cal-cell { flex-direction:row; align-items:flex-start; min-height:48px; padding:8px 10px; gap:10px; }
+  .cal-week .cal-n { height:auto; min-width:58px; text-align:left; border-radius:0; line-height:20px; }
+  .cal-week .cal-cell.today .cal-n { background:none; color:var(--accent); }
+  .cal-week .cal-chips { display:flex; flex-direction:column; gap:3px; flex:1; min-width:0; }
+  .cal-week .cal-dots { display:none; }
+
+  /* ── Every screen size ──
+     phone: under 600   |   tablet: 600 to 1023   |   laptop: 1024 up   |   desktop: 1440 up   |   large monitor or TV: 1920, 2400, 3200 up */
+  #bnav button.wide { display:none; }
+  @media (max-width:385px) { .cal-lbl { display:none; } }
+  .tsec .tcard + .tcard { margin-top:10px; }
+  @media (min-width:600px) {
+    main { max-width:1000px; }
+    .cal-nav { flex-basis:340px; } .cal-nav h2 { white-space:nowrap; }
+    .cal-month .cal-cell { height:clamp(84px, calc((100dvh - 330px) / var(--w,5)), 170px); align-items:stretch; padding:5px; }
+    .cal-month .cal-chips { display:flex; flex-direction:column; gap:3px; flex:1; min-height:0; overflow:hidden; }
+    .cal-month .cal-n { align-self:flex-start; }
+    .cal-month .cal-dots { display:none; }
+    .cal-month .cal-more { display:block; font-size:11px; color:var(--muted); line-height:13px; }
+    .cal-month .cal-more:empty { display:none; }
+    #heard-bar, #heard-bar.hold { left:auto !important; right:20px !important; width:min(480px, calc(100vw - 40px)); }
+    #more-sheet, #tm-pick, #tm-edit { align-items:center !important; padding-bottom:12px !important; }
+  }
+  /* two or more columns of task cards as soon as there is room */
+  @media (min-width:760px) {
+    #all-list, .tsec, #page-calendar > div > .tcard-list { display:grid !important; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:10px; align-items:start; }
+    #all-list > .tcard-day, .tsec > .tcard-day, #page-calendar .tcard-list > .tcard-day, #page-calendar .tcard-list > .cal-none { grid-column:1 / -1; }
+    .tsec .tcard + .tcard { margin-top:0; }
+    .cal-week { grid-template-columns:repeat(7, minmax(0,1fr)); }
+    .cal-week .cal-cell { flex-direction:column; align-items:stretch; min-height:200px; padding:6px; gap:6px; }
+    .cal-week .cal-chips { flex:none; }
+    .cal-week .cal-chip { white-space:normal; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; }
+    .cal-week .cal-n { min-width:0; }
+  }
+  /* laptop and up: the bottom bar becomes a side menu */
+  @media (min-width:1024px) {
+    :root { --rail:204px; }
+    body { padding-left:var(--rail) !important; padding-bottom:24px !important; }
+    #bnav { right:auto !important; top:0; bottom:0; width:var(--rail); flex-direction:column; gap:2px; overflow-y:auto; border-top:none !important; border-right:1px solid var(--border); padding:14px 10px !important; }
+    #bnav button { flex:none !important; flex-direction:row !important; justify-content:flex-start; gap:12px !important; font-size:14px !important; padding:11px 12px !important; border-radius:10px; text-align:left; }
+    #bnav button:hover { background:var(--card); color:var(--text); }
+    #bnav button.on { background:rgba(59,130,246,.14); }
+    body.m-team #bnav button.on { background:rgba(34,197,94,.14); }
+    #bnav button.wide { display:flex; } #bnav button.narrow { display:none; }
+    #bnav button.plus { order:-1; background:var(--accent); color:#fff; margin-bottom:10px; }
+    body.m-team #bnav button.plus { background:#16a34a; }
+    #bnav button.plus:hover { filter:brightness(1.1); color:#fff; }
+    #bnav button.plus .ic { width:auto !important; height:auto !important; margin:0 !important; background:none !important; box-shadow:none !important; font-size:20px !important; }
+    #bnav .bdg { position:static; margin-left:auto; font-size:11px; padding:1px 7px; }
+    #mode-switch { max-width:360px; margin:12px 24px 0 !important; }
+    main { max-width:1240px; }
+    #mic-fab { bottom:28px !important; right:28px !important; } body.lefty #mic-fab { left:calc(var(--rail) + 28px) !important; }
+    #vl-chip { bottom:46px !important; right:100px !important; }
+    .toast-container { bottom:104px !important; }
+    #heard-bar, #heard-bar.hold { bottom:104px !important; }
+    #page-team2 > div { max-width:1000px !important; padding-bottom:40px !important; }
+    #page-settings, #page-reminders, #page-ai-draft { max-width:1000px; margin:0 auto; }
+    .tcard-list { padding-bottom:40px; }
+    .cal-split { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:20px; align-items:start; }
+    .cal-split.wk { grid-template-columns:minmax(0,1fr) 300px; }
+    .cal-dh { justify-content:space-between; }
+    .cal-day { margin-top:0; position:sticky; top:84px; max-height:calc(100dvh - 110px); overflow-y:auto; background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px 14px 90px; }
+    .cal-day .tcard { background:var(--card); } .cal-day .tcard-list { padding-bottom:0; }
+    .cal-month .cal-cell { height:clamp(84px, calc((100dvh - 290px) / var(--w,5)), 190px); }
+    .cal-seg { flex:0 1 auto; }
+    .cal-week .cal-cell { min-height:max(260px, calc(100dvh - 290px)); }
+    .kanban-board { grid-template-columns:repeat(5, minmax(150px, 1fr)) !important; gap:10px; }
+  }
+  @media (min-width:1440px) { :root { --rail:224px; } main { max-width:1480px; } .cal-split { grid-template-columns:minmax(0,1fr) 400px; } #page-team2 > div { max-width:1120px !important; } }
+  @media (min-width:1920px) { main { max-width:1720px; } }
+  /* very large monitors and 4K wall screens: enlarge everything so it reads from a distance */
+  @media (min-width:2400px) { body { zoom:1.3; } .modal { max-height:calc(100dvh / 1.3 - 40px) !important; } .cal-month .cal-cell { height:clamp(84px, calc((100dvh / 1.3 - 290px) / var(--w,5)), 190px); } .cal-day { max-height:calc(100dvh / 1.3 - 110px); } }
+  @media (min-width:3200px) { body { zoom:1.8; } .modal { max-height:calc(100dvh / 1.8 - 40px) !important; } .cal-month .cal-cell { height:clamp(84px, calc((100dvh / 1.8 - 290px) / var(--w,5)), 190px); } .cal-day { max-height:calc(100dvh / 1.8 - 110px); } }
+  /* phone held sideways: slim icon menu at the side, so the short screen is not eaten by bars */
+  @media (orientation:landscape) and (max-height:500px) and (max-width:1023px) {
+    body { padding-left:62px !important; padding-bottom:12px !important; }
+    header { position:static !important; min-height:48px !important; }
+    #bnav { right:auto !important; top:0; bottom:0; width:62px; flex-direction:column; justify-content:space-evenly; border-top:none !important; border-right:3px solid var(--accent); padding:4px 2px !important; overflow-y:auto; }
+    #bnav button { flex:none !important; font-size:10px !important; padding:4px 2px !important; }
+    #bnav button.plus .ic { width:36px !important; height:36px !important; margin-top:0 !important; font-size:22px !important; }
+    #mic-fab { bottom:14px !important; width:52px !important; height:52px !important; } body.lefty #mic-fab { left:78px !important; }
+    #vl-chip { bottom:26px !important; } .toast-container { bottom:14px !important; right:90px !important; }
+    #heard-bar, #heard-bar.hold { bottom:12px !important; }
+  }
+  @media (prefers-reduced-motion:reduce) { #heard-bar .hb-p i { animation-timing-function:steps(6); } }
+</style>
