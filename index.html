@@ -1956,7 +1956,7 @@ document.addEventListener('DOMContentLoaded', function() {
       </details>
     </div>
 
-    <button onclick="closeForgotPIN()" style="width:100%;margin-top:16px;background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;font-family:Sora,sans-serif;padding:8px">✕ Cancel — back to PIN screen</button>
+    <button onclick="closeForgotPIN()" style="width:100%;margin-top:16px;background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;font-family:Sora,sans-serif;padding:8px">✕ Cancel</button>
   </div>
 </div>
 
@@ -3674,6 +3674,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <button type="button" class="pin-key" onclick="cpPress('0')">0</button>
         <button type="button" class="pin-key del" aria-label="Delete last digit" onclick="cpClear()">⌫</button>
       </div>
+      <button type="button" id="cp-forgot" onclick="cpForgot()" style="display:none;margin:10px auto 0;min-height:44px;padding:8px 16px;background:none;border:none;color:var(--accent);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit">Forgot PIN?</button>
     </div>
   </div>
 </div>
@@ -3714,7 +3715,7 @@ document.addEventListener('DOMContentLoaded', function() {
       <div class="help-panel" id="hpanel-faq"><div class="help-section">
         <details class="faq"><summary>How much does it cost?</summary><p>Personal is <span class="px-personal">₹100</span> a month. Team is <span class="px-from">₹80</span> per person a month for up to <span class="px-to1">10</span> people, then less per person as the team grows. GST is extra. Yearly is 10 months for the price of 12. New accounts get a 14-day free trial.</p></details>
         <details class="faq"><summary>Voice does not answer or does not hear me</summary><p>Allow the microphone when the browser asks. Check the phone volume. In Settings, use Sound check to hear a test. Speak after the chime. If it still fails, tap Copy wake log in Settings and send it to support.</p></details>
-        <details class="faq"><summary>I forgot my PIN</summary><p>On the PIN screen tap Forgot PIN, then sign in with the same Google account you use in this app. Then choose a new PIN. Your tasks stay as they are. You need the internet for this.</p></details>
+        <details class="faq"><summary>I forgot my PIN</summary><p>On the PIN screen, or in Settings, Change PIN, tap Forgot PIN. Then sign in with the same Google account you use in this app. Then choose a new PIN. Your tasks stay as they are. You need the internet for this.</p></details>
         <details class="faq"><summary>Why does the app ask for my PIN again?</summary><p>It locks by itself when nobody has used it for 5 minutes, so others cannot read your tasks. What you were typing is still there after you enter the PIN. To change the time or switch it off, open Settings, Security.</p></details>
         <details class="faq"><summary>I did not get the invite email</summary><p>Check Spam. The host can tap Resend email, or Resend link to send it on WhatsApp. The invited Gmail must be the one you sign in with.</p></details>
         <details class="faq"><summary>Why can I not see all team tasks?</summary><p>Members see only tasks given to them or by them. This keeps work private. Ask the host if you need a task shown.</p></details>
@@ -4130,13 +4131,14 @@ function changePIN() {
   cpUI(''); showModal('change-pin-modal');
 }
 function cpClose() { _cp = null; closeModal('change-pin-modal'); }
+function cpForgot() { cpClose(); showForgotPIN(); }
 function cpUI(err) {
   if (!_cp) return;
   var $i = function (x) { return document.getElementById(x); }, st = _cp.stage;
   $i('cp-title').textContent = _cp.isNew ? '🔐 Set your PIN' : '🔐 Change PIN';
   $i('cp-phase-label').textContent = st === 'old' ? 'Enter your current PIN' : st === 'set' ? (_cp.isNew ? 'Choose 6 digits' : 'Choose a new 6-digit PIN') : 'Enter the same 6 digits again';
   $i('cp-sub').textContent = st === 'set' && _cp.isNew ? 'It locks the app on this device, so nobody else can open your tasks.' : '';
-  $i('cp-x').textContent = _cp.isNew ? 'Later' : 'Cancel';
+  $i('cp-x').textContent = _cp.isNew ? 'Later' : 'Cancel'; $i('cp-forgot').style.display = st === 'old' ? 'block' : 'none';
   if (err != null) $i('cp-pin-err').textContent = err;
   for (var i = 0; i < 6; i++) $i('cp-dot-' + i).classList.toggle('filled', i < _cp.buf.length);
 }
@@ -4981,7 +4983,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 30Dec-F';
+var WW_BUILD = 'build 30Dec-G';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -9822,7 +9824,7 @@ function fpPinPress(d) {
         fireConfetti();
         toast('✅ PIN reset successfully! Welcome back.', 'success');
         setTimeout(() => {
-          appUnlock();
+          if (window._locked) appUnlock(); else pinRowUI(); // opened from Settings: just stay in the app
         }, 1500);
       }
     }, 120);
@@ -11172,7 +11174,7 @@ function acceptDPDPConsent() {
       Your name and email address (from Google Sign-In), plus any task content, notes, contact names, and team data you enter into the app.</p>
 
       <p style="margin-bottom:10px"><strong style="color:var(--text)">What people in your team can see:</strong><br>
-      The sender of a chat message can see whether you have read it. The host can see whether you have set a PIN on your devices, never the PIN itself. The app shows the host and admins when you last opened it, and a history of finished and deleted team tasks.</p>
+      The sender of a chat message can see whether you have read it. The host can see whether you have set a PIN on your devices, never the PIN itself. The app shows the host and admins when you last opened it, and a history of finished and deleted team tasks. Team tasks belong to the team: if you leave or delete your account, tasks you gave or received stay there, without your name.</p>
 
       <p style="margin-bottom:10px"><strong style="color:var(--text)">How we use it:</strong><br>
       Solely to provide the task management and team collaboration features you signed up for. We do not sell or rent your data; it is shared only with the processors named in the full notice.</p>
@@ -12641,7 +12643,7 @@ function acceptDPDPConsent() {
   var CARD = 'background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px;';
   function hr12(h) { return (h % 12 || 12) + (h < 12 ? ' am' : ' pm'); }
   function chip(t, c) { return '<span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;background:' + c + '22;color:' + c + '">' + esc(t) + '</span>'; }
-  function who(id) { var m = T.members.filter(function (x) { return x.user_id === id; })[0]; return m ? nm(m) : 'Someone'; }
+  function who(id) { var m = T.members.filter(function (x) { return x.user_id === id; })[0]; return m ? nm(m) : T.members.length ? 'Former member' : 'Someone'; }
   function render() {
     var el = $('team2-body'); if (!el) return;
     var s = S() && S().sess(), h = '';
@@ -12699,7 +12701,7 @@ function acceptDPDPConsent() {
           (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
           (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + (t.repeat && !done ? chip('↻ ' + _repeatLabel(t.repeat), '#64748b') : '') + (t.edited_at && !done && t.assigned_by === uid && !t.seen_at ? chip('⏳ update not seen yet', '#f59e0b') : '') + (t.edited_at && !done ? chip('✏️ edited ' + new Date(t.edited_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }), '#64748b') : '') + '</div>' + threadHtml(t) + '</div>' +
           '<button aria-label="Replies"' + (done && !canReopen(t) && !(T.cc && T.cc[t.id]) ? ' disabled' : '') + ' onclick="teamReply(\'' + t.id + '\')" style="' + (done && !canReopen(t) && !(T.cc && T.cc[t.id]) ? 'opacity:.35;' : '') + 'background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;position:relative">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + (T.cu && T.cu[t.id] ? '<span style="position:absolute;top:0;right:-2px;width:9px;height:9px;border-radius:50%;background:#ef4444"></span>' : '') + '</button>' +
-          ((!done && t.assigned_to !== uid && (t.assigned_by === uid || admin) && isLate(t)) ? '<button class="btn btn-secondary btn-sm" aria-label="Ping about overdue task" onclick="teamPing(\'' + t.id + '\')" style="font-size:11px;padding:3px 9px">🔔 Ping</button>' : '') +
+          ((!done && t.assigned_to !== uid && active().some(function (m) { return m.user_id === t.assigned_to; }) && (t.assigned_by === uid || admin) && isLate(t)) ? '<button class="btn btn-secondary btn-sm" aria-label="Ping about overdue task" onclick="teamPing(\'' + t.id + '\')" style="font-size:11px;padding:3px 9px">🔔 Ping</button>' : '') +
           (((t.assigned_by === uid || admin) && !done) ? '<button aria-label="Edit task" onclick="teamEditTask(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer">✏️</button>' : '') +
           ((t.assigned_by === uid) ? '<button aria-label="Delete task" onclick="teamDelete(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">🗑️</button>' : '') + '</div>';
       });
@@ -13958,7 +13960,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
 
 // ===== Your data: export, erase, consent record (DPDP) =====
 (function () {
-  var NOTICE = window.ZY_NOTICE = '2026-12-30';
+  var NOTICE = window.ZY_NOTICE = '2026-12-30-2';
   function S() { return window.__sb; }
   function signed() { return !!(S() && S().sess && S().sess()); }
   async function rpc(name, args) { var r = await S().api('/rest/v1/rpc/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) }); var j = null; try { j = await r.json(); } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.error)) || ('error ' + r.status)); return j; }
@@ -13973,7 +13975,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   };
   window.dataDelete = async function () {
     if (!signed()) return note('Sign in with Google first. Data only on this phone can be cleared from your phone settings or by clearing site data.', 'info');
-    var t = prompt('This permanently deletes your account, your cloud tasks, your team messages and comments, and your reminders. Payment records stay, because tax law needs them, but they carry no name or email.\n\nTasks stored only on this phone are not touched.\n\nType DELETE to confirm.');
+    var t = prompt('This permanently deletes your account, your own tasks, your team messages and comments, and your reminders. Tasks you gave or received in a team belong to the team, so they stay there, without your name. Payment records stay, because tax law needs them, but they carry no name or email.\n\nTasks stored only on this phone are not touched.\n\nType DELETE to confirm.');
     if (t === null) return;
     if (String(t).trim() !== 'DELETE') return note('Not deleted. You must type DELETE exactly.', 'info');
     try {
@@ -14007,7 +14009,8 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
       '<div style="font-size:14px;line-height:1.6;color:var(--text)">If you are in a team:<ul style="padding-left:18px;margin:6px 0 10px">' +
       '<li>When you read a chat message, the person who sent it can see that you have read it.</li>' +
       '<li>Your host can see whether you have set a PIN on your phone. Never the PIN itself.</li>' +
-      '<li>The app shows the host and admins when you last opened it, and a history of finished and deleted team tasks.</li></ul>' +
+      '<li>The app shows the host and admins when you last opened it, and a history of finished and deleted team tasks.</li>' +
+      '<li>Team tasks belong to the team. If you leave or delete your account, tasks you gave or received stay with the team, without your name.</li></ul>' +
       '<span style="color:var(--muted);font-size:13px">If you do not agree, you can download or delete your data in Settings, Privacy &amp; Legal.</span></div>' +
       '<a href="/privacy.html" target="_blank" rel="noopener" style="display:inline-block;padding:12px 0;color:var(--accent);font-size:14px">Read the full notice</a>' +
       '<div style="display:flex;gap:8px"><button class="btn btn-secondary" style="flex:1;justify-content:center;min-height:46px" onclick="noticeClose(false)">Later</button><button class="btn btn-primary" style="flex:1;justify-content:center;min-height:46px" onclick="noticeClose(true)">I agree</button></div></div>';
