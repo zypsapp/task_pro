@@ -3718,6 +3718,8 @@ document.addEventListener('DOMContentLoaded', function() {
         <details class="faq"><summary>I forgot my PIN</summary><p>On the PIN screen, or in Settings, Change PIN, tap Forgot PIN. Then sign in with the same Google account you use in this app. Then choose a new PIN. Your tasks stay as they are. You need the internet for this.</p></details>
         <details class="faq"><summary>Why does the app ask for my PIN again?</summary><p>It locks by itself when nobody has used it for 5 minutes, so others cannot read your tasks. What you were typing is still there after you enter the PIN. To change the time or switch it off, open Settings, Security.</p></details>
         <details class="faq"><summary>I did not get the invite email</summary><p>Check Spam. The host can tap Resend email, or Resend link to send it on WhatsApp. The invited Gmail must be the one you sign in with.</p></details>
+        <details class="faq"><summary>Someone left the team. What happens to their tasks?</summary><p>The tasks stay with the team and show “Former member”. The host or an admin can open Tasks and tap Give to someone else.</p></details>
+        <details class="faq"><summary>How do I delete a team?</summary><p>Only the host can. Open Team, People, and tap Delete team at the bottom. It erases the tasks, chat and history for everyone and cannot be undone, so download the task list first.</p></details>
         <details class="faq"><summary>Why can I not see all team tasks?</summary><p>Members see only tasks given to them or by them. This keeps work private. Ask the host if you need a task shown.</p></details>
         <details class="faq"><summary>Reminders do not arrive</summary><p>Allow notifications for the app in your phone settings and turn off battery saving for your browser. Open the app once a day. Reminders for team tasks use the lead time the host set.</p></details>
         <details class="faq"><summary>Which time zone is used?</summary><p>Indian time (IST). Due dates and times are exactly what you type.</p></details>
@@ -4194,7 +4196,7 @@ var _lastTap = 0; ['pointerdown', 'keydown'].forEach(function (n) { document.add
 function quietMoment() { // never in the middle of something
   var ap = document.getElementById('app'), dp = document.getElementById('dpdp-consent-modal');
   if (!ap || window._locked || getComputedStyle(ap).display === 'none' || document.hidden || window.__cloudRec || Date.now() - _lastTap < 4000) return false;
-  if ((dp && getComputedStyle(dp).display !== 'none') || document.querySelector('.modal-overlay.open,.wake-toast,#cl-send,#notice-card,#welcome-card,#voice-tut,#join-ov,#heard-bar,#more-sheet,#own-team,#tm-switch,#tm-reply-sheet,#cal-move,#tm-tedit,#tm-pick,#rpt-sheet')) return false;
+  if ((dp && getComputedStyle(dp).display !== 'none') || document.querySelector('.modal-overlay.open,.wake-toast,#cl-send,#notice-card,#welcome-card,#voice-tut,#join-ov,#heard-bar,#more-sheet,#own-team,#tm-switch,#tm-reply-sheet,#cal-move,#tm-give,#tm-kill,#tm-gone,#tm-tedit,#tm-pick,#rpt-sheet')) return false;
   var c = document.elementFromPoint(innerWidth / 2, innerHeight / 2); if (c && c !== document.body && c !== document.documentElement && !c.closest('#app')) return false; // some other window is up
   var a = document.activeElement; return !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
@@ -4983,7 +4985,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 30Dec-G';
+var WW_BUILD = 'build 30Dec-H';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11174,7 +11176,7 @@ function acceptDPDPConsent() {
       Your name and email address (from Google Sign-In), plus any task content, notes, contact names, and team data you enter into the app.</p>
 
       <p style="margin-bottom:10px"><strong style="color:var(--text)">What people in your team can see:</strong><br>
-      The sender of a chat message can see whether you have read it. The host can see whether you have set a PIN on your devices, never the PIN itself. The app shows the host and admins when you last opened it, and a history of finished and deleted team tasks. Team tasks belong to the team: if you leave or delete your account, tasks you gave or received stay there, without your name.</p>
+      The sender of a chat message can see whether you have read it. The host can see whether you have set a PIN on your devices, never the PIN itself. The app shows the host and admins when you last opened it, and a history of finished and deleted team tasks. Team tasks belong to the team: if you leave or delete your account, tasks you gave or received, and your replies on them, stay there, without your name.</p>
 
       <p style="margin-bottom:10px"><strong style="color:var(--text)">How we use it:</strong><br>
       Solely to provide the task management and team collaboration features you signed up for. We do not sell or rent your data; it is shared only with the processors named in the full notice.</p>
@@ -11604,7 +11606,7 @@ function acceptDPDPConsent() {
     try {
       await rest('/rest/v1/rpc/claim_invites', { method: 'POST', headers: H, body: '{}' });
       var mine = await rest('/rest/v1/team_members?select=team_id,role,muted_until,teams(name,owner_id,logo,brand_color,show_name,remind_lead,overdue_ping_hours)&user_id=eq.' + me() + '&status=eq.active&order=created_at');
-      if (!mine.length) { try { localStorage.setItem('dcp_in_team', '0'); localStorage.removeItem('dcp_team_logo'); localStorage.removeItem('dcp_team_color'); localStorage.removeItem('dcp_team_shown'); } catch (e) {} try { window.zypsBrand && zypsBrand(); } catch (e) {} T.team = T.teamId = T.role = null; T.members = []; T.tasks = []; T.msgs = []; }
+      if (!mine.length) { try { localStorage.setItem('dcp_in_team', '0'); localStorage.setItem('dcp_team_cnt', '0'); localStorage.removeItem('dcp_team_logo'); localStorage.removeItem('dcp_team_color'); localStorage.removeItem('dcp_team_shown'); } catch (e) {} try { window.zypsBrand && zypsBrand(); } catch (e) {} T.team = T.teamId = T.role = null; T.members = []; T.tasks = []; T.msgs = []; T.teams = []; T.other = []; await teamsLost(mine); }
       else {
         try { mine.forEach(function (x) { var t0 = x.teams || {}; if (t0.owner_id === me()) return; var wk = 'dcp_welcomed_' + x.team_id; if (localStorage.getItem(wk)) return; localStorage.setItem(wk, '1'); S().api('/functions/v1/invite-email', { method: 'POST', headers: H, body: JSON.stringify({ event: 'joined', team_id: x.team_id }) }).catch(function () {}); }); } catch (e0) {}
         T.teams = mine.map(function (x) { var t = x.teams || {}; return { id: x.team_id, role: x.role, name: t.name || 'Team', owner: t.owner_id, logo: t.logo || '', color: t.brand_color || '', show: !!t.show_name, lead: t.remind_lead || 15, pingH: t.overdue_ping_hours || 0, mutedUntil: x.muted_until || '' }; });
@@ -11635,7 +11637,7 @@ function acceptDPDPConsent() {
         if (!T._pushEnsured) { T._pushEnsured = 1; try { window.cloudEnablePush(true); } catch (e) {} }
         T.other = []; if (T.teams.length > 1) { try { T.other = await rest('/rest/v1/team_tasks?select=*&assigned_to=eq.' + me() + '&team_id=neq.' + T.teamId + '&status=neq.Done&order=created_at.desc&limit=100'); } catch (e) { T.other = []; } }
         try { var td = todayStr(), uid0 = me(), cnt = T.tasks.filter(function (t) { return t.assigned_to === uid0 && t.status !== 'Done' && t.due_date && t.due_date <= td; }).length + (T.other || []).filter(function (t) { return t.due_date && t.due_date <= td; }).length; localStorage.setItem('dcp_team_cnt', String(cnt)); localStorage.setItem('dcp_team_mute', cur.mutedUntil || ''); window.zypsBrand && zypsBrand(); } catch (e) {}
-        mirror(); await tidyMirror(); markSeen(); badge();
+        mirror(); await tidyMirror(); await teamsLost(mine); markSeen(); badge();
       }
       T.err = '';
     } catch (e) { T.err = e.message; if (!quiet) note('Team: ' + e.message, 'error'); }
@@ -11672,19 +11674,21 @@ function acceptDPDPConsent() {
   }
 
   // open copies on this phone whose task is no longer in the lists above: deleted by the assigner, or finished on another device
-  async function tidyMirror() {
+  async function tidyMirror(all) { // all: a whole team is gone, so finished copies go too
     var have = {}; T.tasks.concat(T.other || []).forEach(function (t) { have[t.id] = 1; });
-    var q = tasks.filter(function (x) { return x.teamTaskId && x.status !== 'Done' && !have[x.teamTaskId]; }).slice(0, 80); if (!q.length) return;
-    var rows; try { rows = await rest('/rest/v1/team_tasks?select=id,status&id=in.(' + q.map(function (x) { return x.teamTaskId; }).join(',') + ')'); } catch (e) { return; }
-    if (!Array.isArray(rows)) return;
+    var q = tasks.filter(function (x) { return x.teamTaskId && (all || x.status !== 'Done') && !have[x.teamTaskId]; }).slice(0, all ? 5000 : 80), rows = []; if (!q.length) return true;
+    for (var k = 0; k < q.length; k += 80) {
+      try { var part = await rest('/rest/v1/team_tasks?select=id,status&id=in.(' + q.slice(k, k + 80).map(function (x) { return x.teamTaskId; }).join(',') + ')'); if (!Array.isArray(part)) return false; rows = rows.concat(part); } catch (e) { return false; }
+    }
     var st = {}; rows.forEach(function (r) { st[r.id] = r.status; }); var gone = {}, ch = false;
-    q.forEach(function (x) { if (!st[x.teamTaskId]) { gone[x.id] = 1; ch = true; } else if (st[x.teamTaskId] === 'Done') { known[x.teamTaskId] = 'Done'; x.status = 'Done'; ch = true; } });
-    if (!ch) return;
+    q.forEach(function (x) { if (!st[x.teamTaskId]) { gone[x.id] = 1; ch = true; } else if (st[x.teamTaskId] === 'Done' && x.status !== 'Done') { known[x.teamTaskId] = 'Done'; x.status = 'Done'; ch = true; } });
+    if (!ch) return true;
     if (Object.keys(gone).length) {
       for (var i = tasks.length - 1; i >= 0; i--) if (gone[tasks[i].id]) tasks.splice(i, 1);
       try { if (alarms.some(function (a) { return gone[a.taskId]; })) { alarms = alarms.filter(function (a) { return !gone[a.taskId]; }); safeSave('dcp_alarms', JSON.stringify(alarms)); } } catch (e) {}
     }
     try { saveTasks(); renderToday(); renderAll(); renderStats(); } catch (e) {}
+    return true;
   }
 
   // ticking a team task on the normal list updates the team
@@ -11715,6 +11719,82 @@ function acceptDPDPConsent() {
   function isLate(t) { return t.status !== 'Done' && t.due_date && Date.parse(t.due_date + 'T' + (t.due_time || '23:59') + ':00+05:30') < Date.now(); }
   async function notify(id, ev, isMsg) {
     try { await S().api('/functions/v1/team-notify', { method: 'POST', headers: H, body: JSON.stringify(ev === 'comment' ? { commentId: id, event: 'comment' } : isMsg ? { messageId: id, event: ev } : { taskId: id, event: ev }) }); } catch (e) {}
+  }
+
+  // ── open tasks of people who have left the team: pass them to someone else ──
+  function leftOpen() {
+    if (!T.members.length) return []; var on = {}; active().forEach(function (m) { on[m.user_id] = 1; });
+    return (T.tasks || []).filter(function (t) { return t.status !== 'Done' && !on[t.assigned_to] && (T.role === 'admin' || t.assigned_by === me()); });
+  }
+  function sheet(id, inner) {
+    var o = document.getElementById(id); if (o) o.remove();
+    o = document.createElement('div'); o.id = id; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
+    o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:12px';
+    o.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;width:100%;max-width:440px;max-height:92vh;overflow-y:auto">' + inner + '</div>';
+    document.body.appendChild(o); return o;
+  }
+  window.teamGive = function (id) {
+    var L = leftOpen().filter(function (t) { return !id || t.id === id; }); if (!L.length) return note('Nothing to pass on.', 'info');
+    var late = L.filter(isLate).length, d = new Date(Date.now() + 19800000); if (d.getUTCHours() >= 18) d = new Date(d.getTime() + 864e5); d = d.toISOString().slice(0, 10);
+    sheet('tm-give', '<b style="font-size:17px">Give to someone else</b><p style="font-size:13px;color:var(--muted);margin:4px 0 10px">' + (L.length === 1 ? 'The person who had this task has left the team.' : 'The people who had these tasks have left the team.') + '</p>' +
+      '<div style="max-height:34vh;overflow:auto;display:grid;gap:6px">' + L.map(function (t) { return '<label style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);min-height:44px"><input type="checkbox" value="' + esc(t.id) + '" checked onchange="teamGiveN()" style="width:18px;height:18px;flex:none"><span style="min-width:0;font-size:14px;overflow-wrap:anywhere">' + esc(t.title) + '<span style="display:block;font-size:12px;color:' + (isLate(t) ? '#ef4444' : 'var(--muted)') + '">' + (t.due_date ? (isLate(t) ? 'Late, was due ' : 'Due ') + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') : 'No date') + (t.repeat ? ' · ↻ ' + _repeatLabel(t.repeat) : '') + '</span></span></label>'; }).join('') + '</div>' +
+      '<label for="tmg-to" style="display:block;font-size:13px;color:var(--muted);margin:12px 0 4px">Give to</label><select id="tmg-to" onchange="teamGiveN()" style="' + IN + 'min-height:46px"><option value="">Choose a person</option>' + active().map(function (m) { return '<option value="' + esc(m.user_id) + '">' + esc(nm(m)) + (m.user_id === me() ? ' (me)' : '') + '</option>'; }).join('') + '</select>' +
+      (late ? '<label for="tmg-d" style="display:block;font-size:13px;color:var(--muted);margin:12px 0 4px">New date for late tasks (clear it to keep the old date)</label><input id="tmg-d" type="date" min="' + todayStr() + '" value="' + d + '" style="' + IN + 'min-height:46px">' : '') +
+      '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-secondary" style="flex:1;justify-content:center;min-height:46px" onclick="document.getElementById(\'tm-give\').remove()">Cancel</button><button id="tmg-go" class="btn btn-primary" style="flex:1;justify-content:center;min-height:46px" onclick="teamGiveGo()">Give</button></div>');
+    teamGiveN();
+  };
+  function giveIds() { return Array.prototype.map.call(document.querySelectorAll('#tm-give input[type=checkbox]:checked'), function (b) { return b.value; }); }
+  window.teamGiveN = function () { var n = giveIds().length, b = $('tmg-go'); if (!b) return; b.disabled = !n || !$('tmg-to').value; b.style.opacity = b.disabled ? '.5' : '1'; b.textContent = n ? 'Give ' + n + (n === 1 ? ' task' : ' tasks') : 'Tick a task'; };
+  window.teamGiveGo = async function () {
+    var ids = giveIds(), to = $('tmg-to').value, dt = ($('tmg-d') || {}).value || null, b = $('tmg-go'); if (!ids.length || !to || b.disabled) return;
+    if (dt && dt < todayStr()) return note('Pick today or a later date.', 'error');
+    b.disabled = true;
+    try {
+      var got = await rest('/rest/v1/rpc/give_team_tasks', { method: 'POST', headers: H, body: JSON.stringify({ p_ids: ids, p_to: to, p_late_date: dt }) }) || [];
+      var m = active().filter(function (x) { return x.user_id === to; })[0], names = (T.tasks || []).filter(function (t) { return got.indexOf(t.id) >= 0; }).map(function (t) { return t.title; });
+      if (got.length && to !== me()) { try { // one message, so one alert, however many tasks
+        var tx = names.slice(0, 5).join('; ').slice(0, 400) + (names.length > 5 ? ' and ' + (names.length - 5) + ' more' : '');
+        var r = await rest('/rest/v1/team_messages', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify([{ team_id: T.teamId, sender_id: me(), to_user: to, body: '🔁 I have given you ' + got.length + (got.length === 1 ? ' task' : ' tasks') + ' of someone who left the team: ' + tx + '. ' + (got.length === 1 ? 'It is' : 'They are') + ' in your Tasks.' }]) });
+        (r || []).forEach(function (x) { notify(x.id, 'message', true); });
+      } catch (e) {} }
+      var el = $('tm-give'); if (el) el.remove();
+      note(got.length ? got.length + (got.length === 1 ? ' task' : ' tasks') + ' given to ' + (to === me() ? 'you' : m ? nm(m) : 'them') : 'These tasks were already passed on or finished.', got.length ? 'success' : 'info');
+      await load(true); render();
+    } catch (e) { b.disabled = false; note(/not_in_team/.test(e.message) ? 'That person is no longer in the team.' : 'Could not pass on: ' + e.message, 'error'); }
+  };
+
+  // ── delete the whole team (host only) ──
+  window.teamKill = function () {
+    if (T.owner !== me()) return; var o = T.members.filter(function (m) { return m.user_id !== me(); }).length, op = T.tasks.filter(function (t) { return t.status !== 'Done'; }).length, dn = T.tasks.length - op, more = T.tasks.length >= 1000 ? ' or more' : '';
+    sheet('tm-kill', '<b style="font-size:17px;color:#ef4444;overflow-wrap:anywhere">Delete “' + esc(T.team) + '”?</b><p style="font-size:14px;margin:8px 0 4px">This erases, for everyone:</p><ul style="font-size:14px;line-height:1.6;padding-left:20px;margin:0 0 8px">' +
+      '<li>' + op + ' open and ' + dn + ' finished ' + (T.tasks.length === 1 ? 'task' : 'tasks') + more + '</li><li>All replies, chat messages and history</li>' + (o ? '<li>Access for ' + o + (o === 1 ? ' other person' : ' other people') + '. Tell them first.</li>' : '') + '</ul>' +
+      '<p style="font-size:14px;font-weight:700;margin:0 0 4px">It cannot be undone.</p><p style="font-size:13px;color:var(--muted);margin:0 0 10px">Your own tasks, your other teams and your plan stay.</p>' +
+      (T.tasks.length ? '<button class="btn btn-secondary" style="width:100%;justify-content:center;min-height:46px;margin-bottom:12px" onclick="teamExport()">⬇️ Download the task list first</button>' : '') +
+      '<label for="tmk-n" style="display:block;font-size:13px;color:var(--muted);margin-bottom:4px">Type the team name to confirm: <b style="color:var(--text)">' + esc(T.team) + '</b></label><input id="tmk-n" autocomplete="off" autocapitalize="off" oninput="teamKillN()" style="' + IN + 'min-height:46px">' +
+      '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-secondary" style="flex:1;justify-content:center;min-height:46px" onclick="document.getElementById(\'tm-kill\').remove()">Keep the team</button><button id="tmk-go" class="btn btn-danger" style="flex:1;justify-content:center;min-height:46px;opacity:.5" disabled onclick="teamKillGo()">Delete team</button></div>');
+  };
+  function killOk() { var v = ($('tmk-n') || {}).value || ''; return v.trim().toLowerCase() === String(T.team || '').trim().toLowerCase() && !!v.trim(); }
+  window.teamKillN = function () { var b = $('tmk-go'); if (b) { b.disabled = !killOk(); b.style.opacity = b.disabled ? '.5' : '1'; } };
+  window.teamKillGo = async function () {
+    if (!killOk() || T.owner !== me()) return; var b = $('tmk-go'), id = T.teamId, nmT = T.team; if (b.disabled) return; b.disabled = true; b.textContent = 'Deleting…';
+    try {
+      await rest('/rest/v1/rpc/delete_team', { method: 'POST', headers: H, body: JSON.stringify({ p_team: id, p_name: $('tmk-n').value }) });
+      bye[id] = 1; try { localStorage.removeItem('dcp_team_sel'); } catch (e) {}
+      var el = $('tm-kill'); if (el) el.remove(); T.sec = 'tasks'; note('The team “' + nmT + '” is deleted.', 'success'); T.busy = false; await load();
+    } catch (e) { b.disabled = false; b.textContent = 'Delete team'; note(/only_host/.test(e.message) ? 'Only the host can delete the team.' : 'Could not delete the team: ' + e.message, 'error'); }
+  };
+  // a team this person was in is gone (deleted, or they were removed): clear its tasks from this device and say so once
+  var bye = {};
+  async function teamsLost(mine) {
+    var was = {}; try { was = JSON.parse(localStorage.getItem('dcp_team_ids') || '{}') || {}; } catch (e) {}
+    var now = {}; mine.forEach(function (x) { now[x.team_id] = String((x.teams || {}).name || 'your team').slice(0, 80); });
+    var lost = Object.keys(was).filter(function (k) { return !now[k]; });
+    if (lost.length) {
+      if (!await tidyMirror(true)) return; // offline or refused: try again at the next check
+      var say = lost.filter(function (k) { return !bye[k]; }).map(function (k) { return '“' + esc(was[k]) + '”'; });
+      if (say.length) sheet('tm-gone', '<b style="font-size:17px;overflow-wrap:anywhere">You are no longer in ' + say.join(', ') + '</b><p style="font-size:14px;line-height:1.6;margin:8px 0 14px">The host deleted the team, or you were removed from it. Its tasks are gone from this device. Your own tasks are still here.</p><button class="btn btn-primary" style="width:100%;justify-content:center;min-height:46px" onclick="document.getElementById(\'tm-gone\').remove()">OK</button>');
+    }
+    safeSave('dcp_team_ids', JSON.stringify(now));
   }
 
   // ── repeating team tasks (host and admins) ──
@@ -11867,6 +11947,7 @@ function acceptDPDPConsent() {
   };
   window.teamLeave = async function () {
     if (!confirm('Leave this team?')) return;
+    bye[T.teamId] = 1;
     try { await rest('/rest/v1/team_members?team_id=eq.' + T.teamId + '&user_id=eq.' + me(), { method: 'DELETE' }); await load(true); } catch (e) { note(e.message, 'error'); }
   };
   window.teamRefresh = function () { load(); };
@@ -12316,6 +12397,7 @@ function acceptDPDPConsent() {
     if (ch.date) p.push('date ' + esc(q(ch.date[0])) + ' → ' + esc(q(ch.date[1])));
     if (ch.time) p.push('time ' + esc(q(ch.time[0])) + ' → ' + esc(q(ch.time[1])));
     if (ch.repeat) p.push('repeat to ' + (ch.repeat[1] ? _repeatLabel(ch.repeat[1]) : 'none'));
+    if (ch.person) p.push('person ' + esc(who(ch.person[0])) + ' → ' + esc(who(ch.person[1])));
     return '<div style="text-align:center;margin:8px 0;font-size:11px;color:var(--muted)">✏️ ' + esc(who(c.editor_id)) + ' changed ' + p.join(', ') + ' · ' + new Date(c.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>';
   }
   function cmBubble(c) {
@@ -12505,7 +12587,7 @@ function acceptDPDPConsent() {
       var cm = await rest('/rest/v1/team_task_comments?select=task_id,author_id,body,created_at&team_id=eq.' + T.teamId + '&order=created_at.asc&limit=5000');
       var by = {}; (cm || []).forEach(function (c) { (by[c.task_id] = by[c.task_id] || []).push(c); });
       var ed = {}; try { (await rest('/rest/v1/team_task_edits?select=task_id,editor_id,changes,created_at&team_id=eq.' + T.teamId + '&order=created_at.asc&limit=5000') || []).forEach(function (e) { (ed[e.task_id] = ed[e.task_id] || []).push(e); }); } catch (e) {}
-      var edTxt = function (list) { return (list || []).map(function (e) { var c = e.changes || {}, p = [], q = function (v) { return v == null || v === '' ? 'none' : v; }; if (c.title) p.push('name "' + c.title[0] + '" -> "' + c.title[1] + '"'); if (c.date) p.push('date ' + q(c.date[0]) + ' -> ' + q(c.date[1])); if (c.time) p.push('time ' + q(c.time[0]) + ' -> ' + q(c.time[1])); if (c.repeat) p.push('repeat ' + q(c.repeat[0]) + ' -> ' + q(c.repeat[1])); return fm(e.created_at) + ' ' + who(e.editor_id) + ': ' + p.join(', '); }).join(' | '); };
+      var edTxt = function (list) { return (list || []).map(function (e) { var c = e.changes || {}, p = [], q = function (v) { return v == null || v === '' ? 'none' : v; }; if (c.title) p.push('name "' + c.title[0] + '" -> "' + c.title[1] + '"'); if (c.date) p.push('date ' + q(c.date[0]) + ' -> ' + q(c.date[1])); if (c.time) p.push('time ' + q(c.time[0]) + ' -> ' + q(c.time[1])); if (c.repeat) p.push('repeat ' + q(c.repeat[0]) + ' -> ' + q(c.repeat[1])); if (c.person) p.push('person ' + who(c.person[0]) + ' -> ' + who(c.person[1])); return fm(e.created_at) + ' ' + who(e.editor_id) + ': ' + p.join(', '); }).join(' | '); };
       var q = function (v) { v = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
       var fm = function (v) { return v ? new Date(v).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; };
       var rows = [['Task', 'Assigned by', 'Assigned to', 'Created', 'Due', 'Priority', 'Status', 'Finished at', 'Acknowledged at', 'Acknowledged how', 'Replies', 'Last reply', 'Edits', 'Edit history']];
@@ -12686,6 +12768,8 @@ function acceptDPDPConsent() {
       function gOf(t) { if (t.status === 'Done') return t.assigned_by === uid && !t.ack_at ? [5, '⏳ Awaiting your acknowledgement'] : [6, '✅ Done']; if (!t.due_date) return [4, 'No date']; if (t.due_date < td) return [1, '🔴 Overdue']; if (t.due_date === td) return [2, '📅 Today']; return [3, '🗓 Upcoming']; }
       lst.sort(function (a, b) { var ga = gOf(a)[0], gb = gOf(b)[0]; if (ga !== gb) return ga - gb; if (ga >= 5) return String(b.done_at || '').localeCompare(String(a.done_at || '')); return String((a.due_date || '9') + (a.due_time || '')).localeCompare(String((b.due_date || '9') + (b.due_time || ''))); });
       var _lg = '';
+      var _lf = {}, _ln = leftOpen(); _ln.forEach(function (t) { _lf[t.id] = 1; });
+      if (_ln.length) h += '<div id="tm-left" style="' + CARD + 'border-color:#f59e0b;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span style="font-size:14px;flex:1 1 180px">' + (_ln.length === 1 ? '1 open task belongs to someone who has left the team.' : _ln.length + ' open tasks belong to people who have left the team.') + '</span><button class="btn btn-primary btn-sm" style="min-height:40px" onclick="teamGive()">Give to someone else</button></div>';
       h += '<div style="' + CARD + '"><b>' + (admin ? 'Team tasks' : 'Your tasks and tasks you assigned') + '</b>' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px">' + [['open', 'Open'], ['today', 'Today & overdue'], ['done', '✅ Done'], ['all', 'Everything']].map(function (f) { return '<button onclick="teamFilter(\'' + f[0] + '\')" style="border:1px solid var(--border);border-radius:99px;padding:5px 11px;font-size:12px;cursor:pointer;' + (tf === f[0] ? 'background:var(--accent);color:#fff;border-color:var(--accent)' : 'background:none;color:var(--muted)') + '">' + f[1] + '</button>'; }).join('') + '</div>';
       if (!lst.length) h += '<p style="color:var(--muted);font-size:13px;margin:8px 0 0">' + (tf === 'today' ? 'Nothing due today. Tap ＋ to assign a task, or say “Assign … to <name>”.' : 'Nothing here.') + '</p>';
@@ -12702,6 +12786,7 @@ function acceptDPDPConsent() {
           (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + (t.repeat && !done ? chip('↻ ' + _repeatLabel(t.repeat), '#64748b') : '') + (t.edited_at && !done && t.assigned_by === uid && !t.seen_at ? chip('⏳ update not seen yet', '#f59e0b') : '') + (t.edited_at && !done ? chip('✏️ edited ' + new Date(t.edited_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }), '#64748b') : '') + '</div>' + threadHtml(t) + '</div>' +
           '<button aria-label="Replies"' + (done && !canReopen(t) && !(T.cc && T.cc[t.id]) ? ' disabled' : '') + ' onclick="teamReply(\'' + t.id + '\')" style="' + (done && !canReopen(t) && !(T.cc && T.cc[t.id]) ? 'opacity:.35;' : '') + 'background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;position:relative">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + (T.cu && T.cu[t.id] ? '<span style="position:absolute;top:0;right:-2px;width:9px;height:9px;border-radius:50%;background:#ef4444"></span>' : '') + '</button>' +
           ((!done && t.assigned_to !== uid && active().some(function (m) { return m.user_id === t.assigned_to; }) && (t.assigned_by === uid || admin) && isLate(t)) ? '<button class="btn btn-secondary btn-sm" aria-label="Ping about overdue task" onclick="teamPing(\'' + t.id + '\')" style="font-size:11px;padding:3px 9px">🔔 Ping</button>' : '') +
+          (_lf[t.id] ? '<button class="btn btn-secondary btn-sm" aria-label="Give this task to someone else" onclick="teamGive(\'' + t.id + '\')" style="font-size:11px;padding:3px 9px">🔁 Give to…</button>' : '') +
           (((t.assigned_by === uid || admin) && !done) ? '<button aria-label="Edit task" onclick="teamEditTask(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer">✏️</button>' : '') +
           ((t.assigned_by === uid) ? '<button aria-label="Delete task" onclick="teamDelete(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">🗑️</button>' : '') + '</div>';
       });
@@ -12731,6 +12816,7 @@ function acceptDPDPConsent() {
       }
       if (!host) h += '<div style="margin-top:10px"><button class="btn btn-secondary btn-sm" onclick="teamLeave()">Leave team</button></div>';
       h += '</div>';
+      if (host) h += '<div id="tm-danger" style="' + CARD + 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span style="flex:1 1 180px;font-size:13px;color:var(--muted)"><b style="display:block;color:var(--text);font-size:14px">Delete this team</b>Erases its tasks, chat and history for everyone.</span><button class="btn btn-secondary btn-sm" style="min-height:40px;color:#ef4444;border-color:#ef4444" onclick="teamKill()">Delete team…</button></div>';
       var A = h.slice(seg.a0, seg.a1), N = h.slice(seg.a1, seg.n1), TK = h.slice(seg.n1, seg.t1), M = h.slice(seg.t1, seg.m1), ST = h.slice(seg.m1, seg.s1), PE = (teamUi().own.length ? '' : '<div style="' + CARD + '"><b>🏢 Start your own team</b><div style="font-size:13px;color:var(--muted);margin:4px 0 10px">Your own people, tasks and plan. You stay a member of ' + esc(T.team || 'this team') + ' too.</div><button class="btn btn-primary" onclick="ownTeam()">See plans and start</button></div>') + h.slice(seg.s1), sec = T.sec || 'tasks';
       var nUn = unread(), SEG = [['tasks', '📋 Tasks'], ['chat', '💬 Chat' + (nUn + cuSum() ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + (nUn + cuSum()) + '</b>' : '')], ['people', '👥 People'], ['stats', '📊 Stats']];
       var bar = '<div class="tm-seg" style="display:flex;gap:6px;margin:0 0 12px;overflow-x:auto">' + SEG.map(function (x) { return '<button onclick="teamSec(\'' + x[0] + '\')" style="flex:1;white-space:nowrap;border:1px solid var(--border);border-radius:10px;padding:8px 6px;font-size:13px;font-weight:600;cursor:pointer;' + (sec === x[0] ? 'background:var(--accent);color:#fff;border-color:var(--accent)' : 'background:var(--surface);color:var(--muted)') + '">' + x[1] + '</button>'; }).join('') + '</div>';
@@ -13960,7 +14046,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
 
 // ===== Your data: export, erase, consent record (DPDP) =====
 (function () {
-  var NOTICE = window.ZY_NOTICE = '2026-12-30-2';
+  var NOTICE = window.ZY_NOTICE = '2026-12-30-3';
   function S() { return window.__sb; }
   function signed() { return !!(S() && S().sess && S().sess()); }
   async function rpc(name, args) { var r = await S().api('/rest/v1/rpc/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) }); var j = null; try { j = await r.json(); } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.error)) || ('error ' + r.status)); return j; }
@@ -13975,13 +14061,13 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   };
   window.dataDelete = async function () {
     if (!signed()) return note('Sign in with Google first. Data only on this phone can be cleared from your phone settings or by clearing site data.', 'info');
-    var t = prompt('This permanently deletes your account, your own tasks, your team messages and comments, and your reminders. Tasks you gave or received in a team belong to the team, so they stay there, without your name. Payment records stay, because tax law needs them, but they carry no name or email.\n\nTasks stored only on this phone are not touched.\n\nType DELETE to confirm.');
+    var t = prompt('This permanently deletes your account, your own tasks, your team chat messages, and your reminders. Tasks you gave or received in a team, and your replies on them, belong to the team, so they stay there, without your name. Payment records stay, because tax law needs them, but they carry no name or email.\n\nTasks stored only on this phone are not touched.\n\nType DELETE to confirm.');
     if (t === null) return;
     if (String(t).trim() !== 'DELETE') return note('Not deleted. You must type DELETE exactly.', 'info');
     try {
       var r = await S().api('/functions/v1/delete-account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'DELETE' }) });
       var j = {}; try { j = await r.json(); } catch (e) {}
-      if (j.error === 'host_has_members') return note('You host a team that still has other people. Remove them, or delete the team, and try again.', 'error');
+      if (j.error === 'host_has_members') return note('You host a team that still has other people. Open Team, People, and remove them or tap Delete team. Then try again.', 'error');
       if (!r.ok) return note('Could not delete (' + (j.error || r.status) + '). Email zypsapp@gmail.com and we will do it within 30 days.', 'error');
       ['dcp_sb_session', 'dcp_cloud_linked', 'dcp_team_id'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
       alert('Your account and cloud data are deleted.');
@@ -14010,7 +14096,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
       '<li>When you read a chat message, the person who sent it can see that you have read it.</li>' +
       '<li>Your host can see whether you have set a PIN on your phone. Never the PIN itself.</li>' +
       '<li>The app shows the host and admins when you last opened it, and a history of finished and deleted team tasks.</li>' +
-      '<li>Team tasks belong to the team. If you leave or delete your account, tasks you gave or received stay with the team, without your name.</li></ul>' +
+      '<li>Team tasks belong to the team. If you leave or delete your account, tasks you gave or received, and your replies on them, stay with the team, without your name.</li></ul>' +
       '<span style="color:var(--muted);font-size:13px">If you do not agree, you can download or delete your data in Settings, Privacy &amp; Legal.</span></div>' +
       '<a href="/privacy.html" target="_blank" rel="noopener" style="display:inline-block;padding:12px 0;color:var(--accent);font-size:14px">Read the full notice</a>' +
       '<div style="display:flex;gap:8px"><button class="btn btn-secondary" style="flex:1;justify-content:center;min-height:46px" onclick="noticeClose(false)">Later</button><button class="btn btn-primary" style="flex:1;justify-content:center;min-height:46px" onclick="noticeClose(true)">I agree</button></div></div>';
