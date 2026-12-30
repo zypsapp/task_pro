@@ -4981,7 +4981,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 30Dec-E';
+var WW_BUILD = 'build 30Dec-F';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11613,7 +11613,7 @@ function acceptDPDPConsent() {
         try { localStorage.setItem('dcp_team_logo', T.logo); localStorage.setItem('dcp_team_name', T.team); localStorage.setItem('dcp_team_role', T.role || ''); localStorage.setItem('dcp_team_color', T.color); localStorage.setItem('dcp_team_shown', T.showName ? '1' : ''); if (!T.logo) localStorage.removeItem('dcp_team_logo'); } catch (e) {}
         try { window.zypsBrand && zypsBrand(); } catch (e) {}
         var all = await Promise.all([
-          rest('/rest/v1/team_members?select=id,user_id,email,name,role,status,phone,title,muted_until,last_seen,invite_mailed_at&team_id=eq.' + T.teamId + '&order=created_at'),
+          rest('/rest/v1/team_members?select=id,user_id,email,name,role,status,phone,title,muted_until,invite_mailed_at&team_id=eq.' + T.teamId + '&order=created_at'),
           rest('/rest/v1/team_tasks?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=1000'),
           rest('/rest/v1/team_messages?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=60'),
           rest('/rest/v1/team_task_comments?select=task_id,author_id,created_at&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=500').catch(function () { return []; })
@@ -11621,6 +11621,8 @@ function acceptDPDPConsent() {
         T.members = all[0]; T.tasks = all[1]; T.msgs = all[2]; await readSync(); cmUnreadFrom(all[3]); if (chatOpen()) { markRead(); seenLoad(); }
         try { var ps = await rest('/rest/v1/rpc/team_push_status', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId }) }); T.pushIds = {}; (ps || []).forEach(function (x) { T.pushIds[typeof x === 'string' ? x : (x && x.team_push_status)] = 1; }); } catch (e) { T.pushIds = null; }
         pinReport(); T.pins = null; if (T.owner === me()) { try { T.pins = {}; (await rest('/rest/v1/rpc/team_pin_status', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId }) }) || []).forEach(function (x) { T.pins[x.user_id] = x; }); } catch (e) { T.pins = null; } }
+        // when people last opened the app: the server gives this to the host and admins only
+        T.opened = null; if (T.role === 'admin') { try { var sn = await rest('/rest/v1/rpc/team_last_seen', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId }) }); if (Array.isArray(sn)) { T.opened = {}; sn.forEach(function (x) { T.opened[x.user_id] = x.last_seen; }); } } catch (e) { T.opened = null; } }
         T.quiet = 0; if (T.role !== 'member') { try { var qn = await rest('/rest/v1/rpc/team_quiet_count', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId }) }); T.quiet = typeof qn === 'number' ? qn : 0; } catch (e) {} }
         try {
           var qp = await rest('/rest/v1/user_prefs?select=quiet_from,quiet_to,tz&user_id=eq.' + me()), q0 = (qp && qp[0]) || {}, tzNow = null;
@@ -12711,7 +12713,7 @@ function acceptDPDPConsent() {
       T.members.forEach(function (m) {
         h += '<div style="display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--border)"><div style="flex:none;width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
           '<div style="flex:1 1 calc(100% - 48px);min-width:0"><div style="font-size:14px;font-weight:600;word-break:break-word">' + esc(nm(m)) + (m.user_id === uid ? ' (you)' : '') + '</div><div style="font-size:11px;color:var(--muted);word-break:break-all">' + esc([m.title, m.email].filter(Boolean).join(' · ')) + '</div>' + (m.phone ? '<a href="tel:' + esc(String(m.phone).replace(/[^0-9+]/g, '')) + '" style="font-size:11px;color:var(--accent)">📞 ' + esc(m.phone) + '</a>' : '') + '</div>' +
-          (m.user_id === T.owner ? chip('Host', '#a855f7') : (m.role === 'admin' ? chip('Admin', '#3b82f6') : '')) + (admin && m.status === 'active' && m.user_id !== T.owner ? chip(seenTxt(m.last_seen), m.last_seen && Date.now() - Date.parse(m.last_seen) < 3 * 864e5 ? '#22c55e' : '#ef4444') : '') + (m.status === 'invited' ? chip('Invited', '#f59e0b') + chip(m.invite_mailed_at ? '📧 Mailed ' + String(m.invite_mailed_at).slice(0, 10) : '📧 Not mailed', m.invite_mailed_at ? '#22c55e' : '#ef4444') + (admin ? '<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 8px" onclick="teamResend(\'' + m.id + '\')">💬 Resend link</button><button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 8px" onclick="teamResendMail(\'' + m.id + '\')">📧 Resend email</button>' : '') : '') +
+          (m.user_id === T.owner ? chip('Host', '#a855f7') : (m.role === 'admin' ? chip('Admin', '#3b82f6') : '')) + (admin && T.opened && m.status === 'active' && m.user_id !== T.owner ? chip(seenTxt(T.opened[m.user_id]), T.opened[m.user_id] && Date.now() - Date.parse(T.opened[m.user_id]) < 3 * 864e5 ? '#22c55e' : '#ef4444') : '') + (m.status === 'invited' ? chip('Invited', '#f59e0b') + chip(m.invite_mailed_at ? '📧 Mailed ' + String(m.invite_mailed_at).slice(0, 10) : '📧 Not mailed', m.invite_mailed_at ? '#22c55e' : '#ef4444') + (admin ? '<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 8px" onclick="teamResend(\'' + m.id + '\')">💬 Resend link</button><button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 8px" onclick="teamResendMail(\'' + m.id + '\')">📧 Resend email</button>' : '') : '') +
           (host && T.pins && T.pins[m.user_id] && T.pins[m.user_id].no_pin ? chip(T.pins[m.user_id].devices > 1 ? '🔓 No PIN on ' + T.pins[m.user_id].no_pin + ' of ' + T.pins[m.user_id].devices + ' devices' : '🔓 No PIN', '#ef4444') : '') +
           (m.user_id === uid && T.myQuiet ? chip('🌙 Your quiet hours ' + hr12(T.myQuiet.f) + ' to ' + hr12(T.myQuiet.t), '#6366f1') : '') +
           (m.status === 'active' && m.user_id !== uid && m.muted_until && Date.parse(m.muted_until) > Date.now() ? chip('🔕 Muted until ' + new Date(m.muted_until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), '#f59e0b') : '') +
