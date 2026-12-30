@@ -251,6 +251,8 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
   }
 
   /* ── PIN SCREEN ── */
+  /* while the PIN screen is up nothing else on the page may show, open windows included */
+  html.zy-locked body > *:not(#pin-screen):not(#forgot-pin-overlay):not(#toast-container):not(#join-ov) { display: none !important; }
   #pin-screen {
     position: fixed; inset: 0; z-index: 9999;
     background: var(--bg);
@@ -1878,7 +1880,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <div id="fp-step1">
       <div id="fp-google" style="display:none;margin-bottom:18px">
         <button type="button" class="btn btn-primary" style="width:100%;justify-content:center;min-height:48px;font-size:15px" onclick="pinResetGoogle()">Sign in with Google to reset</button>
-        <p style="font-size:13px;color:var(--muted);line-height:1.6;margin-top:8px">Use the same account<span id="fp-google-e"></span>. Then you choose a new PIN. Your tasks stay as they are.</p>
+        <p style="font-size:13px;color:var(--muted);line-height:1.6;margin-top:8px">Use the same account<span id="fp-google-e"></span>. Then you choose a new PIN. Your tasks stay as they are. You need the internet for this.</p>
       </div>
       <div id="fp-via" style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:12px">Or send a code</div>
       <div id="fp-email-option" style="display:none;background:var(--card);border:2px solid var(--border);border-radius:12px;padding:16px;margin-bottom:10px;cursor:pointer;transition:border-color .2s" onclick="selectFPMethod('email')">
@@ -2407,6 +2409,15 @@ document.addEventListener('DOMContentLoaded', function() {
               <span id="pin-row-s">Set a new 6-digit access PIN</span>
             </div>
             <button class="btn btn-secondary btn-sm" id="pin-row-b" style="white-space:nowrap;flex:none" onclick="changePIN()">Change PIN</button>
+          </div>
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>Lock the app by itself</strong>
+              <span id="lock-row-s">Asks for your PIN when nobody has used it for this long.</span>
+            </div>
+            <select id="lock-sel" onchange="setAutoLock(this.value)" aria-label="Lock the app by itself" style="flex:none;margin-left:12px;max-width:140px;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:14px">
+              <option value="1">1 minute</option><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="0">Never</option>
+            </select>
           </div>
         </div>
 
@@ -3703,7 +3714,8 @@ document.addEventListener('DOMContentLoaded', function() {
       <div class="help-panel" id="hpanel-faq"><div class="help-section">
         <details class="faq"><summary>How much does it cost?</summary><p>Personal is <span class="px-personal">₹100</span> a month. Team is <span class="px-from">₹80</span> per person a month for up to <span class="px-to1">10</span> people, then less per person as the team grows. GST is extra. Yearly is 10 months for the price of 12. New accounts get a 14-day free trial.</p></details>
         <details class="faq"><summary>Voice does not answer or does not hear me</summary><p>Allow the microphone when the browser asks. Check the phone volume. In Settings, use Sound check to hear a test. Speak after the chime. If it still fails, tap Copy wake log in Settings and send it to support.</p></details>
-        <details class="faq"><summary>I forgot my PIN</summary><p>On the PIN screen tap Forgot PIN and follow the steps. You may need to sign in with Google again.</p></details>
+        <details class="faq"><summary>I forgot my PIN</summary><p>On the PIN screen tap Forgot PIN, then sign in with the same Google account you use in this app. Then choose a new PIN. Your tasks stay as they are. You need the internet for this.</p></details>
+        <details class="faq"><summary>Why does the app ask for my PIN again?</summary><p>It locks by itself when nobody has used it for 5 minutes, so others cannot read your tasks. What you were typing is still there after you enter the PIN. To change the time or switch it off, open Settings, Security.</p></details>
         <details class="faq"><summary>I did not get the invite email</summary><p>Check Spam. The host can tap Resend email, or Resend link to send it on WhatsApp. The invited Gmail must be the one you sign in with.</p></details>
         <details class="faq"><summary>Why can I not see all team tasks?</summary><p>Members see only tasks given to them or by them. This keeps work private. Ask the host if you need a task shown.</p></details>
         <details class="faq"><summary>Reminders do not arrive</summary><p>Allow notifications for the app in your phone settings and turn off battery saving for your browser. Open the app once a day. Reminders for team tasks use the lead time the host set.</p></details>
@@ -3986,6 +3998,7 @@ let wakeSensitivity = settings.wakeSensitivity || 'medium';
 
 // ── PIN LOGIC ───────────────────────────────────────────────────────────────
 async function pinPress(d) {
+  if (Date.now() - _lockAt < 400) return; // the touch that found the app locked
   if (!_pinNew && !pinNeedsSetup() && _pinLocked()) {
     var errEl = document.getElementById('pin-error');
     if (errEl && !errEl.textContent) {
@@ -4010,8 +4023,7 @@ async function pinPress(d) {
         if (entered !== _pinNew.first) { _pinNew = { stage: 'set', first: '' }; if (er) er.textContent = 'The two PINs did not match. Start again.'; pinSetupUI(); return; }
         try { await pinStore(entered); } catch (e) { logError('PIN create', e); _pinNew = { stage: 'set', first: '' }; if (er) er.textContent = 'The PIN could not be saved on this device. Please try again.'; pinSetupUI(); return; }
         _pinNew = null; if (er) er.textContent = ''; pinSetupUI(); toast('PIN saved. Use it every time you open the app.', 'success');
-        ['pin-screen','license-screen','onboarding-screen'].forEach(function(id){ var el = document.getElementById(id); if (el) el.style.display = 'none'; });
-        document.getElementById('app').style.display = 'block'; initApp(); checkAndShowLicenseBar();
+        appUnlock();
         try { welcomeCard(); } catch (e) {}
         return;
       }
@@ -4036,13 +4048,7 @@ async function pinPress(d) {
       if (ok) {
         _pinSuccess();
         // Hide ALL overlay screens so nothing can block the app
-        ['pin-screen','license-screen','onboarding-screen'].forEach(function(id){
-          var el = document.getElementById(id);
-          if (el) el.style.display = 'none';
-        });
-        document.getElementById('app').style.display = 'block';
-        initApp();
-        checkAndShowLicenseBar();
+        appUnlock();
       } else {
         _pinFail();
         for(let i=0;i<6;i++) document.getElementById('d'+i).classList.remove('filled');
@@ -4061,13 +4067,61 @@ function pinClear() {
   for(let i=0;i<6;i++) document.getElementById('d'+i).classList.remove('filled');
   document.getElementById('pin-error').textContent = '';
 }
-function lockApp() {
-  if (_alarmInterval) { clearInterval(_alarmInterval); _alarmInterval = null; }
-  stopWakeWordListener();
+// Locking keeps everything as it was behind the PIN screen (open windows, typed text). Reminders keep ringing.
+var _appInit = '', _lockKeep = false, _lockWake = false, _lockAt = 0, _lockY = 0, _toastQ = [];
+function _lockCls(on) {
+  window._locked = !!on; document.documentElement.classList.toggle('zy-locked', !!on);
+  if (!on) { _used0(); var q = _toastQ; _toastQ = []; q.forEach(function (x) { toast(x[0], x[1]); }); }
+}
+function lockApp(auto) {
+  if (window._locked) return;
+  if (cameraStream) { try { closeCameraModal(); } catch (e) {} }
+  _lockWake = wakeWordActive; if (wakeWordActive) stopWakeWordListener(true);
+  _lockY = window.scrollY; _lockKeep = _appInit === todayStr() && getComputedStyle(document.getElementById('app')).display !== 'none';
   document.getElementById('app').style.display = 'none';
   document.getElementById('pin-screen').style.display = 'flex';
   _pinNew = pinNeedsSetup() ? { stage: 'set', first: '' } : null; try { pinSetupUI(); } catch (e) {}
-  pinClear();
+  pinClear(); _lockCls(true);
+  if (auto === true) { var m = lockMins(); document.getElementById('pin-hint').textContent = 'Locked after ' + (m === 60 ? '1 hour' : m + (m === 1 ? ' minute' : ' minutes')) + ' without use. Enter your PIN.'; }
+}
+function appUnlock() {
+  ['pin-screen', 'license-screen', 'onboarding-screen'].forEach(function (id) { var el = document.getElementById(id); if (el) el.style.display = 'none'; });
+  document.getElementById('app').style.display = 'block'; _lockCls(false);
+  if (_lockKeep && _appInit === todayStr()) { // same day: go back to exactly where the person was
+    try { window.scrollTo(0, _lockY); _serverVerifyLicense(); updateHeaderDate(); renderStats(); renderToday(); renderRenewalBar(); pinRowUI(); scheduleAlarmChecks(); } catch (e) { logError('unlock', e); }
+    if (_lockWake) setTimeout(startWakeWordListener, 600);
+  } else initApp();
+  _lockKeep = false; _lockWake = false; checkAndShowLicenseBar();
+}
+// Lock by itself after a while without use. Kept per device, like the PIN. 0 = never.
+var _act = Date.now();
+function _used0() { _act = Date.now(); }
+function lockMins() { var v = localStorage.getItem('dcp_autolock'), n = v === null || v === '' ? 5 : +v; return n >= 0 && n <= 60 ? n : 5; }
+function lockCheck() {
+  if (window._locked || !_appInit) return false;
+  var m = lockMins(), now = Date.now(); if (!m || pinNeedsSetup()) { _act = now; return false; }
+  if (window.__cloudRec) { _act = now; return false; } // never in the middle of a recording
+  if (now - _act >= m * 60000) { lockApp(true); return true; }
+  // hands-free voice or driving mode, with the app on the screen, counts as use
+  if (!document.hidden && (wakeWordActive || +(localStorage.getItem('dcp_driving') || 0) > now)) _act = now;
+  return false;
+}
+['pointerdown', 'pointermove', 'wheel', 'keydown'].forEach(function (n) {
+  document.addEventListener(n, function (e) {
+    if (window._locked || Date.now() - _act < 1000) return;
+    if (lockCheck()) { _lockAt = Date.now(); e.stopImmediatePropagation(); } else _used0(); // the first touch after a long gap locks, it does not press a button
+  }, { capture: true, passive: true });
+});
+setInterval(lockCheck, 5000);
+document.addEventListener('visibilitychange', lockCheck); window.addEventListener('pageshow', lockCheck);
+function setAutoLock(v) {
+  safeSave('dcp_autolock', String(+v || 0)); _used0(); lockRowUI();
+  toast(+v ? 'Saved. The app locks after ' + (+v === 60 ? '1 hour' : v + (+v === 1 ? ' minute' : ' minutes')) + ' without use.' : 'Saved. The app will not lock by itself.', 'success');
+}
+function lockRowUI() {
+  var s = document.getElementById('lock-sel'), d = document.getElementById('lock-row-s'); if (!s) return;
+  var no = pinNeedsSetup(), v = String(lockMins()); s.disabled = no; if (![].some.call(s.options, function (o) { return o.value === v; })) v = '5'; s.value = v;
+  d.textContent = no ? 'Set a PIN first.' : v === '0' ? 'It asks for your PIN only when you open it.' : 'Asks for your PIN when nobody has used it for this long. Reminders still ring. It stays open while Voice is on and the app is on the screen.';
 }
 // Set or change the PIN from inside the app. stage: old (check current PIN) -> set -> confirm
 var _cp = null;
@@ -4131,18 +4185,22 @@ function pinRowUI() {
   var no = pinNeedsSetup(), t = document.getElementById('pin-row-t'), d = document.getElementById('pin-row-s'), b = document.getElementById('pin-row-b'); if (!t) return;
   t.textContent = no ? 'Set PIN' : 'Change PIN'; b.textContent = no ? 'Set PIN' : 'Change PIN';
   d.textContent = no ? 'No PIN yet. Anyone holding this device can open the app.' : 'Your PIN is set. Pick a new one any time.';
-  b.className = 'btn btn-sm ' + (no ? 'btn-primary' : 'btn-secondary');
+  b.className = 'btn btn-sm ' + (no ? 'btn-primary' : 'btn-secondary'); lockRowUI();
 }
 // People who join a team skip the first-time setup, so ask them for a PIN once a day until they set one
 var _lastTap = 0; ['pointerdown', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { _lastTap = Date.now(); }, true); });
+function quietMoment() { // never in the middle of something
+  var ap = document.getElementById('app'), dp = document.getElementById('dpdp-consent-modal');
+  if (!ap || window._locked || getComputedStyle(ap).display === 'none' || document.hidden || window.__cloudRec || Date.now() - _lastTap < 4000) return false;
+  if ((dp && getComputedStyle(dp).display !== 'none') || document.querySelector('.modal-overlay.open,.wake-toast,#cl-send,#notice-card,#welcome-card,#voice-tut,#join-ov,#heard-bar,#more-sheet,#own-team,#tm-switch,#tm-reply-sheet,#cal-move,#tm-tedit,#tm-pick,#rpt-sheet')) return false;
+  var c = document.elementFromPoint(innerWidth / 2, innerHeight / 2); if (c && c !== document.body && c !== document.documentElement && !c.closest('#app')) return false; // some other window is up
+  var a = document.activeElement; return !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+}
 function pinAsk() {
   if (!pinNeedsSetup() || localStorage.getItem('dcp_pin_ask') === todayStr()) return;
   var n = 0, iv = setInterval(function () {
     if (++n > 90 || !pinNeedsSetup()) return clearInterval(iv);
-    var ap = document.getElementById('app'), dp = document.getElementById('dpdp-consent-modal');
-    if (!ap || getComputedStyle(ap).display === 'none' || document.hidden || window.__cloudRec || Date.now() - _lastTap < 4000) return; // never in the middle of something
-    if ((dp && getComputedStyle(dp).display !== 'none') || document.querySelector('.modal-overlay.open,#welcome-card,#voice-tut,#join-ov,#heard-bar,#more-sheet,#own-team,#tm-switch,#tm-reply-sheet,#cal-move,#tm-tedit,#tm-pick,#rpt-sheet')) return;
-    var a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    if (!quietMoment()) return;
     clearInterval(iv); safeSave('dcp_pin_ask', todayStr()); changePIN();
   }, 2000);
 }
@@ -4198,6 +4256,7 @@ async function _serverVerifyLicense() {
 
 
 function initApp() {
+  _appInit = todayStr();
   // Re-verify license against server on every boot (prevents localStorage manipulation)
   _serverVerifyLicense();
   updateHeaderDate();
@@ -4922,7 +4981,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 30Dec-D';
+var WW_BUILD = 'build 30Dec-E';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -5006,6 +5065,7 @@ function toggleWakeWord() {
 }
 
 async function startWakeWordListener() {
+  if (window._locked) { _lockWake = true; return; } // never listen behind the PIN screen
   if (settings.voiceCfgV !== 3) { delete settings.quietMode; delete settings.beepGap; delete settings.ttsTone; settings.voiceCfgV = 3; safeSave('dcp_settings', JSON.stringify(settings)); }
   _wwLog('startWakeWordListener micGranted=' + _micGranted);
   if (!_VOICE_SUPPORTED) {
@@ -5049,7 +5109,7 @@ async function startWakeWordListener() {
   listenForWakeWord();
 }
 
-function stopWakeWordListener() {
+function stopWakeWordListener(quiet) {
   wakeWordActive = false;
   settings.wakeWordEnabled = false;
   safeSave('dcp_settings', JSON.stringify(settings));
@@ -5060,7 +5120,7 @@ function stopWakeWordListener() {
   _wakeRunning = false;
   _releaseWakeLock(); // allow screen to sleep again
   updateWakeUI(false);
-  toast('Voice assistant stopped.','info');
+  if (quiet !== true) toast('Voice assistant stopped.','info');
 }
 
 // ── Screen Wake Lock — keeps screen on while voice assistant is active ────────
@@ -8231,6 +8291,10 @@ function meetBadge(m) {
 function showToast(msg) { toast(msg, 'info'); } // alias for PWA code
 function note(m, t) { try { toast(m, t || 'info'); } catch (e) {} }
 function toast(msg, type='info') {
+  if (window._locked && type !== 'error') { // nothing about tasks or people shows over the PIN screen
+    if (/^(⏰|🔔)/u.test(String(msg))) msg = 'You have a reminder. Enter your PIN to see it.';
+    else if (!/PIN|Data cleared/.test(String(msg))) { _toastQ.push([msg, type]); _toastQ = _toastQ.slice(-3); return; }
+  }
   const c = document.getElementById('toast-container');
   const t = document.createElement('div');
   t.className = `toast ${type}`;
@@ -8331,6 +8395,7 @@ function pinSetupUI() {
   }
 }
 function showScreen(name) {
+  setTimeout(function () { var p = document.getElementById('pin-screen'); _lockCls(p && p.style.display !== 'none'); }, 0);
   if (name === 'pin') { _pinNew = pinNeedsSetup() ? { stage: 'set', first: '' } : null; setTimeout(pinSetupUI, 0); }
   if (name === 'license') {
     try {
@@ -9510,6 +9575,7 @@ let _fpNewPinStep = 0;      // 0=enter new, 1=confirm
 let _fpNewPinFirst= '';     // first entry for confirm step
 let _fpMethod     = null;   // 'email' or 'mobile'
 
+function _fpGoogleOnly() { return !!(window.pinResetWho && pinResetWho()); }
 function showForgotPIN() {
   const overlay = document.getElementById('forgot-pin-overlay');
   if (!overlay) return;
@@ -9518,8 +9584,11 @@ function showForgotPIN() {
 
   // Show/hide contact options
   const s = JSON.parse(localStorage.getItem('dcp_settings') || '{}');
-  const email  = s.email  || '';
-  const mobile = s.mobile || '';
+  // A code sent from this phone can be read by whoever holds it, so with a Google account only Google can reset
+  const gOk = _fpGoogleOnly();
+  const email  = gOk ? '' : s.email  || '';
+  const mobile = gOk ? '' : s.mobile || '';
+  document.getElementById('fp-err').textContent = '';
 
   const emailOpt   = document.getElementById('fp-email-option');
   const mobileOpt  = document.getElementById('fp-mobile-option');
@@ -9531,10 +9600,10 @@ function showForgotPIN() {
 
   if (emailOpt)  emailOpt.style.display  = email  ? 'block' : 'none';
   if (mobileOpt) mobileOpt.style.display = mobile ? 'block' : 'none';
-  const gOk = !!(window.pinResetWho && pinResetWho()), gE = document.getElementById('fp-google-e');
+  const gE = document.getElementById('fp-google-e');
   document.getElementById('fp-google').style.display = gOk ? 'block' : 'none';
   if (gE) gE.textContent = gOk && pinResetWho().email ? ', ' + maskEmail(pinResetWho().email) : '';
-  document.getElementById('fp-via').style.display = (email || mobile) ? 'block' : 'none';
+  document.getElementById('fp-via').style.display = (email || mobile) ? 'block' : 'none'; document.getElementById('fp-via').textContent = 'Choose where to send the code';
   if (noContact) noContact.style.display = (!email && !mobile && !gOk) ? 'block' : 'none';
   if (sendWrap)  sendWrap.style.display  = (email || mobile)  ? 'block' : 'none';
 
@@ -9560,6 +9629,7 @@ function fpGoBack() {
 }
 
 function selectFPMethod(method) {
+  if (_fpGoogleOnly()) return;
   _fpMethod = method;
   // Update visual selection
   ['email','mobile'].forEach(m => {
@@ -9594,6 +9664,7 @@ function generateOTP() {
 }
 
 async function sendFPCode() {
+  if (_fpGoogleOnly()) return showForgotPIN();
   const errEl = document.getElementById('fp-err');
   errEl.textContent = '';
 
@@ -9654,6 +9725,7 @@ function onFPOTPInput() {
 }
 
 async function verifyFPCode() {
+  if (_fpGoogleOnly()) return showForgotPIN();
   const errEl = document.getElementById('fp-otp-err');
   const val   = (document.getElementById('fp-otp-input').value || '').trim();
   // Brute force protection — 5 attempts, 15-min lock
@@ -9750,9 +9822,7 @@ function fpPinPress(d) {
         fireConfetti();
         toast('✅ PIN reset successfully! Welcome back.', 'success');
         setTimeout(() => {
-          document.getElementById('pin-screen').style.display = 'none';
-          document.getElementById('app').style.display = 'block';
-          initApp();
+          appUnlock();
         }, 1500);
       }
     }, 120);
@@ -11028,7 +11098,7 @@ function showDPDPConsent() {
 }
 
 function acceptDPDPConsent() {
-  localStorage.setItem('zyps_dpdp_consent', new Date().toISOString());
+  localStorage.setItem('zyps_dpdp_consent', new Date().toISOString()); safeSave('zyps_notice_ok', window.ZY_NOTICE || '');
   try { window.recordConsentServer && recordConsentServer(); } catch (e) {}
   document.getElementById('dpdp-consent-modal').style.display = 'none';
   toast('✅ Consent recorded. Thank you!', 'success');
@@ -11101,6 +11171,9 @@ function acceptDPDPConsent() {
       <p style="margin-bottom:10px"><strong style="color:var(--text)">What data we collect:</strong><br>
       Your name and email address (from Google Sign-In), plus any task content, notes, contact names, and team data you enter into the app.</p>
 
+      <p style="margin-bottom:10px"><strong style="color:var(--text)">What people in your team can see:</strong><br>
+      The sender of a chat message can see whether you have read it. The host can see whether you have set a PIN on your devices, never the PIN itself. The app shows the host and admins when you last opened it, and a history of finished and deleted team tasks.</p>
+
       <p style="margin-bottom:10px"><strong style="color:var(--text)">How we use it:</strong><br>
       Solely to provide the task management and team collaboration features you signed up for. We do not sell or rent your data; it is shared only with the processors named in the full notice.</p>
 
@@ -11123,7 +11196,7 @@ function acceptDPDPConsent() {
       Zyps Support Team — zypsapp@gmail.com</p>
 
       <p style="font-size:11px;border-top:1px solid var(--border);padding-top:10px;margin-top:4px">
-        Last updated: December 2026. This app is operated under Indian law. Disputes are subject to jurisdiction of Indian courts.
+        Last updated: 30 December 2026. This app is operated under Indian law. Disputes are subject to jurisdiction of Indian courts.
       </p>
     </div>
     <button onclick="document.getElementById('privacy-modal').style.display='none'" class="btn btn-secondary" style="width:100%;margin-top:14px">Close</button>
@@ -11210,6 +11283,7 @@ function acceptDPDPConsent() {
     // then confirm it with the server and take the email from the server's answer, never from the unsigned token.
     var pend = 0; try { pend = +localStorage.getItem('dcp_oauth_pending') || 0; } catch (e) {}
     history.replaceState(null, '', location.pathname + location.search);
+    var resetFail = function () { try { toast('Google could not be checked just now, so the PIN was not reset. Check the internet and tap Forgot PIN again.', 'error'); } catch (e) {} };
     // coming back from "Forgot PIN": only the same account counts, and a different one must not replace this one
     var pr = null; try { pr = JSON.parse(localStorage.getItem('dcp_pin_reset') || 'null'); localStorage.removeItem('dcp_pin_reset'); } catch (e) {}
     if (pr && !(pr.uid && Date.now() - pr.at < 15 * 60 * 1000)) pr = null;
@@ -11225,8 +11299,8 @@ function acceptDPDPConsent() {
       fetch(URL_ + '/auth/v1/user', { headers: { apikey: ANON, Authorization: 'Bearer ' + at } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (u) {
         var cur = sess();
         if (u && u.id && cur && cur.access_token === at) { if (pr && u.id === pr.uid && localStorage.getItem('dcp_data_owner') === u.id) { window._pinResetOk = true; var psc = document.getElementById('pin-screen'); if (psc && getComputedStyle(psc).display !== 'none') { pinClear(); showScreen('pin'); } } cur.uid = u.id; cur.email = String(u.email || '').slice(0, 200); setSess(cur); try { cloudRender(); } catch (e) {} }
-        else if (cur && cur.access_token === at) { try { localStorage.removeItem(SK); cloudRender(); } catch (e) {} }
-      }).catch(function () {});
+        else if (cur && cur.access_token === at) { try { localStorage.removeItem(SK); cloudRender(); } catch (e) {} if (pr) resetFail(); }
+      }).catch(function () { if (pr) resetFail(); });
     }
   })();
   async function token() {
@@ -11257,7 +11331,7 @@ function acceptDPDPConsent() {
   window.pinResetWho = function () { var o = lg('dcp_data_owner'), s = sess(); if (!o) return null; return { uid: o, email: s && s.uid === o ? (s.email || '') : '' }; };
   window.pinResetGoogle = function () {
     var w = pinResetWho(); if (!w) return;
-    if (navigator.onLine === false) return note('You are offline. Connect to the internet and try again.', 'error');
+    if (navigator.onLine === false) { document.getElementById('fp-err').textContent = 'You are offline. Connect to the internet and try again.'; return; }
     try { localStorage.setItem('dcp_oauth_pending', String(Date.now())); localStorage.setItem('dcp_pin_reset', JSON.stringify({ uid: w.uid, at: Date.now() })); } catch (e) {}
     location.href = URL_ + '/auth/v1/authorize?provider=google&prompt=select_account' + (w.email ? '&login_hint=' + encodeURIComponent(w.email) : '') + '&redirect_to=' + encodeURIComponent(location.origin + '/');
   };
@@ -12900,6 +12974,7 @@ function acceptDPDPConsent() {
     } finally { clearTimeout(to); }
   }
   window._speak = function (text, onDone, fast) {
+    if (window._locked) { if (onDone) try { onDone(); } catch (e) {} return; } // nothing is read out while locked
     var ok = window.__sb && __sb.sess() && settings.serverTts === true && Date.now() > offUntil && navigator.onLine && text && text.length <= 300 && window.Audio;
     if (!ok) return dev(text, onDone);
     if (fast && !mem[key(text)]) { fetchAudio(text).catch(function () {}); return dev(text, onDone); }
@@ -13881,7 +13956,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
 
 // ===== Your data: export, erase, consent record (DPDP) =====
 (function () {
-  var NOTICE = '2026-12-20';
+  var NOTICE = window.ZY_NOTICE = '2026-12-30';
   function S() { return window.__sb; }
   function signed() { return !!(S() && S().sess && S().sess()); }
   async function rpc(name, args) { var r = await S().api('/rest/v1/rpc/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) }); var j = null; try { j = await r.json(); } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.error)) || ('error ' + r.status)); return j; }
@@ -13911,11 +13986,32 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   };
   window.recordConsentServer = async function () {
     try {
-      if (!signed() || !localStorage.getItem('zyps_dpdp_consent')) return;
+      if (!signed() || !localStorage.getItem('zyps_dpdp_consent') || localStorage.getItem('zyps_notice_ok') !== NOTICE) return; // only what the person really agreed to
       var k = 'zyps_consent_logged_' + NOTICE; if (localStorage.getItem(k)) return;
       await rpc('record_consent', { p_version: NOTICE }); localStorage.setItem(k, '1');
     } catch (e) {}
   };
+  // the notice changed since this person agreed: say what is new, once, at a quiet moment
+  window.noticeClose = function (ok) {
+    var d = document.getElementById('notice-card'); if (d) d.remove();
+    if (ok) { safeSave('zyps_notice_ok', NOTICE); recordConsentServer(); note('Thank you. Saved.', 'success'); } else safeSave('zyps_notice_ask', todayStr());
+  };
+  function noticeAsk() {
+    if (!signed() || !localStorage.getItem('zyps_dpdp_consent') || localStorage.getItem('zyps_notice_ok') === NOTICE || localStorage.getItem('zyps_notice_ask') === todayStr() || !quietMoment()) return;
+    var d = document.createElement('div'); d.id = 'notice-card'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'notice-t');
+    d.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px';
+    d.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;width:100%;max-width:420px;max-height:88vh;overflow-y:auto">' +
+      '<div id="notice-t" style="font-size:17px;font-weight:800;margin-bottom:8px">Our privacy notice has changed</div>' +
+      '<div style="font-size:14px;line-height:1.6;color:var(--text)">If you are in a team:<ul style="padding-left:18px;margin:6px 0 10px">' +
+      '<li>When you read a chat message, the person who sent it can see that you have read it.</li>' +
+      '<li>Your host can see whether you have set a PIN on your phone. Never the PIN itself.</li>' +
+      '<li>The app shows the host and admins when you last opened it, and a history of finished and deleted team tasks.</li></ul>' +
+      '<span style="color:var(--muted);font-size:13px">If you do not agree, you can download or delete your data in Settings, Privacy &amp; Legal.</span></div>' +
+      '<a href="/privacy.html" target="_blank" rel="noopener" style="display:inline-block;padding:12px 0;color:var(--accent);font-size:14px">Read the full notice</a>' +
+      '<div style="display:flex;gap:8px"><button class="btn btn-secondary" style="flex:1;justify-content:center;min-height:46px" onclick="noticeClose(false)">Later</button><button class="btn btn-primary" style="flex:1;justify-content:center;min-height:46px" onclick="noticeClose(true)">I agree</button></div></div>';
+    document.body.appendChild(d);
+  }
+  setTimeout(function () { setInterval(noticeAsk, 3000); }, 9000);
   setTimeout(recordConsentServer, 6000);
 })();
 
