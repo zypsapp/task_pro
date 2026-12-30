@@ -1871,12 +1871,16 @@ document.addEventListener('DOMContentLoaded', function() {
     <div style="text-align:center;margin-bottom:28px">
       <div style="font-size:48px;margin-bottom:12px">🔐</div>
       <h2 style="font-size:20px;font-weight:700;margin-bottom:6px">Reset your PIN</h2>
-      <p style="font-size:13px;color:var(--muted)">We'll send a verification code to confirm it's you</p>
+      <p style="font-size:13px;color:var(--muted)">First, confirm it is you</p>
     </div>
 
     <!-- Step 1: Choose method -->
     <div id="fp-step1">
-      <div style="font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px">Send code via</div>
+      <div id="fp-google" style="display:none;margin-bottom:18px">
+        <button type="button" class="btn btn-primary" style="width:100%;justify-content:center;min-height:48px;font-size:15px" onclick="pinResetGoogle()">Sign in with Google to reset</button>
+        <p style="font-size:13px;color:var(--muted);line-height:1.6;margin-top:8px">Use the same account<span id="fp-google-e"></span>. Then you choose a new PIN. Your tasks stay as they are.</p>
+      </div>
+      <div id="fp-via" style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:12px">Or send a code</div>
       <div id="fp-email-option" style="display:none;background:var(--card);border:2px solid var(--border);border-radius:12px;padding:16px;margin-bottom:10px;cursor:pointer;transition:border-color .2s" onclick="selectFPMethod('email')">
         <div style="display:flex;align-items:center;gap:12px">
           <div style="font-size:24px">📧</div>
@@ -2397,10 +2401,10 @@ document.addEventListener('DOMContentLoaded', function() {
           <h3>🔒 Security</h3>
           <div class="setting-row">
             <div class="setting-label">
-              <strong>Change PIN</strong>
-              <span>Set a new 6-digit access PIN</span>
+              <strong id="pin-row-t">Change PIN</strong>
+              <span id="pin-row-s">Set a new 6-digit access PIN</span>
             </div>
-            <button class="btn btn-secondary btn-sm" onclick="changePIN()">Change PIN</button>
+            <button class="btn btn-secondary btn-sm" id="pin-row-b" style="white-space:nowrap;flex:none" onclick="changePIN()">Change PIN</button>
           </div>
         </div>
 
@@ -3631,33 +3635,31 @@ document.addEventListener('DOMContentLoaded', function() {
 </div>
 
 <!-- Change PIN Modal -->
-<div class="modal-overlay" id="change-pin-modal" style="display:none">
+<div class="modal-overlay" id="change-pin-modal" role="dialog" aria-modal="true" aria-labelledby="cp-title">
   <div class="modal" style="max-width:340px;text-align:center">
-    <div class="modal-header"><h2>🔐 Change PIN</h2><button class="btn-icon" onclick="closeModal('change-pin-modal')">✕</button></div>
-    <div class="modal-body">
-      <div id="cp-phase-label" data-phase="enter" data-pin="" data-saved-pin=""
-           style="font-size:14px;font-weight:600;margin-bottom:20px;color:var(--text)">
-        Enter your new 6-digit PIN
-      </div>
-      <div style="display:flex;gap:14px;justify-content:center;margin-bottom:12px">
+    <div class="modal-header"><h2 id="cp-title">🔐 Set your PIN</h2><button type="button" class="btn-icon" aria-label="Close" onclick="cpClose()">✕</button></div>
+    <div class="modal-body" style="padding:16px">
+      <div id="cp-phase-label" aria-live="polite" style="font-size:16px;font-weight:700;color:var(--text)"></div>
+      <div id="cp-sub" style="font-size:13px;color:var(--muted);line-height:1.5;margin:4px 0 14px"></div>
+      <div style="display:flex;gap:14px;justify-content:center;margin-bottom:8px" aria-hidden="true">
         <div class="pin-dot" id="cp-dot-0"></div><div class="pin-dot" id="cp-dot-1"></div>
         <div class="pin-dot" id="cp-dot-2"></div><div class="pin-dot" id="cp-dot-3"></div>
         <div class="pin-dot" id="cp-dot-4"></div><div class="pin-dot" id="cp-dot-5"></div>
       </div>
-      <div id="cp-pin-err" style="font-size:12px;color:var(--error);min-height:16px;margin-bottom:12px"></div>
-      <div class="pin-keypad" style="margin:0 auto">
-        <button class="pin-key" onclick="cpPress('1')">1</button>
-        <button class="pin-key" onclick="cpPress('2')">2</button>
-        <button class="pin-key" onclick="cpPress('3')">3</button>
-        <button class="pin-key" onclick="cpPress('4')">4</button>
-        <button class="pin-key" onclick="cpPress('5')">5</button>
-        <button class="pin-key" onclick="cpPress('6')">6</button>
-        <button class="pin-key" onclick="cpPress('7')">7</button>
-        <button class="pin-key" onclick="cpPress('8')">8</button>
-        <button class="pin-key" onclick="cpPress('9')">9</button>
-        <button class="pin-key" onclick="cpClear()" style="font-size:18px">⌫</button>
-        <button class="pin-key" onclick="cpPress('0')">0</button>
-        <button class="pin-key" onclick="closeModal('change-pin-modal')" style="font-size:11px;color:var(--muted)">Cancel</button>
+      <div id="cp-pin-err" role="alert" style="font-size:13px;color:var(--danger);min-height:20px;margin-bottom:8px"></div>
+      <div class="pin-keypad" id="cp-keys">
+        <button type="button" class="pin-key" onclick="cpPress('1')">1</button>
+        <button type="button" class="pin-key" onclick="cpPress('2')">2</button>
+        <button type="button" class="pin-key" onclick="cpPress('3')">3</button>
+        <button type="button" class="pin-key" onclick="cpPress('4')">4</button>
+        <button type="button" class="pin-key" onclick="cpPress('5')">5</button>
+        <button type="button" class="pin-key" onclick="cpPress('6')">6</button>
+        <button type="button" class="pin-key" onclick="cpPress('7')">7</button>
+        <button type="button" class="pin-key" onclick="cpPress('8')">8</button>
+        <button type="button" class="pin-key" onclick="cpPress('9')">9</button>
+        <button type="button" class="pin-key del" id="cp-x" onclick="cpClose()">Cancel</button>
+        <button type="button" class="pin-key" onclick="cpPress('0')">0</button>
+        <button type="button" class="pin-key del" aria-label="Delete last digit" onclick="cpClear()">⌫</button>
       </div>
     </div>
   </div>
@@ -3982,7 +3984,7 @@ let wakeSensitivity = settings.wakeSensitivity || 'medium';
 
 // ── PIN LOGIC ───────────────────────────────────────────────────────────────
 async function pinPress(d) {
-  if (_pinLocked()) {
+  if (!_pinNew && !pinNeedsSetup() && _pinLocked()) {
     var errEl = document.getElementById('pin-error');
     if (errEl && !errEl.textContent) {
       var lockUntil = parseInt(localStorage.getItem('dcp_locked_until')||'0');
@@ -4004,7 +4006,7 @@ async function pinPress(d) {
         var er = document.getElementById('pin-error');
         if (_pinNew.stage === 'set') { _pinNew = { stage: 'confirm', first: entered }; if (er) er.textContent = ''; pinSetupUI(); return; }
         if (entered !== _pinNew.first) { _pinNew = { stage: 'set', first: '' }; if (er) er.textContent = 'The two PINs did not match. Start again.'; pinSetupUI(); return; }
-        try { safeSave('dcp_pin_hash', await hashPIN(entered)); localStorage.removeItem('dcp_pin'); } catch (e) { logError('PIN create', e); }
+        try { await pinStore(entered); } catch (e) { logError('PIN create', e); _pinNew = { stage: 'set', first: '' }; if (er) er.textContent = 'The PIN could not be saved on this device. Please try again.'; pinSetupUI(); return; }
         _pinNew = null; if (er) er.textContent = ''; pinSetupUI(); toast('PIN saved. Use it every time you open the app.', 'success');
         ['pin-screen','license-screen','onboarding-screen'].forEach(function(id){ var el = document.getElementById(id); if (el) el.style.display = 'none'; });
         document.getElementById('app').style.display = 'block'; initApp(); checkAndShowLicenseBar();
@@ -4065,66 +4067,73 @@ function lockApp() {
   _pinNew = pinNeedsSetup() ? { stage: 'set', first: '' } : null; try { pinSetupUI(); } catch (e) {}
   pinClear();
 }
+// Set or change the PIN from inside the app. stage: old (check current PIN) -> set -> confirm
+var _cp = null;
 function changePIN() {
-  // Use in-app modal instead of browser prompt (prompt() doesn't show pin circles on mobile)
-  showModal('change-pin-modal');
-  const dots   = [0,1,2,3,4,5].map(i => document.getElementById('cp-dot-'+i));
-  const errEl  = document.getElementById('cp-pin-err');
-  let newPin = '', confirmPin = '', phase = 'enter'; // 'enter' or 'confirm'
-  if (errEl) errEl.textContent = '';
-  if (dots[0]) dots.forEach(d => { d.classList.remove('filled'); });
-  document.getElementById('cp-phase-label').textContent = 'Enter your new 6-digit PIN';
+  _cp = { stage: pinNeedsSetup() ? 'set' : 'old', first: '', buf: '', isNew: pinNeedsSetup(), busy: false };
+  cpUI(''); showModal('change-pin-modal');
 }
-
-function cpPress(digit) {
-  const dots  = [0,1,2,3,4,5].map(i => document.getElementById('cp-dot-'+i));
-  const errEl = document.getElementById('cp-pin-err');
-  const phase = document.getElementById('cp-phase-label').dataset.phase || 'enter';
-  let cur = document.getElementById('cp-phase-label').dataset.pin || '';
-  if (cur.length >= 6) return;
-  cur += digit;
-  document.getElementById('cp-phase-label').dataset.pin = cur;
-  dots.forEach((d,i) => d.classList.toggle('filled', i < cur.length));
-  if (cur.length === 6) {
-    setTimeout(() => {
-      if (phase === 'enter') {
-        // Move to confirm phase
-        document.getElementById('cp-phase-label').dataset.phase = 'confirm';
-        document.getElementById('cp-phase-label').dataset.savedPin = cur;
-        document.getElementById('cp-phase-label').dataset.pin = '';
-        document.getElementById('cp-phase-label').textContent = 'Confirm your new PIN';
-        dots.forEach(d => d.classList.remove('filled'));
-        if (errEl) errEl.textContent = '';
-      } else {
-        // Confirm phase — check match
-        const saved = document.getElementById('cp-phase-label').dataset.savedPin || '';
-        if (cur === saved) {
-          pin = cur;
-          hashPIN(cur).then(function(h) {
-            safeSave('dcp_pin_hash', h);
-            localStorage.removeItem('dcp_pin');
-          });
-          closeModal('change-pin-modal');
-          toast('✅ PIN updated successfully!', 'success');
-        } else {
-          if (errEl) errEl.textContent = 'PINs do not match. Try again.';
-          document.getElementById('cp-phase-label').dataset.phase = 'enter';
-          document.getElementById('cp-phase-label').dataset.pin = '';
-          document.getElementById('cp-phase-label').textContent = 'Enter your new 6-digit PIN';
-          dots.forEach(d => d.classList.remove('filled'));
-        }
-      }
-    }, 100);
-  }
+function cpClose() { _cp = null; closeModal('change-pin-modal'); }
+function cpUI(err) {
+  if (!_cp) return;
+  var $i = function (x) { return document.getElementById(x); }, st = _cp.stage;
+  $i('cp-title').textContent = _cp.isNew ? '🔐 Set your PIN' : '🔐 Change PIN';
+  $i('cp-phase-label').textContent = st === 'old' ? 'Enter your current PIN' : st === 'set' ? (_cp.isNew ? 'Choose 6 digits' : 'Choose a new 6-digit PIN') : 'Enter the same 6 digits again';
+  $i('cp-sub').textContent = st === 'set' && _cp.isNew ? 'It locks the app on this device, so nobody else can open your tasks.' : '';
+  $i('cp-x').textContent = _cp.isNew ? 'Later' : 'Cancel';
+  if (err != null) $i('cp-pin-err').textContent = err;
+  for (var i = 0; i < 6; i++) $i('cp-dot-' + i).classList.toggle('filled', i < _cp.buf.length);
 }
-
-function cpClear() {
-  const dots = [0,1,2,3,4,5].map(i => document.getElementById('cp-dot-'+i));
-  let cur = document.getElementById('cp-phase-label').dataset.pin || '';
-  if (!cur.length) return;
-  cur = cur.slice(0, -1);
-  document.getElementById('cp-phase-label').dataset.pin = cur;
-  dots.forEach((d,i) => d.classList.toggle('filled', i < cur.length));
+async function cpPress(d) {
+  if (!_cp || _cp.busy || _cp.buf.length >= 6) return;
+  var c = _cp, pe = document.getElementById('pin-error');
+  if (c.stage === 'old' && _pinLocked()) return cpUI(pe.textContent);
+  c.buf += d; cpUI(c.buf.length === 1 ? '' : null);
+  if (c.buf.length < 6) return;
+  c.busy = true; var v = c.buf;
+  await new Promise(function (r) { setTimeout(r, 120); });
+  try {
+    if (c.stage === 'old') {
+      var h0 = localStorage.getItem('dcp_pin_hash'), ok = h0 ? (await hashPIN(v)) === h0 : v === localStorage.getItem('dcp_pin');
+      c.buf = '';
+      if (ok) { _pinSuccess(); pe.textContent = ''; c.stage = 'set'; if (_cp === c) cpUI(''); }
+      else { _pinFail(); var m = pe.textContent; pe.textContent = ''; if (_cp === c) cpUI(m); }
+    } else if (c.stage === 'set') { c.first = v; c.buf = ''; c.stage = 'confirm'; if (_cp === c) cpUI(''); }
+    else if (v !== c.first) { c.first = ''; c.buf = ''; c.stage = 'set'; if (_cp === c) cpUI('The two PINs did not match. Start again.'); }
+    else {
+      if (_cp !== c) return; // closed meanwhile
+      await pinStore(v); var was = c.isNew; cpClose(); pinRowUI();
+      toast(was ? 'PIN saved. Use it every time you open the app.' : 'PIN changed.', 'success');
+    }
+  } catch (e) { logError('PIN save', e); c.buf = ''; c.first = ''; c.stage = c.stage === 'old' ? 'old' : 'set'; if (_cp === c) cpUI('The PIN could not be saved on this device. Free some storage, or open the app outside private browsing, then try again.'); }
+  finally { c.busy = false; }
+}
+function cpClear() { if (!_cp || _cp.busy || !_cp.buf.length) return; _cp.buf = _cp.buf.slice(0, -1); cpUI(null); }
+// save a new PIN and make sure it really was saved
+async function pinStore(p) {
+  var h = await hashPIN(p); safeSave('dcp_pin_hash', h);
+  if (localStorage.getItem('dcp_pin_hash') !== h) throw new Error('storage');
+  localStorage.removeItem('dcp_pin'); window._pinResetOk = false; _pinSuccess();
+}
+// Settings: "Set PIN" when there is none yet, "Change PIN" otherwise
+function pinRowUI() {
+  var no = pinNeedsSetup(), t = document.getElementById('pin-row-t'), d = document.getElementById('pin-row-s'), b = document.getElementById('pin-row-b'); if (!t) return;
+  t.textContent = no ? 'Set PIN' : 'Change PIN'; b.textContent = no ? 'Set PIN' : 'Change PIN';
+  d.textContent = no ? 'No PIN yet. Anyone holding this device can open the app.' : 'Your PIN is set. Pick a new one any time.';
+  b.className = 'btn btn-sm ' + (no ? 'btn-primary' : 'btn-secondary');
+}
+// People who join a team skip the first-time setup, so ask them for a PIN once a day until they set one
+var _lastTap = 0; ['pointerdown', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { _lastTap = Date.now(); }, true); });
+function pinAsk() {
+  if (!pinNeedsSetup() || localStorage.getItem('dcp_pin_ask') === todayStr()) return;
+  var n = 0, iv = setInterval(function () {
+    if (++n > 90 || !pinNeedsSetup()) return clearInterval(iv);
+    var ap = document.getElementById('app'), dp = document.getElementById('dpdp-consent-modal');
+    if (!ap || getComputedStyle(ap).display === 'none' || document.hidden || window.__cloudRec || Date.now() - _lastTap < 4000) return; // never in the middle of something
+    if ((dp && getComputedStyle(dp).display !== 'none') || document.querySelector('.modal-overlay.open,#welcome-card,#voice-tut,#join-ov,#heard-bar,#more-sheet,#cal-move,#tm-tedit,#tm-pick,#rpt-sheet')) return;
+    var a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    clearInterval(iv); safeSave('dcp_pin_ask', todayStr()); changePIN();
+  }, 2000);
 }
 
 // ── GAS CORS helper ─────────────────────────────────────────────────────────
@@ -4182,10 +4191,7 @@ function initApp() {
   _serverVerifyLicense();
   updateHeaderDate();
   loadTheme();
-  // Warn if user is still on default PIN
-  if (localStorage.getItem('dcp_joined_team') !== '1' && localStorage.getItem('dcp_pin') === '123456' || (!localStorage.getItem('dcp_pin_hash') && !localStorage.getItem('dcp_pin'))) {
-    setTimeout(() => toast('⚠️ Please set a personal PIN in Settings → Security for your protection.','error'), 2000);
-  }
+  pinRowUI(); pinAsk();
   // Always show sync status indicator (was hidden by default)
   const cs = document.getElementById('cloud-status');
   if (cs) cs.style.display = 'flex';
@@ -4295,7 +4301,7 @@ function showPage(p, tabEl) {
   if (p==='analytics') renderAnalytics();
   if (p==='team2' && window.teamOpen) { teamRender(); teamOpen(); }
   if (p==='team') { initTeamPage(); if (typeof _teamState !== 'undefined' && _teamState.teamId) refreshTeamTasks(); _teamBadgeClear(); }
-  if (p==='settings') { _loadMyPlan(); _loadReferralUI(); setTimeout(_updateNotifPermUI, 100); }
+  if (p==='settings') { pinRowUI(); _loadMyPlan(); _loadReferralUI(); setTimeout(_updateNotifPermUI, 100); }
 }
 
 // ── STATS ───────────────────────────────────────────────────────────────────
@@ -4904,7 +4910,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 28Dec-C';
+var WW_BUILD = 'build 30Dec-A';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -8299,7 +8305,7 @@ function welcomeCard() {
   document.body.appendChild(o);
 }
 var _pinNew = null; // null = normal unlock; {stage:'set'|'confirm', first:''} = creating a PIN
-function pinNeedsSetup() { return !(localStorage.getItem('dcp_pin_hash') || localStorage.getItem('dcp_pin')); }
+function pinNeedsSetup() { return !!window._pinResetOk || !(localStorage.getItem('dcp_pin_hash') || localStorage.getItem('dcp_pin')); }
 function pinSetupUI() {
   var t = document.getElementById('pin-title'), h = document.getElementById('pin-hint');
   var fg = document.getElementById('pin-screen').querySelectorAll('button[onclick*="showForgotPIN"],button[onclick*="switchUserFlow"]');
@@ -9513,7 +9519,11 @@ function showForgotPIN() {
 
   if (emailOpt)  emailOpt.style.display  = email  ? 'block' : 'none';
   if (mobileOpt) mobileOpt.style.display = mobile ? 'block' : 'none';
-  if (noContact) noContact.style.display = (!email && !mobile) ? 'block' : 'none';
+  const gOk = !!(window.pinResetWho && pinResetWho()), gE = document.getElementById('fp-google-e');
+  document.getElementById('fp-google').style.display = gOk ? 'block' : 'none';
+  if (gE) gE.textContent = gOk && pinResetWho().email ? ', ' + maskEmail(pinResetWho().email) : '';
+  document.getElementById('fp-via').style.display = (email || mobile) ? 'block' : 'none';
+  if (noContact) noContact.style.display = (!email && !mobile && !gOk) ? 'block' : 'none';
   if (sendWrap)  sendWrap.style.display  = (email || mobile)  ? 'block' : 'none';
 
   fpShowStep(1);
@@ -10125,7 +10135,14 @@ document.addEventListener('keydown', function(e) {
     return;
   }
 
-  if (!pinVisible) return;
+  if (!pinVisible) {
+    if (_cp && document.getElementById('change-pin-modal').classList.contains('open')) {
+      if (/^[0-9]$/.test(e.key)) cpPress(e.key);
+      else if (e.key === 'Backspace') { e.preventDefault(); cpClear(); }
+      else if (e.key === 'Escape') cpClose();
+    }
+    return;
+  }
   if (e.key >= '0' && e.key <= '9') { pinPress(e.key); }
   else if (e.key === 'Backspace') { e.preventDefault(); pinBack(); }
   else if (e.key === 'Delete' || e.key === 'Escape') { pinClear(); }
@@ -11173,6 +11190,13 @@ function acceptDPDPConsent() {
     // then confirm it with the server and take the email from the server's answer, never from the unsigned token.
     var pend = 0; try { pend = +localStorage.getItem('dcp_oauth_pending') || 0; } catch (e) {}
     history.replaceState(null, '', location.pathname + location.search);
+    // coming back from "Forgot PIN": only the same account counts, and a different one must not replace this one
+    var pr = null; try { pr = JSON.parse(localStorage.getItem('dcp_pin_reset') || 'null'); localStorage.removeItem('dcp_pin_reset'); } catch (e) {}
+    if (pr && !(pr.uid && Date.now() - pr.at < 15 * 60 * 1000)) pr = null;
+    if (pr && at && String(parseJwt(at).sub || '') !== pr.uid) {
+      try { localStorage.removeItem('dcp_oauth_pending'); } catch (e) {}
+      setTimeout(function () { try { toast('That is a different Google account. Tap Forgot PIN and use the account you use in this app.', 'error'); } catch (e) {} }, 1500); return;
+    }
     if (at && pend && Date.now() - pend < 15 * 60 * 1000 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(at)) {
       try { localStorage.removeItem('dcp_oauth_pending'); } catch (e) {}
       var exp = Date.now() + (+p.get('expires_in') || 3600) * 1000;
@@ -11180,7 +11204,7 @@ function acceptDPDPConsent() {
       window.__cloudJustSignedIn = true; try { localStorage.removeItem('dcp_auth_err'); } catch (e) {}
       fetch(URL_ + '/auth/v1/user', { headers: { apikey: ANON, Authorization: 'Bearer ' + at } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (u) {
         var cur = sess();
-        if (u && u.id && cur && cur.access_token === at) { cur.uid = u.id; cur.email = String(u.email || '').slice(0, 200); setSess(cur); try { cloudRender(); } catch (e) {} }
+        if (u && u.id && cur && cur.access_token === at) { if (pr && u.id === pr.uid && localStorage.getItem('dcp_data_owner') === u.id) { window._pinResetOk = true; var psc = document.getElementById('pin-screen'); if (psc && getComputedStyle(psc).display !== 'none') { pinClear(); showScreen('pin'); } } cur.uid = u.id; cur.email = String(u.email || '').slice(0, 200); setSess(cur); try { cloudRender(); } catch (e) {} }
         else if (cur && cur.access_token === at) { try { localStorage.removeItem(SK); cloudRender(); } catch (e) {} }
       }).catch(function () {});
     }
@@ -11208,6 +11232,14 @@ function acceptDPDPConsent() {
     try { localStorage.removeItem('dcp_auth_err'); } catch (e) {}
     try { localStorage.setItem('dcp_oauth_pending', String(Date.now())); } catch (e) {}
     location.href = URL_ + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + '/');
+  };
+  // who may reset the PIN with Google: the account whose data is on this device
+  window.pinResetWho = function () { var o = lg('dcp_data_owner'), s = sess(); if (!o) return null; return { uid: o, email: s && s.uid === o ? (s.email || '') : '' }; };
+  window.pinResetGoogle = function () {
+    var w = pinResetWho(); if (!w) return;
+    if (navigator.onLine === false) return note('You are offline. Connect to the internet and try again.', 'error');
+    try { localStorage.setItem('dcp_oauth_pending', String(Date.now())); localStorage.setItem('dcp_pin_reset', JSON.stringify({ uid: w.uid, at: Date.now() })); } catch (e) {}
+    location.href = URL_ + '/auth/v1/authorize?provider=google&prompt=select_account' + (w.email ? '&login_hint=' + encodeURIComponent(w.email) : '') + '&redirect_to=' + encodeURIComponent(location.origin + '/');
   };
   window.cloudSignOut = function () {
     var s0 = sess();
@@ -13683,6 +13715,10 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   @keyframes hbp { to { transform:scaleX(0); } }
   #heard-bar .hb-b { display:flex; gap:8px; }
   #heard-bar .hb-b .btn { flex:1; justify-content:center; min-height:44px; }
+
+  /* ── PIN window ── */
+  #cp-keys { --k:max(46px, min(74px, calc((100dvh - 330px) / 4))); } #cp-keys .pin-key { min-height:44px; min-width:44px; font-size:22px; justify-self:center; } #cp-keys .pin-key.del { font-size:13px; }
+  body.large-text #cp-keys { grid-template-columns:repeat(3, var(--k)); gap:12px; } body.large-text #cp-keys .pin-key { width:var(--k); height:var(--k); }
 
   /* ── Calendar ── */
   .cal-top { display:flex; flex-wrap:wrap; gap:10px 12px; align-items:center; margin-bottom:12px; }
