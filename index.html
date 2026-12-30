@@ -2921,7 +2921,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <div class="settings-section">
           <h3>ℹ️ About</h3>
           <p style="font-size:13px;color:var(--muted);line-height:1.7">
-            <strong>Zyps Task Pro</strong> v3.0 — Track people, tasks &amp; follow-ups — for everyone. Whether you're a salesperson, doctor, teacher, freelancer, small business owner, or a homemaker managing daily life — if you deal with people and tasks, Zyps is for you.<br>
+            <strong>Zyps Task Pro</strong> v3.0, <span id="about-build" style="white-space:nowrap"></span> — Track people, tasks &amp; follow-ups — for everyone. Whether you're a salesperson, doctor, teacher, freelancer, small business owner, or a homemaker managing daily life — if you deal with people and tasks, Zyps is for you.<br>
             Voice assistant · Contact photos · Pipeline · Analytics · Calendar sync · Cloud backup.
           </p>
         </div>
@@ -3719,7 +3719,8 @@ document.addEventListener('DOMContentLoaded', function() {
         <details class="faq"><summary>Why does the app ask for my PIN again?</summary><p>It locks by itself when nobody has used it for 5 minutes, so others cannot read your tasks. What you were typing is still there after you enter the PIN. To change the time or switch it off, open Settings, Security.</p></details>
         <details class="faq"><summary>I did not get the invite email</summary><p>Check Spam. The host can tap Resend email, or Resend link to send it on WhatsApp. The invited Gmail must be the one you sign in with.</p></details>
         <details class="faq"><summary>Someone left the team. What happens to their tasks?</summary><p>The tasks stay with the team and show “Former member”. The host or an admin can open Tasks and tap Give to someone else.</p></details>
-        <details class="faq"><summary>How do I delete a team?</summary><p>Only the host can. Open Team, People, and tap Delete team at the bottom. It erases the tasks, chat and history for everyone and cannot be undone, so download the task list first.</p></details>
+        <details class="faq"><summary>Someone is on leave. How do I pass on their tasks?</summary><p>Open Team, More, People and invites, and tap Give tasks next to the name. Tick the tasks and choose who gets them. For one task, tap it in Tasks, then Give to someone else. The host and admins can do this for any task, others for tasks they gave.</p></details>
+        <details class="faq"><summary>How do I delete a team?</summary><p>Only the host can. Open Team, More, People and invites, and tap Delete team at the bottom. It erases the tasks, chat and history for everyone and cannot be undone, so download the task list first.</p></details>
         <details class="faq"><summary>Why can I not see all team tasks?</summary><p>Members see only tasks given to them or by them. This keeps work private. Ask the host if you need a task shown.</p></details>
         <details class="faq"><summary>Reminders do not arrive</summary><p>Allow notifications for the app in your phone settings and turn off battery saving for your browser. Open the app once a day. Reminders for team tasks use the lead time the host set.</p></details>
         <details class="faq"><summary>Which time zone is used?</summary><p>Indian time (IST). Due dates and times are exactly what you type.</p></details>
@@ -4122,6 +4123,7 @@ function setAutoLock(v) {
   toast(+v ? 'Saved. The app locks after ' + (+v === 60 ? '1 hour' : v + (+v === 1 ? ' minute' : ' minutes')) + ' without use.' : 'Saved. The app will not lock by itself.', 'success');
 }
 function lockRowUI() {
+  var ab = document.getElementById('about-build'); if (ab) ab.textContent = WW_BUILD;
   var s = document.getElementById('lock-sel'), d = document.getElementById('lock-row-s'); if (!s) return;
   var no = pinNeedsSetup(), v = String(lockMins()); s.disabled = no; if (![].some.call(s.options, function (o) { return o.value === v; })) v = '5'; s.value = v;
   d.textContent = no ? 'Set a PIN first.' : v === '0' ? 'It asks for your PIN only when you open it.' : 'Asks for your PIN when nobody has used it for this long. Reminders still ring. It stays open while Voice is on and the app is on the screen.';
@@ -4985,7 +4987,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 30Dec-H';
+var WW_BUILD = 'build 30Dec-I';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11675,10 +11677,10 @@ function acceptDPDPConsent() {
 
   // open copies on this phone whose task is no longer in the lists above: deleted by the assigner, or finished on another device
   async function tidyMirror(all) { // all: a whole team is gone, so finished copies go too
-    var have = {}; T.tasks.concat(T.other || []).forEach(function (t) { have[t.id] = 1; });
+    var have = {}; T.tasks.concat(T.other || []).forEach(function (t) { if (t.assigned_to === me()) have[t.id] = 1; });
     var q = tasks.filter(function (x) { return x.teamTaskId && (all || x.status !== 'Done') && !have[x.teamTaskId]; }).slice(0, all ? 5000 : 80), rows = []; if (!q.length) return true;
     for (var k = 0; k < q.length; k += 80) {
-      try { var part = await rest('/rest/v1/team_tasks?select=id,status&id=in.(' + q.slice(k, k + 80).map(function (x) { return x.teamTaskId; }).join(',') + ')'); if (!Array.isArray(part)) return false; rows = rows.concat(part); } catch (e) { return false; }
+      try { var part = await rest('/rest/v1/team_tasks?select=id,status&assigned_to=eq.' + me() + '&id=in.(' + q.slice(k, k + 80).map(function (x) { return x.teamTaskId; }).join(',') + ')'); if (!Array.isArray(part)) return false; rows = rows.concat(part); } catch (e) { return false; }
     }
     var st = {}; rows.forEach(function (r) { st[r.id] = r.status; }); var gone = {}, ch = false;
     q.forEach(function (x) { if (!st[x.teamTaskId]) { gone[x.id] = 1; ch = true; } else if (st[x.teamTaskId] === 'Done' && x.status !== 'Done') { known[x.teamTaskId] = 'Done'; x.status = 'Done'; ch = true; } });
@@ -11721,11 +11723,13 @@ function acceptDPDPConsent() {
     try { await S().api('/functions/v1/team-notify', { method: 'POST', headers: H, body: JSON.stringify(ev === 'comment' ? { commentId: id, event: 'comment' } : isMsg ? { messageId: id, event: ev } : { taskId: id, event: ev }) }); } catch (e) {}
   }
 
-  // ── open tasks of people who have left the team: pass them to someone else ──
+  // ── pass open tasks to someone else: of people who have left, or of anyone (on leave, too busy) ──
+  function mayGive(t) { return t.status !== 'Done' && (T.role === 'admin' || t.assigned_by === me()); }
   function leftOpen() {
     if (!T.members.length) return []; var on = {}; active().forEach(function (m) { on[m.user_id] = 1; });
-    return (T.tasks || []).filter(function (t) { return t.status !== 'Done' && !on[t.assigned_to] && (T.role === 'admin' || t.assigned_by === me()); });
+    return (T.tasks || []).filter(function (t) { return !on[t.assigned_to] && mayGive(t); });
   }
+  function openOf(uid) { return (T.tasks || []).filter(function (t) { return t.assigned_to === uid && mayGive(t); }); }
   function sheet(id, inner) {
     var o = document.getElementById(id); if (o) o.remove();
     o = document.createElement('div'); o.id = id; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
@@ -11733,12 +11737,15 @@ function acceptDPDPConsent() {
     o.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;width:100%;max-width:440px;max-height:92vh;overflow-y:auto">' + inner + '</div>';
     document.body.appendChild(o); return o;
   }
-  window.teamGive = function (id) {
-    var L = leftOpen().filter(function (t) { return !id || t.id === id; }); if (!L.length) return note('Nothing to pass on.', 'info');
+  // id: one task; person: all open tasks of someone in the team; neither: all tasks of people who have left
+  window.teamGive = function (id, person) {
+    var one = id && (T.tasks || []).filter(function (t) { return t.id === id; })[0], isIn = function (u) { return active().some(function (m) { return m.user_id === u; }); };
+    var from = person || (one && isIn(one.assigned_to) ? one.assigned_to : ''), L = one ? (mayGive(one) ? [one] : []) : person ? openOf(person) : leftOpen(); if (!L.length) return note('Nothing to pass on.', 'info');
+    var hers = from === me() ? 'you' : from ? who(from) : '', rpt = L.some(function (t) { return t.repeat; }); T.giveFrom = from;
     var late = L.filter(isLate).length, d = new Date(Date.now() + 19800000); if (d.getUTCHours() >= 18) d = new Date(d.getTime() + 864e5); d = d.toISOString().slice(0, 10);
-    sheet('tm-give', '<b style="font-size:17px">Give to someone else</b><p style="font-size:13px;color:var(--muted);margin:4px 0 10px">' + (L.length === 1 ? 'The person who had this task has left the team.' : 'The people who had these tasks have left the team.') + '</p>' +
+    sheet('tm-give', '<b style="font-size:17px">Give to someone else</b><p style="font-size:13px;color:var(--muted);margin:4px 0 10px">' + (from ? (L.length === 1 ? 'This task is' : 'These tasks are') + ' with ' + esc(hers) + ' now.' + (from === me() ? '' : ' They get a message that ' + (L.length === 1 ? 'it has' : 'tasks have') + ' moved.') : L.length === 1 ? 'The person who had this task has left the team.' : 'The people who had these tasks have left the team.') + ' The new person can read the replies on ' + (L.length === 1 ? 'it' : 'them') + ' too.' + (rpt ? ' Repeating tasks stay with the new person until you move them back.' : '') + '</p>' +
       '<div style="max-height:34vh;overflow:auto;display:grid;gap:6px">' + L.map(function (t) { return '<label style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);min-height:44px"><input type="checkbox" value="' + esc(t.id) + '" checked onchange="teamGiveN()" style="width:18px;height:18px;flex:none"><span style="min-width:0;font-size:14px;overflow-wrap:anywhere">' + esc(t.title) + '<span style="display:block;font-size:12px;color:' + (isLate(t) ? '#ef4444' : 'var(--muted)') + '">' + (t.due_date ? (isLate(t) ? 'Late, was due ' : 'Due ') + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') : 'No date') + (t.repeat ? ' · ↻ ' + _repeatLabel(t.repeat) : '') + '</span></span></label>'; }).join('') + '</div>' +
-      '<label for="tmg-to" style="display:block;font-size:13px;color:var(--muted);margin:12px 0 4px">Give to</label><select id="tmg-to" onchange="teamGiveN()" style="' + IN + 'min-height:46px"><option value="">Choose a person</option>' + active().map(function (m) { return '<option value="' + esc(m.user_id) + '">' + esc(nm(m)) + (m.user_id === me() ? ' (me)' : '') + '</option>'; }).join('') + '</select>' +
+      '<label for="tmg-to" style="display:block;font-size:13px;color:var(--muted);margin:12px 0 4px">Give to</label><select id="tmg-to" onchange="teamGiveN()" style="' + IN + 'min-height:46px"><option value="">Choose a person</option>' + active().filter(function (m) { return m.user_id !== from; }).map(function (m) { return '<option value="' + esc(m.user_id) + '">' + esc(nm(m)) + (m.user_id === me() ? ' (me)' : '') + '</option>'; }).join('') + '</select>' +
       (late ? '<label for="tmg-d" style="display:block;font-size:13px;color:var(--muted);margin:12px 0 4px">New date for late tasks (clear it to keep the old date)</label><input id="tmg-d" type="date" min="' + todayStr() + '" value="' + d + '" style="' + IN + 'min-height:46px">' : '') +
       '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-secondary" style="flex:1;justify-content:center;min-height:46px" onclick="document.getElementById(\'tm-give\').remove()">Cancel</button><button id="tmg-go" class="btn btn-primary" style="flex:1;justify-content:center;min-height:46px" onclick="teamGiveGo()">Give</button></div>');
     teamGiveN();
@@ -11746,19 +11753,22 @@ function acceptDPDPConsent() {
   function giveIds() { return Array.prototype.map.call(document.querySelectorAll('#tm-give input[type=checkbox]:checked'), function (b) { return b.value; }); }
   window.teamGiveN = function () { var n = giveIds().length, b = $('tmg-go'); if (!b) return; b.disabled = !n || !$('tmg-to').value; b.style.opacity = b.disabled ? '.5' : '1'; b.textContent = n ? 'Give ' + n + (n === 1 ? ' task' : ' tasks') : 'Tick a task'; };
   window.teamGiveGo = async function () {
-    var ids = giveIds(), to = $('tmg-to').value, dt = ($('tmg-d') || {}).value || null, b = $('tmg-go'); if (!ids.length || !to || b.disabled) return;
+    var from = T.giveFrom || '', ids = giveIds(), to = $('tmg-to').value, dt = ($('tmg-d') || {}).value || null, b = $('tmg-go'); if (!ids.length || !to || b.disabled) return;
     if (dt && dt < todayStr()) return note('Pick today or a later date.', 'error');
     b.disabled = true;
     try {
-      var got = await rest('/rest/v1/rpc/give_team_tasks', { method: 'POST', headers: H, body: JSON.stringify({ p_ids: ids, p_to: to, p_late_date: dt }) }) || [];
+      var got = await rest('/rest/v1/rpc/give_team_tasks', { method: 'POST', headers: H, body: JSON.stringify(Object.assign({ p_ids: ids, p_to: to, p_late_date: dt }, from ? { p_from: from } : {})) }) || [];
       var m = active().filter(function (x) { return x.user_id === to; })[0], names = (T.tasks || []).filter(function (t) { return got.indexOf(t.id) >= 0; }).map(function (t) { return t.title; });
-      if (got.length && to !== me()) { try { // one message, so one alert, however many tasks
-        var tx = names.slice(0, 5).join('; ').slice(0, 400) + (names.length > 5 ? ' and ' + (names.length - 5) + ' more' : '');
-        var r = await rest('/rest/v1/team_messages', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify([{ team_id: T.teamId, sender_id: me(), to_user: to, body: '🔁 I have given you ' + got.length + (got.length === 1 ? ' task' : ' tasks') + ' of someone who left the team: ' + tx + '. ' + (got.length === 1 ? 'It is' : 'They are') + ' in your Tasks.' }]) });
-        (r || []).forEach(function (x) { notify(x.id, 'message', true); });
+      if (got.length) { try { // one message each, so one alert each, however many tasks
+        var k = got.length, many = k + (k === 1 ? ' task' : ' tasks'), tx = names.slice(0, 5).join('; ').slice(0, 400) + (names.length > 5 ? ' and ' + (names.length - 5) + ' more' : ''), out = [];
+        var was = !from ? ' of someone who left the team' : from === me() ? '' : k === 1 ? ' that was with ' + who(from) : ' that were with ' + who(from);
+        if (to !== me()) out.push({ team_id: T.teamId, sender_id: me(), to_user: to, body: '🔁 I have given you ' + many + was + ': ' + tx + '. ' + (k === 1 ? 'It is' : 'They are') + ' in your Tasks.' });
+        if (from && from !== me()) out.push({ team_id: T.teamId, sender_id: me(), to_user: from, body: '🔁 I have moved ' + many + ' of yours to ' + (to === me() ? 'myself' : m ? nm(m) : 'someone else') + ': ' + tx + '. You do not need to do ' + (k === 1 ? 'it' : 'them') + ' any more.' });
+        if (out.length) (await rest('/rest/v1/team_messages', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify(out) }) || []).forEach(function (x) { notify(x.id, 'message', true); });
       } catch (e) {} }
       var el = $('tm-give'); if (el) el.remove();
-      note(got.length ? got.length + (got.length === 1 ? ' task' : ' tasks') + ' given to ' + (to === me() ? 'you' : m ? nm(m) : 'them') : 'These tasks were already passed on or finished.', got.length ? 'success' : 'info');
+      note(got.length ? got.length + (got.length === 1 ? ' task' : ' tasks') + ' given to ' + (to === me() ? 'you' : m ? nm(m) : 'them') : 'Nothing moved. These were already passed on or finished.', got.length ? 'success' : 'info');
+      document.querySelectorAll('.tte-who').forEach(function (x) { if (got.indexOf(x.getAttribute('data-id')) >= 0) x.textContent = m ? nm(m) : who(to); });
       await load(true); render();
     } catch (e) { b.disabled = false; note(/not_in_team/.test(e.message) ? 'That person is no longer in the team.' : 'Could not pass on: ' + e.message, 'error'); }
   };
@@ -12562,11 +12572,12 @@ function acceptDPDPConsent() {
     el = document.createElement('div'); el.id = 'tm-tedit';
     el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px';
     el.addEventListener('click', function (e) { if (e.target === el) el.remove(); });
-    el.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:440px"><b>Edit task</b><p style="font-size:12px;color:var(--muted);margin:4px 0 8px">Fix what the voice caught wrong. ' + esc(who(t.assigned_to)) + ' sees the change.</p>' +
+    el.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:440px"><b>Edit task</b><p style="font-size:12px;color:var(--muted);margin:4px 0 8px">Fix what the voice caught wrong. <span class="tte-who" data-id="' + t.id + '">' + esc(who(t.assigned_to)) + '</span> sees the change.</p>' +
+      (mayGive(t) ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:14px"><span style="min-width:0;overflow-wrap:anywhere">For <b class="tte-who" data-id="' + t.id + '">' + esc(who(t.assigned_to)) + '</b></span><button class="btn btn-secondary btn-sm" style="flex:none;min-height:40px" onclick="teamGive(\'' + t.id + '\')">🔁 Change person</button></div>' : '') +
        '<input id="tte-t" maxlength="200" value="' + esc(t.title) + '" style="' + IN + 'padding:10px;font-size:14px;margin-bottom:6px">' +
       '<div style="display:flex;gap:6px;margin-bottom:6px"><input id="tte-d" type="date" value="' + esc(t.due_date || '') + '" style="' + IN + 'padding:10px;font-size:14px"><input id="tte-h" type="time" value="' + esc(t.due_time || '') + '" style="' + IN + 'padding:10px;font-size:14px"></div>' +
       '<input id="tte-a" maxlength="1000" placeholder="Notes (optional)" value="' + esc(t.agenda || '') + '" style="' + IN + 'padding:10px;font-size:14px;margin-bottom:' + (T.role === 'admin' ? 6 : 10) + 'px">' +
-      (T.role === 'admin' ? repSel('tte-r', t.repeat) + '<div style="font-size:12px;color:var(--muted);margin:4px 0 10px">When it is finished, the next one is created for ' + esc(who(t.assigned_to)) + '.</div>' : (t.repeat ? '<div style="font-size:12px;color:var(--muted);margin-bottom:10px">↻ Repeats ' + _repeatLabel(t.repeat) + '. Only the host or an admin can change that.</div>' : '')) +
+      (T.role === 'admin' ? repSel('tte-r', t.repeat) + '<div style="font-size:12px;color:var(--muted);margin:4px 0 10px">When it is finished, the next one is created for <span class="tte-who" data-id="' + t.id + '">' + esc(who(t.assigned_to)) + '</span>.</div>' : (t.repeat ? '<div style="font-size:12px;color:var(--muted);margin-bottom:10px">↻ Repeats ' + _repeatLabel(t.repeat) + '. Only the host or an admin can change that.</div>' : '')) +
       '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-secondary" onclick="document.getElementById(\'tm-tedit\').remove()">Cancel</button><button class="btn btn-primary" onclick="teamEditTaskSave(\'' + id + '\')">Save</button></div></div>';
     document.body.appendChild(el);
   };
@@ -12779,7 +12790,7 @@ function acceptDPDPConsent() {
         h += '<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border)">' +
           '<div style="flex:1;min-width:0;cursor:pointer" onclick="teamExpand(\'' + t.id + '\')"><div style="font-weight:600;font-size:14px;' + (T.exp === t.id ? '' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;') + (done ? 'text-decoration:line-through;opacity:.6' : '') + '">' + esc(t.title) + '</div>' +
           (t.agenda ? '<div style="font-size:12px;margin-top:2px">' + esc(t.agenda) + '</div>' : '') +
-          (T.exp === t.id ? '<div style="font-size:12px;color:var(--muted);margin-top:6px">Assigned by <b>' + esc(who(t.assigned_by)) + '</b> to <b>' + esc(who(t.assigned_to)) + '</b>' + (t.created_at ? ' · ' + new Date(t.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + (t.done_at ? '<br>✅ Marked done' + (t.done_by ? ' by <b>' + esc(who(t.done_by)) + '</b>' : '') + ' · ' + new Date(t.done_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + ((function () { var d = dueAt(t); return d && Date.parse(t.done_at) > d ? ' · <span style="color:#f59e0b">⏱ Done late by ' + lateTxt(Date.parse(t.done_at) - d) + '</span>' : ''; })()) : '') + '</div>' + (canTick ? '<button class="btn ' + (done ? 'btn-secondary' : 'btn-primary') + ' btn-sm" style="margin-top:8px" onclick="event.stopPropagation();teamToggle(\'' + t.id + '\',' + (!done) + ')">' + (done ? '↩ Reopen' : '✓ Mark as done') + '</button>' : '') : '') +
+          (T.exp === t.id ? '<div style="font-size:12px;color:var(--muted);margin-top:6px">Assigned by <b>' + esc(who(t.assigned_by)) + '</b> to <b>' + esc(who(t.assigned_to)) + '</b>' + (t.created_at ? ' · ' + new Date(t.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + (t.done_at ? '<br>✅ Marked done' + (t.done_by ? ' by <b>' + esc(who(t.done_by)) + '</b>' : '') + ' · ' + new Date(t.done_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + ((function () { var d = dueAt(t); return d && Date.parse(t.done_at) > d ? ' · <span style="color:#f59e0b">⏱ Done late by ' + lateTxt(Date.parse(t.done_at) - d) + '</span>' : ''; })()) : '') + '</div>' + (mayGive(t) && !_lf[t.id] ? '<button class="btn btn-secondary btn-sm" style="margin:8px 8px 0 0;min-height:40px" onclick="event.stopPropagation();teamGive(\'' + t.id + '\')">🔁 Give to someone else</button>' : '') + (canTick ? '<button class="btn ' + (done ? 'btn-secondary' : 'btn-primary') + ' btn-sm" style="margin-top:8px" onclick="event.stopPropagation();teamToggle(\'' + t.id + '\',' + (!done) + ')">' + (done ? '↩ Reopen' : '✓ Mark as done') + '</button>' : '') : '') +
           '<div style="font-size:11px;color:var(--muted);margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
           (t.assigned_to === uid ? '<span>from ' + esc(who(t.assigned_by)) + '</span>' : '<span>→ ' + esc(who(t.assigned_to)) + '</span>') +
           (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
@@ -12805,6 +12816,7 @@ function acceptDPDPConsent() {
           (m.user_id === uid && T.myQuiet ? chip('🌙 Your quiet hours ' + hr12(T.myQuiet.f) + ' to ' + hr12(T.myQuiet.t), '#6366f1') : '') +
           (m.status === 'active' && m.user_id !== uid && m.muted_until && Date.parse(m.muted_until) > Date.now() ? chip('🔕 Muted until ' + new Date(m.muted_until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), '#f59e0b') : '') +
           (m.status === 'active' && m.user_id !== uid && T.pushIds && !T.pushIds[m.user_id] ? chip('🔕 No alerts', '#ef4444') + (m.phone ? '<a aria-label="Nudge on WhatsApp" href="https://wa.me/' + esc(waNum(m.phone)) + '?text=' + encodeURIComponent('Hi ' + nm(m) + ', please open Zyps Task Pro → Team Bubble and tap “Turn on notifications” so you get my tasks instantly.') + '" target="_blank" rel="noopener" style="font-size:15px;text-decoration:none">💬</a>' : '') : '') +
+          (m.status === 'active' && openOf(m.user_id).length && active().length > 1 ? '<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:4px 8px" aria-label="Give open tasks of ' + esc(nm(m)) + ' to someone else" onclick="teamGive(\'\',\'' + m.user_id + '\')">🔁 Give tasks (' + openOf(m.user_id).length + ')</button>' : '') +
           (host ? '<button aria-label="Edit member" onclick="teamEditMember(\'' + m.id + '\')" style="background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer">✏️</button>' : '') +
           (host && m.status === 'active' && m.user_id !== uid ? '<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:4px 8px" onclick="teamSetRole(\'' + m.id + '\',\'' + (m.role === 'admin' ? 'member' : 'admin') + '\')">' + (m.role === 'admin' ? 'Remove admin' : 'Make admin') + '</button>' : '') +
           (admin && m.user_id !== uid && (host || m.role === 'member') ? '<button aria-label="Remove" onclick="teamRemove(\'' + m.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">✕</button>' : '') + '</div>';
@@ -14067,7 +14079,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     try {
       var r = await S().api('/functions/v1/delete-account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'DELETE' }) });
       var j = {}; try { j = await r.json(); } catch (e) {}
-      if (j.error === 'host_has_members') return note('You host a team that still has other people. Open Team, People, and remove them or tap Delete team. Then try again.', 'error');
+      if (j.error === 'host_has_members') return note('You host a team that still has other people. Open Team, More, People and invites, and remove them or tap Delete team. Then try again.', 'error');
       if (!r.ok) return note('Could not delete (' + (j.error || r.status) + '). Email zypsapp@gmail.com and we will do it within 30 days.', 'error');
       ['dcp_sb_session', 'dcp_cloud_linked', 'dcp_team_id'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
       alert('Your account and cloud data are deleted.');
