@@ -4112,10 +4112,19 @@ async function cpPress(d) {
 }
 function cpClear() { if (!_cp || _cp.busy || !_cp.buf.length) return; _cp.buf = _cp.buf.slice(0, -1); cpUI(null); }
 // save a new PIN and make sure it really was saved
+// tells the server only whether this device has a PIN, never the PIN itself
+function pinReport(now) {
+  try {
+    if (!(window.__sb && __sb.sess && __sb.sess())) return;
+    var id = localStorage.getItem('dcp_dev_id'); if (!/^[0-9a-f-]{36}$/.test(id || '')) { id = crypto.randomUUID ? crypto.randomUUID() : ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, function (c) { return (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16); }); safeSave('dcp_dev_id', id); }
+    var has = !pinNeedsSetup(), k = __sb.sess().uid + '|' + has + '|' + todayStr(); if (!now && localStorage.getItem('dcp_pin_rep') === k) return;
+    __sb.api('/rest/v1/rpc/report_device', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_device: id, p_pin: has }) }).then(function (r) { if (r.ok) safeSave('dcp_pin_rep', k); }).catch(function () {});
+  } catch (e) {}
+}
 async function pinStore(p) {
   var h = await hashPIN(p); safeSave('dcp_pin_hash', h);
   if (localStorage.getItem('dcp_pin_hash') !== h) throw new Error('storage');
-  localStorage.removeItem('dcp_pin'); window._pinResetOk = false; _pinSuccess();
+  localStorage.removeItem('dcp_pin'); window._pinResetOk = false; _pinSuccess(); pinReport(true);
 }
 // Settings: "Set PIN" when there is none yet, "Change PIN" otherwise
 function pinRowUI() {
@@ -4442,13 +4451,14 @@ function taskCard(t, showDate) {
         ${statusBadge(t.status)}
         ${t.priority === 'High' ? '<span style="font-size:10px;background:rgba(239,68,68,.15);color:var(--danger);padding:2px 7px;border-radius:20px;font-weight:700">HIGH</span>' : ''}
         ${late ? '<span style="font-size:10px;color:var(--danger);font-weight:700">OVERDUE</span>' : ''}
+        ${t.teamTaskId && !isDone && window.teamRepeat && teamRepeat(t.teamTaskId) ? '<span style="font-size:11px;color:var(--muted)">↻ ' + _repeatLabel(teamRepeat(t.teamTaskId).r) + '</span>' : ''}
       </div>
       ${more ? `<div class="tcard-more">${more}</div>` : ''}
       <div class="tcard-actions">
         <button class="btn btn-done btn-sm ${isDone ? 'undo' : ''}" onclick="quickDone(${realIdx})">${isDone ? '↩ Reopen' : '✓ Mark done'}</button>
         ${isDone ? '' : `<button class="btn btn-secondary btn-sm" onclick="snoozeTask(${realIdx})">⏰ Snooze</button>`}
         ${t.teamTaskId ? (()=>{ const c = window.teamCm ? teamCm(t.teamTaskId) : {n:0,u:0}; return isDone ? (c.n ? `<button class="btn btn-secondary btn-sm" onclick="teamReply('${esc(t.teamTaskId)}')">💬 Read replies (${c.n})${c.u ? ' 🔴' : ''}</button>` : '') : `<button class="btn btn-secondary btn-sm" onclick="teamReply('${esc(t.teamTaskId)}')">💬 Reply${c.n ? ' (' + c.n + ')' : ''}${c.u ? ' 🔴' : ''}</button>`; })() : ''}
-        <button class="btn btn-secondary btn-sm" onclick="repeatTask(${realIdx})">🔁 ${({daily:'Daily',weekdays:'Weekdays',weekly:'Weekly',monthly:'Monthly'})[t.repeat]||'Repeat'}</button>
+        ${t.teamTaskId && !t.repeat ? '' : `<button class="btn btn-secondary btn-sm" onclick="repeatTask(${realIdx})">🔁 ${({daily:'Daily',weekdays:'Weekdays',weekly:'Weekly',monthly:'Monthly'})[t.repeat]||'Repeat'}</button>`}
         ${actions}
         ${t.teamTaskId && !(window.teamCanEdit && teamCanEdit(t.teamTaskId)) ? '' : `<button class="btn btn-secondary btn-sm" onclick="editTask(${realIdx})">✏️ Edit</button>`}
       </div>
@@ -4912,7 +4922,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 30Dec-C';
+var WW_BUILD = 'build 30Dec-D';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -8264,7 +8274,7 @@ var _hold = null;
 function holdFlush() { if (_hold) _hold.fin(true); }
 function holdSummary(k, who) {
   var what = [k.agenda, k.contact && String(k.agenda || '').toLowerCase().indexOf(String(k.contact).toLowerCase()) < 0 ? k.contact : ''].filter(Boolean).join(' — ');
-  var when = ''; try { if (k.date) when = new Date(k.date + 'T12:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }); if (k.time) { var p = k.time.split(':'), hh = +p[0]; when += (when ? ', ' : '') + (hh % 12 || 12) + ':' + p[1] + (hh < 12 ? ' am' : ' pm'); } } catch (e) {}
+  var when = ''; try { if (k.date) when = new Date(k.date + 'T12:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }); if (k.time) { var p = k.time.split(':'), hh = +p[0]; when += (when ? ', ' : '') + (hh % 12 || 12) + ':' + p[1] + (hh < 12 ? ' am' : ' pm'); } if (k.repeat && window._repeatLabel && _repeatLabel(k.repeat)) when += (when ? ', ' : '') + _repeatLabel(k.repeat); } catch (e) {}
   return { what: what, who: who || '', when: when };
 }
 function holdHeard(transcript, sm, commit) {
@@ -11534,8 +11544,9 @@ function acceptDPDPConsent() {
           rest('/rest/v1/team_messages?select=*&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=60'),
           rest('/rest/v1/team_task_comments?select=task_id,author_id,created_at&team_id=eq.' + T.teamId + '&order=created_at.desc&limit=500').catch(function () { return []; })
         ]);
-        T.members = all[0]; T.tasks = all[1]; T.msgs = all[2]; await readSync(); cmUnreadFrom(all[3]); T._cmRows = all[3];
+        T.members = all[0]; T.tasks = all[1]; T.msgs = all[2]; await readSync(); cmUnreadFrom(all[3]); if (chatOpen()) { markRead(); seenLoad(); }
         try { var ps = await rest('/rest/v1/rpc/team_push_status', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId }) }); T.pushIds = {}; (ps || []).forEach(function (x) { T.pushIds[typeof x === 'string' ? x : (x && x.team_push_status)] = 1; }); } catch (e) { T.pushIds = null; }
+        pinReport(); T.pins = null; if (T.owner === me()) { try { T.pins = {}; (await rest('/rest/v1/rpc/team_pin_status', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId }) }) || []).forEach(function (x) { T.pins[x.user_id] = x; }); } catch (e) { T.pins = null; } }
         T.quiet = 0; if (T.role !== 'member') { try { var qn = await rest('/rest/v1/rpc/team_quiet_count', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId }) }); T.quiet = typeof qn === 'number' ? qn : 0; } catch (e) {} }
         try {
           var qp = await rest('/rest/v1/user_prefs?select=quiet_from,quiet_to,tz&user_id=eq.' + me()), q0 = (qp && qp[0]) || {}, tzNow = null;
@@ -11546,7 +11557,7 @@ function acceptDPDPConsent() {
         if (!T._pushEnsured) { T._pushEnsured = 1; try { window.cloudEnablePush(true); } catch (e) {} }
         T.other = []; if (T.teams.length > 1) { try { T.other = await rest('/rest/v1/team_tasks?select=*&assigned_to=eq.' + me() + '&team_id=neq.' + T.teamId + '&status=neq.Done&order=created_at.desc&limit=100'); } catch (e) { T.other = []; } }
         try { var td = todayStr(), uid0 = me(), cnt = T.tasks.filter(function (t) { return t.assigned_to === uid0 && t.status !== 'Done' && t.due_date && t.due_date <= td; }).length + (T.other || []).filter(function (t) { return t.due_date && t.due_date <= td; }).length; localStorage.setItem('dcp_team_cnt', String(cnt)); localStorage.setItem('dcp_team_mute', cur.mutedUntil || ''); window.zypsBrand && zypsBrand(); } catch (e) {}
-        mirror(); markSeen(); badge();
+        mirror(); await tidyMirror(); markSeen(); badge();
       }
       T.err = '';
     } catch (e) { T.err = e.message; if (!quiet) note('Team: ' + e.message, 'error'); }
@@ -11582,6 +11593,22 @@ function acceptDPDPConsent() {
     if (changed) { try { safeSave('dcp_tasks', JSON.stringify(tasks)); renderToday(); renderAll(); renderStats(); } catch (e) {} }
   }
 
+  // open copies on this phone whose task is no longer in the lists above: deleted by the assigner, or finished on another device
+  async function tidyMirror() {
+    var have = {}; T.tasks.concat(T.other || []).forEach(function (t) { have[t.id] = 1; });
+    var q = tasks.filter(function (x) { return x.teamTaskId && x.status !== 'Done' && !have[x.teamTaskId]; }).slice(0, 80); if (!q.length) return;
+    var rows; try { rows = await rest('/rest/v1/team_tasks?select=id,status&id=in.(' + q.map(function (x) { return x.teamTaskId; }).join(',') + ')'); } catch (e) { return; }
+    if (!Array.isArray(rows)) return;
+    var st = {}; rows.forEach(function (r) { st[r.id] = r.status; }); var gone = {}, ch = false;
+    q.forEach(function (x) { if (!st[x.teamTaskId]) { gone[x.id] = 1; ch = true; } else if (st[x.teamTaskId] === 'Done') { known[x.teamTaskId] = 'Done'; x.status = 'Done'; ch = true; } });
+    if (!ch) return;
+    if (Object.keys(gone).length) {
+      for (var i = tasks.length - 1; i >= 0; i--) if (gone[tasks[i].id]) tasks.splice(i, 1);
+      try { if (alarms.some(function (a) { return gone[a.taskId]; })) { alarms = alarms.filter(function (a) { return !gone[a.taskId]; }); safeSave('dcp_alarms', JSON.stringify(alarms)); } } catch (e) {}
+    }
+    try { saveTasks(); renderToday(); renderAll(); renderStats(); } catch (e) {}
+  }
+
   // ticking a team task on the normal list updates the team
   window.teamAfterSave = async function () {
     if (!S() || !S().sess()) return;
@@ -11593,6 +11620,7 @@ function acceptDPDPConsent() {
         try {
           await rest('/rest/v1/rpc/set_team_task_status', { method: 'POST', headers: H, body: JSON.stringify({ p_id: t.teamTaskId, p_status: want }) });
           if (want === 'Done') notify(t.teamTaskId, 'done');
+          if (window.teamRepeat && teamRepeat(t.teamTaskId)) load(true); // the next one has just been made or taken back
         } catch (e) { known[t.teamTaskId] = want === 'Done' ? 'Pending' : 'Done'; note('Could not update team: ' + e.message, 'error'); }
       }
     }
@@ -11610,6 +11638,17 @@ function acceptDPDPConsent() {
   async function notify(id, ev, isMsg) {
     try { await S().api('/functions/v1/team-notify', { method: 'POST', headers: H, body: JSON.stringify(ev === 'comment' ? { commentId: id, event: 'comment' } : isMsg ? { messageId: id, event: ev } : { taskId: id, event: ev }) }); } catch (e) {}
   }
+
+  // ── repeating team tasks (host and admins) ──
+  var ROPT = [['', 'Does not repeat'], ['daily', 'Every day'], ['weekdays', 'Every weekday (Mon to Fri)'], ['weekly', 'Every week'], ['monthly', 'Every month']];
+  function repSel(id, v) { return '<select id="' + id + '" aria-label="Repeat" style="' + IN + 'padding:10px;font-size:14px">' + ROPT.map(function (o) { return '<option value="' + o[0] + '"' + ((v || '') === o[0] ? ' selected' : '') + '>' + (o[0] ? '↻ ' : '') + o[1] + '</option>'; }).join('') + '</select>'; }
+  function okRep(r) { return ['daily', 'weekdays', 'weekly', 'monthly'].indexOf(r) >= 0 ? r : ''; }
+  async function setRep(ids, r) {
+    var bad = 0; for (var i = 0; i < ids.length; i++) { try { await rest('/rest/v1/rpc/set_team_task_repeat', { method: 'POST', headers: H, body: JSON.stringify({ p_id: ids[i], p_repeat: r || '' }) }); } catch (e) { bad++; } }
+    if (bad) note('The task is saved, but the repeat could not be set. Open Edit and try again.', 'error'); return !bad;
+  }
+  // repeat of a team task: {r, day, live} (live = a next one will still be made from this task)
+  window.teamRepeat = function (id) { var t = (T.tasks || []).concat(T.other || []).filter(function (x) { return x.id === id; })[0]; return t && t.repeat ? { r: t.repeat, day: t.repeat_day || 0, live: !t.next_id } : null; };
 
   // ── actions ──
   window.teamCreate = async function () {
@@ -11725,7 +11764,8 @@ function acceptDPDPConsent() {
     var go = $('tm-go'); if (go) { go.disabled = true; }
     try {
       var r = await rest('/rest/v1/team_tasks', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify(rows) });
-      note(ids.length > 1 ? 'Task assigned to ' + ids.length + ' people' : 'Task assigned', 'success');
+      var rp = okRep(($('tm-rep') || {}).value); if (rp && r && r.length) await setRep(r.map(function (t) { return t.id; }), rp);
+      note((ids.length > 1 ? 'Task assigned to ' + ids.length + ' people' : 'Task assigned') + (rp ? ', ' + _repeatLabel(rp) : ''), 'success'); if ($('tm-rep')) $('tm-rep').value = '';
       ['tm-title', 'tm-agenda', 'tm-date', 'tm-time'].forEach(function (i) { $(i).value = ''; }); $('tm-high').checked = false; T.sel = {};
       var quiet = 0;
       (r || []).forEach(function (t) { notify(t.id, 'assigned'); try { afterAssign(t); } catch (e) {} if (T.pushIds && t.assigned_to && !T.pushIds[t.assigned_to]) quiet++; });
@@ -11743,7 +11783,8 @@ function acceptDPDPConsent() {
     } catch (e) { note(e.message, 'error'); }
   };
   window.teamDelete = async function (id) {
-    if (!confirm('Delete this task for everyone?')) return;
+    var dt0 = (T.tasks || []).filter(function (x) { return x.id === id; })[0];
+    if (!confirm(dt0 && dt0.repeat && dt0.status !== 'Done' ? 'Delete this task for everyone? It repeats ' + _repeatLabel(dt0.repeat) + ', and that stops too.' : 'Delete this task for everyone?')) return;
     try { await rest('/rest/v1/team_tasks?id=eq.' + id, { method: 'DELETE' }); await load(true); } catch (e) { note(e.message, 'error'); }
   };
   window.teamLeave = async function () {
@@ -11769,9 +11810,10 @@ function acceptDPDPConsent() {
     if (exact.length) return exact;
     return pool.filter(function (m) { var n = norm(nm(m)); return n.split(' ')[0] === q || n.indexOf(q) === 0 || n.split(' ').indexOf(q) >= 0; });
   }
-  async function createFor(m, title, agenda, date, time, high) {
+  async function createFor(m, title, agenda, date, time, high, rpt) {
     var row = { team_id: T.teamId, assigned_by: me(), assigned_to: m.user_id, title: title, agenda: agenda || null, due_date: date || null, due_time: time || null, priority: high ? 'High' : 'Normal' };
     var r = await rest('/rest/v1/team_tasks', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify(row) });
+    if (r && r[0] && okRep(rpt) && T.role === 'admin') await setRep([r[0].id], okRep(rpt));
     if (r && r[0]) { notify(r[0].id, 'assigned'); try { afterAssign(r[0]); } catch (e) {} try { if (T.pushIds && r[0].assigned_to && !T.pushIds[r[0].assigned_to]) note('Assigned — but they have not turned on alerts yet, so ask them to open the app.', 'info'); } catch (e) {} }
     load(true);
     return r && r[0];
@@ -11805,7 +11847,7 @@ function acceptDPDPConsent() {
     var ex = exceptNames(transcript || title), skipped = [];
     if (ex.length) { ex.forEach(function (w) { var r = resolve(w); if (r.length) { r.forEach(function (m) { skipped.push(nm(m)); }); ppl = ppl.filter(function (m) { return r.indexOf(m) < 0; }); } }); title = title.replace(/^.*?\b(?:except|but not|excluding|apart from|other than|without)\s+[a-z\u0900-\u097f .,'&-]+?\s+(?=(?:to|saying|that)\b)/i, '').replace(/^(?:to|saying|that)\s+/i, '').trim() || title; }
     if (!ppl.length) { note('There is nobody else in your team yet', 'error'); return true; }
-    var ok = 0; for (var i = 0; i < ppl.length; i++) { try { await createFor(ppl[i], title.slice(0, 200), spokenDetail(title, transcript), dt.date, dt.time, false); ok++; } catch (e) {} }
+    var ok = 0; for (var i = 0; i < ppl.length; i++) { try { await createFor(ppl[i], title.slice(0, 200), spokenDetail(title, transcript), dt.date, dt.time, false, k && k.repeat); ok++; } catch (e) {} }
     note('\u2705 Assigned to ' + (skipped.length ? 'everyone except ' + skipped.join(', ') : 'everyone') + ' (' + ok + ' ' + (ok === 1 ? 'person' : 'people') + ')', ok ? 'success' : 'error'); try { showHeard(transcript || title); } catch (e) {}
     try { _speak(readBack('assign', { what: title, who: 'everyone', when: spokenWhen(dt.date, dt.time, __hiOf(title)) })); } catch (e) {}
     return true;
@@ -11818,8 +11860,8 @@ function acceptDPDPConsent() {
       var list = resolve(k.assignee);
       var title = (k.agenda || transcript || '').trim() + (k.contact && (k.agenda || '').toLowerCase().indexOf(String(k.contact).toLowerCase()) < 0 ? ' — ' + k.contact : '');
       var go = async function (m) {
-        await createFor(m, title.slice(0, 200), spokenDetail(title, transcript), k.date, k.time, false);
-        note('✅ Assigned to ' + nm(m), 'success'); try { showHeard(transcript); } catch (e) {} try { _speak(readBack('assign', { what: title, who: nm(m), when: spokenWhen(k.date, k.time, __hiOf(title)) })); } catch (e) {}
+        await createFor(m, title.slice(0, 200), spokenDetail(title, transcript), k.date, k.time, false, k.repeat);
+        note('✅ Assigned to ' + nm(m) + (okRep(k.repeat) ? (T.role === 'admin' ? ', ' + _repeatLabel(k.repeat) : '. Only the host or an admin can make it repeat.') : ''), 'success'); try { showHeard(transcript); } catch (e) {} try { _speak(readBack('assign', { what: title, who: nm(m), when: spokenWhen(k.date, k.time, __hiOf(title)) })); } catch (e) {}
       };
       if (list.length === 1) await go(list[0]);
       else if (list.length > 1) pick(list, function (m) { go(m).catch(function (e) { note(e.message, 'error'); }); });
@@ -11855,7 +11897,7 @@ function acceptDPDPConsent() {
     if (!k) { try { dt = parseNaturalDateTime(transcript) || dt; } catch (e) {} }
     try { _speak(readBack('askwho', { what: title.slice(0, 80) })); } catch (e) {}
     pick(active(), function (m) {
-      createFor(m, title.slice(0, 200), spokenDetail(title, transcript), dt.date, dt.time, false)
+      createFor(m, title.slice(0, 200), spokenDetail(title, transcript), dt.date, dt.time, false, k && k.repeat)
         .then(function () { note('✅ Assigned to ' + nm(m), 'success'); try { _speak(readBack('assign', { what: title.slice(0, 120), who: nm(m), when: spokenWhen(dt.date, dt.time, __hiOf(title)) })); } catch (e) {} })
         .catch(function (e) { note('Could not assign: ' + e.message, 'error'); });
     });
@@ -11895,6 +11937,42 @@ function acceptDPDPConsent() {
   };
 
 
+  // ── who has no PIN yet (host only) ──
+  function noPin(uid) { return active().filter(function (m) { return m.user_id !== uid && T.pins && T.pins[m.user_id] && T.pins[m.user_id].no_pin > 0; }); }
+  function pinHtml(uid) {
+    if (!T.pins) return ''; var a = noPin(uid), un = active().filter(function (m) { return m.user_id !== uid && !T.pins[m.user_id]; }), asked = false; try { asked = localStorage.getItem('dcp_team_pinask_' + T.teamId) === todayStr(); } catch (e) {}
+    if (!a.length && !un.length) return active().length > 1 ? '<div id="tm-pins" style="font-size:13px;color:var(--muted);margin:8px 0">🔐 Everyone has set a PIN.</div>' : '';
+    return '<div id="tm-pins" style="border:1px solid ' + (a.length ? '#f59e0b' : 'var(--border)') + ';border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px;line-height:1.5">' +
+      (a.length ? '<b>🔓 No PIN yet:</b> ' + a.map(function (m) { return esc(nm(m)); }).join(', ') + '<div style="margin-top:8px"><button class="btn btn-secondary btn-sm" style="min-height:40px" ' + (asked ? 'disabled' : 'onclick="teamPinAsk()"') + '>' + (asked ? 'Asked today' : 'Ask ' + (a.length === 1 ? esc(nm(a[0]).split(' ')[0]) : 'them') + ' to set a PIN') + '</button></div>' : '') +
+      (un.length ? '<div style="color:var(--muted);margin-top:' + (a.length ? 8 : 0) + 'px">Not known yet: ' + un.map(function (m) { return esc(nm(m)); }).join(', ') + '. It shows after they open the updated app once.</div>' : '') + '</div>';
+  }
+  window.teamPinAsk = async function () {
+    var a = noPin(me()); if (!a.length) return;
+    try {
+      var r = await rest('/rest/v1/team_messages', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify(a.map(function (m) { return { team_id: T.teamId, sender_id: me(), to_user: m.user_id, body: '🔐 Please set a PIN in Zyps Task Pro, so nobody else can open our tasks on your phone. Go to Settings, then Security, then Set PIN.' }; })) });
+      (r || []).forEach(function (x) { notify(x.id, 'message', true); }); try { localStorage.setItem('dcp_team_pinask_' + T.teamId, todayStr()); } catch (e) {}
+      note('Message sent to ' + a.length + (a.length === 1 ? ' person' : ' people'), 'success'); load(true);
+    } catch (e) { note('Could not send: ' + e.message, 'error'); }
+  };
+
+  // ── seen by (my own messages) ──
+  function chatOpen() { var p = document.getElementById('page-team2'), a = document.getElementById('app'); return !document.hidden && T.sec === 'chat' && !!p && p.classList.contains('active') && !!a && getComputedStyle(a).display !== 'none'; }
+  function seenHtml(m) {
+    if (m.sender_id !== me()) return '';
+    var S0 = T.seen || {}, got = {}; m._ids.forEach(function (i) { (S0[i] || []).forEach(function (u) { got[u] = 1; }); });
+    var to = m.to_user ? m._to : active().map(function (x) { return x.user_id; }).filter(function (u) { return u !== me(); }); if (!to.length) return '';
+    var yes = to.filter(function (u) { return got[u]; }), no = to.filter(function (u) { return !got[u]; }), k = m._ids[0], open = (T.openSeen || {})[k], st = 'background:none;border:none;color:inherit;opacity:.85;font:500 11px Sora,sans-serif;padding:6px 0;min-height:28px';
+    if (to.length === 1) return '<span style="' + st + '">' + (yes.length ? '✓✓ Seen' : '✓ Sent') + '</span>';
+    return '<button type="button" aria-expanded="' + !!open + '" onclick="teamSeenToggle(\'' + k + '\')" style="' + st + ';cursor:pointer;text-decoration:underline">' + (yes.length === to.length ? '✓✓ Seen by all ' + to.length : 'Seen by ' + yes.length + ' of ' + to.length) + '</button>' +
+      (open ? '<div style="font-size:12px;line-height:1.5;opacity:.95;padding-bottom:4px">' + (yes.length ? 'Seen: ' + yes.map(function (u) { return esc(who(u)); }).join(', ') : '') + (yes.length && no.length ? '<br>' : '') + (no.length ? 'Not yet: ' + no.map(function (u) { return esc(who(u)); }).join(', ') : '') + '</div>' : '');
+  }
+  function paintSeen() { document.querySelectorAll('#team2-body .tm-seen').forEach(function (e) { var ids = e.getAttribute('data-ids').split(','), ms = (T.msgs || []).filter(function (m) { return ids.indexOf(m.id) >= 0; }); if (!ms.length) return; var h = seenHtml({ sender_id: ms[0].sender_id, to_user: ms[0].to_user, _ids: ids, _to: ms.map(function (m) { return m.to_user; }) }); if (e.innerHTML !== h) e.innerHTML = h; }); }
+  window.teamSeenToggle = function (k) { T.openSeen = T.openSeen || {}; T.openSeen[k] = !T.openSeen[k]; paintSeen(); };
+  async function seenLoad() {
+    var team = T.teamId; if (!team || !(T.msgs || []).some(function (m) { return m.sender_id === me(); })) return;
+    try { var r = await rest('/rest/v1/rpc/team_chat_seen', { method: 'POST', headers: H, body: JSON.stringify({ p_team: team }) }); if (T.teamId !== team) return; T.seen = {}; (r || []).forEach(function (x) { T.seen[x.message_id] = x.seen || []; }); paintSeen(); } catch (e) {}
+  }
+
   // ── messages ──
   function lastRead() { return +(localStorage.getItem('dcp_msg_read_' + T.teamId) || 0); }
   function unread() { var uid = me(), lr = lastRead(); return T.msgs.filter(function (m) { return m.sender_id !== uid && Date.parse(m.created_at) > lr; }).length; }
@@ -11909,12 +11987,12 @@ function acceptDPDPConsent() {
     return { inTeam: inT, unread: (T.teamId ? unread() : 0), replies: c, role: T.role, host: !!T.teamId && T.owner === me(), multi: (T.teams || []).length > 1, sec: T.sec || 'tasks', ready: !!T.ready, name: T.team || '', own: (T.teams || []).filter(function (x) { return x.owner === me(); }).map(function (x) { return { id: x.id, name: x.name }; }) };
   };
   window.teamFocusInvite = function () { var e = document.getElementById('tm-emails'); if (e) { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(function () { try { e.focus(); } catch (x) {} }, 350); } else note('Only admins can add members', 'info'); };
-  window.teamSec = function (sec) { T.sec = sec; if (sec === 'chat') markRead(); render(); document.dispatchEvent(new Event('team-state')); try { window.scrollTo(0, 0); } catch (e) {} };
+  window.teamSec = function (sec) { T.sec = sec; if (sec === 'chat') { markRead(); seenLoad(); } render(); document.dispatchEvent(new Event('team-state')); try { window.scrollTo(0, 0); } catch (e) {} };
   window.teamAssignOpen = function () { T.sec = 'tasks'; T.assignOpen = true; render(); document.dispatchEvent(new Event('team-state')); try { window.scrollTo(0, 0); var t = $('tm-title'); if (t) t.focus(); } catch (e) {} };
   window.teamAssignClose = function () { T.assignOpen = false; render(); };
   function waNum(p) { var d = String(p || '').replace(/[^0-9]/g, ''); if (d.length === 10) d = '91' + d; return d; }
   window.teamFilter = function (f) { T.tf = f; render(); };
-  function markRead() { if (T.teamId) { try { localStorage.setItem('dcp_msg_read_' + T.teamId, String(Date.now())); } catch (e) {} if (T.rs || T.ready) readSoon(); } badge(); }
+  function markRead() { if (T.teamId) { try { localStorage.setItem('dcp_msg_read_' + T.teamId, String(Math.max(Date.now(), Date.parse(((T.msgs || [])[0] || {}).created_at) || 0))); } catch (e) {} if (T.rs || T.ready) readSoon(); } badge(); }
   function replyBar() {
     if (!T.replyTo) return '';
     var m = (T.msgs || []).filter(function (x) { return x.id === T.replyTo; })[0]; if (!m) return '';
@@ -12079,7 +12157,8 @@ function acceptDPDPConsent() {
       h += '<div style="display:flex;' + (mine ? 'justify-content:flex-end' : '') + ';margin:6px 0"><div style="max-width:85%;background:' + (mine ? 'var(--accent)' : 'var(--surface)') + ';color:' + (mine ? '#fff' : 'var(--text)') + ';border-radius:14px;padding:8px 12px;font-size:14px;word-break:break-word">' +
         '<div style="font-size:10px;opacity:.75;margin-bottom:2px">' + (mine ? 'You' : esc(who(m.sender_id))) + (m.to_user ? (mine ? ' → ' + m._to.map(function (u) { return esc(who(u)); }).join(', ') : (m._to.length > 1 ? ' · to you and ' + (m._to.length - 1) + ' more' : '')) : ' · 📣 everyone') + ' · ' + dt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>' + quoteHtml(m, mine) + '<div onclick="this.style.webkitLineClamp=this.style.webkitLineClamp?\'\':3" style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;cursor:pointer;white-space:pre-wrap;word-break:break-word">' + esc(m.body) + '</div>' + (!mine && (!m.to_user || m.to_user === uid) ? '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + ['👍 On it', '✅ Done', '⏳ Need 1 hour', '📞 Call me'].map(function (q) { return '<button onclick="teamQuick(\'' + m.sender_id + '\',this)" data-q="' + q + '" style="font-size:11px;padding:3px 9px;border-radius:14px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer">' + q + '</button>'; }).join('') + '</div>' : '') +
         ' <button aria-label="Reply" onclick="teamMsgReply(\'' + m.id + '\')" style="background:none;border:none;color:inherit;opacity:.85;cursor:pointer;font-size:12px;padding:6px">↩ Reply</button>' +
-        ((mine || admin) ? ' <button aria-label="Delete message" onclick="teamDelMsg(\'' + m._ids.join(',') + '\')" style="background:none;border:none;color:inherit;opacity:.6;cursor:pointer;font-size:12px">🗑️</button>' : '') + '</div></div>' + thr;
+        ((mine || admin) ? ' <button aria-label="Delete message" onclick="teamDelMsg(\'' + m._ids.join(',') + '\')" style="background:none;border:none;color:inherit;opacity:.6;cursor:pointer;font-size:12px">🗑️</button>' : '') +
+        (mine ? ' <div class="tm-seen" data-ids="' + m._ids.join(',') + '" style="text-align:right">' + seenHtml(m) + '</div>' : '') + '</div></div>' + thr;
     });
     return h;
   }
@@ -12158,6 +12237,7 @@ function acceptDPDPConsent() {
     if (ch.title) p.push('name “' + esc(ch.title[0]) + '” → “' + esc(ch.title[1]) + '”');
     if (ch.date) p.push('date ' + esc(q(ch.date[0])) + ' → ' + esc(q(ch.date[1])));
     if (ch.time) p.push('time ' + esc(q(ch.time[0])) + ' → ' + esc(q(ch.time[1])));
+    if (ch.repeat) p.push('repeat to ' + (ch.repeat[1] ? _repeatLabel(ch.repeat[1]) : 'none'));
     return '<div style="text-align:center;margin:8px 0;font-size:11px;color:var(--muted)">✏️ ' + esc(who(c.editor_id)) + ' changed ' + p.join(', ') + ' · ' + new Date(c.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>';
   }
   function cmBubble(c) {
@@ -12323,9 +12403,10 @@ function acceptDPDPConsent() {
     el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px';
     el.addEventListener('click', function (e) { if (e.target === el) el.remove(); });
     el.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:440px"><b>Edit task</b><p style="font-size:12px;color:var(--muted);margin:4px 0 8px">Fix what the voice caught wrong. ' + esc(who(t.assigned_to)) + ' sees the change.</p>' +
-      '<input id="tte-t" maxlength="300" value="' + esc(t.title) + '" style="' + IN + 'padding:10px;font-size:14px;margin-bottom:6px">' +
+       '<input id="tte-t" maxlength="200" value="' + esc(t.title) + '" style="' + IN + 'padding:10px;font-size:14px;margin-bottom:6px">' +
       '<div style="display:flex;gap:6px;margin-bottom:6px"><input id="tte-d" type="date" value="' + esc(t.due_date || '') + '" style="' + IN + 'padding:10px;font-size:14px"><input id="tte-h" type="time" value="' + esc(t.due_time || '') + '" style="' + IN + 'padding:10px;font-size:14px"></div>' +
-      '<input id="tte-a" maxlength="1000" placeholder="Notes (optional)" value="' + esc(t.agenda || '') + '" style="' + IN + 'padding:10px;font-size:14px;margin-bottom:10px">' +
+      '<input id="tte-a" maxlength="1000" placeholder="Notes (optional)" value="' + esc(t.agenda || '') + '" style="' + IN + 'padding:10px;font-size:14px;margin-bottom:' + (T.role === 'admin' ? 6 : 10) + 'px">' +
+      (T.role === 'admin' ? repSel('tte-r', t.repeat) + '<div style="font-size:12px;color:var(--muted);margin:4px 0 10px">When it is finished, the next one is created for ' + esc(who(t.assigned_to)) + '.</div>' : (t.repeat ? '<div style="font-size:12px;color:var(--muted);margin-bottom:10px">↻ Repeats ' + _repeatLabel(t.repeat) + '. Only the host or an admin can change that.</div>' : '')) +
       '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-secondary" onclick="document.getElementById(\'tm-tedit\').remove()">Cancel</button><button class="btn btn-primary" onclick="teamEditTaskSave(\'' + id + '\')">Save</button></div></div>';
     document.body.appendChild(el);
   };
@@ -12336,6 +12417,7 @@ function acceptDPDPConsent() {
       var old = (T.tasks || []).filter(function (x) { return x.id === id; })[0] || {};
       await rest('/rest/v1/rpc/edit_team_task', { method: 'POST', headers: H, body: JSON.stringify({ p_id: id, p_title: title, p_due: v('tte-d') || null, p_time: v('tte-h') || '', p_agenda: v('tte-a') }) });
       if (old.title !== title || (old.due_date || '') !== v('tte-d') || (old.due_time || '') !== v('tte-h')) notify(id, 'edited');
+      if ($('tte-r') && ($('tte-r').value || '') !== (old.repeat || '')) await setRep([id], $('tte-r').value);
       var el = document.getElementById('tm-tedit'); if (el) el.remove();
       note('Task updated', 'success'); await load(true);
     } catch (e) { note('Could not update: ' + e.message, 'error'); }
@@ -12345,7 +12427,7 @@ function acceptDPDPConsent() {
       var cm = await rest('/rest/v1/team_task_comments?select=task_id,author_id,body,created_at&team_id=eq.' + T.teamId + '&order=created_at.asc&limit=5000');
       var by = {}; (cm || []).forEach(function (c) { (by[c.task_id] = by[c.task_id] || []).push(c); });
       var ed = {}; try { (await rest('/rest/v1/team_task_edits?select=task_id,editor_id,changes,created_at&team_id=eq.' + T.teamId + '&order=created_at.asc&limit=5000') || []).forEach(function (e) { (ed[e.task_id] = ed[e.task_id] || []).push(e); }); } catch (e) {}
-      var edTxt = function (list) { return (list || []).map(function (e) { var c = e.changes || {}, p = [], q = function (v) { return v == null || v === '' ? 'none' : v; }; if (c.title) p.push('name "' + c.title[0] + '" -> "' + c.title[1] + '"'); if (c.date) p.push('date ' + q(c.date[0]) + ' -> ' + q(c.date[1])); if (c.time) p.push('time ' + q(c.time[0]) + ' -> ' + q(c.time[1])); return fm(e.created_at) + ' ' + who(e.editor_id) + ': ' + p.join(', '); }).join(' | '); };
+      var edTxt = function (list) { return (list || []).map(function (e) { var c = e.changes || {}, p = [], q = function (v) { return v == null || v === '' ? 'none' : v; }; if (c.title) p.push('name "' + c.title[0] + '" -> "' + c.title[1] + '"'); if (c.date) p.push('date ' + q(c.date[0]) + ' -> ' + q(c.date[1])); if (c.time) p.push('time ' + q(c.time[0]) + ' -> ' + q(c.time[1])); if (c.repeat) p.push('repeat ' + q(c.repeat[0]) + ' -> ' + q(c.repeat[1])); return fm(e.created_at) + ' ' + who(e.editor_id) + ': ' + p.join(', '); }).join(' | '); };
       var q = function (v) { v = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
       var fm = function (v) { return v ? new Date(v).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; };
       var rows = [['Task', 'Assigned by', 'Assigned to', 'Created', 'Due', 'Priority', 'Status', 'Finished at', 'Acknowledged at', 'Acknowledged how', 'Replies', 'Last reply', 'Edits', 'Edit history']];
@@ -12510,6 +12592,7 @@ function acceptDPDPConsent() {
           '<input id="tm-title" style="' + IN + '" maxlength="200" placeholder="What needs to be done?">' +
           '<textarea id="tm-agenda" rows="2" style="' + IN + '" maxlength="1000" placeholder="Details (optional)"></textarea>' +
           '<div style="display:flex;gap:8px"><input id="tm-date" type="date" style="' + IN + '"><input id="tm-time" type="time" style="' + IN + '"></div>' +
+          (T.role === 'admin' ? '<label for="tm-rep" style="font-size:13px;color:var(--muted);margin-bottom:-4px">Repeat</label>' + repSel('tm-rep', '') : '') +
           '<label style="font-size:13px"><input id="tm-high" type="checkbox"> High priority</label>' +
           '<button id="tm-go" class="btn btn-primary" onclick="teamAssign()">Assign task</button></div></div>';
       }
@@ -12538,7 +12621,7 @@ function acceptDPDPConsent() {
           '<div style="font-size:11px;color:var(--muted);margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
           (t.assigned_to === uid ? '<span>from ' + esc(who(t.assigned_by)) + '</span>' : '<span>→ ' + esc(who(t.assigned_to)) + '</span>') +
           (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
-          (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + (t.edited_at && !done && t.assigned_by === uid && !t.seen_at ? chip('⏳ update not seen yet', '#f59e0b') : '') + (t.edited_at && !done ? chip('✏️ edited ' + new Date(t.edited_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }), '#64748b') : '') + '</div>' + threadHtml(t) + '</div>' +
+          (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + (t.repeat && !done ? chip('↻ ' + _repeatLabel(t.repeat), '#64748b') : '') + (t.edited_at && !done && t.assigned_by === uid && !t.seen_at ? chip('⏳ update not seen yet', '#f59e0b') : '') + (t.edited_at && !done ? chip('✏️ edited ' + new Date(t.edited_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }), '#64748b') : '') + '</div>' + threadHtml(t) + '</div>' +
           '<button aria-label="Replies"' + (done && !canReopen(t) && !(T.cc && T.cc[t.id]) ? ' disabled' : '') + ' onclick="teamReply(\'' + t.id + '\')" style="' + (done && !canReopen(t) && !(T.cc && T.cc[t.id]) ? 'opacity:.35;' : '') + 'background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;position:relative">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + (T.cu && T.cu[t.id] ? '<span style="position:absolute;top:0;right:-2px;width:9px;height:9px;border-radius:50%;background:#ef4444"></span>' : '') + '</button>' +
           ((!done && t.assigned_to !== uid && (t.assigned_by === uid || admin) && isLate(t)) ? '<button class="btn btn-secondary btn-sm" aria-label="Ping about overdue task" onclick="teamPing(\'' + t.id + '\')" style="font-size:11px;padding:3px 9px">🔔 Ping</button>' : '') +
           (((t.assigned_by === uid || admin) && !done) ? '<button aria-label="Edit task" onclick="teamEditTask(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer">✏️</button>' : '') +
@@ -12550,10 +12633,12 @@ function acceptDPDPConsent() {
       if (admin) h += '<div style="' + CARD + 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span style="font-size:13px">🔔 Keep reminding when a task is overdue</span><select aria-label="Overdue reminder interval" onchange="teamSetPing(this.value)" style="' + IN + 'width:auto;padding:8px 10px">' + [[0, 'Off'], [2, 'Every 2 hours'], [4, 'Every 4 hours'], [8, 'Every 8 hours'], [24, 'Once a day']].map(function (o) { return '<option value="' + o[0] + '"' + ((T.pingH || 0) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select><span style="font-size:11px;color:var(--muted);flex-basis:100%">Sent only between 9 am and 8 pm, until the task is done.</span></div>';
       if (host) h += '<div style="' + CARD + 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span style="font-size:13px">⏰ Remind the person before a task is due</span><select aria-label="Reminder lead time" onchange="teamSetLead(this.value)" style="' + IN + 'width:auto;padding:8px 10px">' + [5, 15, 30].map(function (n) { return '<option value="' + n + '"' + ((T.lead || 15) === n ? ' selected' : '') + '>' + n + ' minutes before</option>'; }).join('') + '</select></div>';
       h += '<div style="' + CARD + '"><div style="display:flex;align-items:center;justify-content:space-between"><b>People</b>' + (admin ? '<button class="btn btn-primary btn-sm" onclick="teamFocusInvite()">👤＋ Add member</button>' : '') + '</div>' + (host ? '<div style="margin:8px 0 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + (T.logo ? '<img src="' + T.logo + '" alt="" style="height:34px;max-width:90px;object-fit:contain;border-radius:6px;background:#fff">' : '') + '<button class="btn btn-secondary btn-sm" onclick="teamBrandSheet()">🎨 Team branding</button><button class="btn btn-secondary btn-sm" onclick="teamSwitch()">🏢 Teams</button></div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">' + adminInfo() + '</div>' : '');
+      if (host) h += pinHtml(uid);
       T.members.forEach(function (m) {
         h += '<div style="display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--border)"><div style="flex:none;width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
           '<div style="flex:1 1 calc(100% - 48px);min-width:0"><div style="font-size:14px;font-weight:600;word-break:break-word">' + esc(nm(m)) + (m.user_id === uid ? ' (you)' : '') + '</div><div style="font-size:11px;color:var(--muted);word-break:break-all">' + esc([m.title, m.email].filter(Boolean).join(' · ')) + '</div>' + (m.phone ? '<a href="tel:' + esc(String(m.phone).replace(/[^0-9+]/g, '')) + '" style="font-size:11px;color:var(--accent)">📞 ' + esc(m.phone) + '</a>' : '') + '</div>' +
           (m.user_id === T.owner ? chip('Host', '#a855f7') : (m.role === 'admin' ? chip('Admin', '#3b82f6') : '')) + (admin && m.status === 'active' && m.user_id !== T.owner ? chip(seenTxt(m.last_seen), m.last_seen && Date.now() - Date.parse(m.last_seen) < 3 * 864e5 ? '#22c55e' : '#ef4444') : '') + (m.status === 'invited' ? chip('Invited', '#f59e0b') + chip(m.invite_mailed_at ? '📧 Mailed ' + String(m.invite_mailed_at).slice(0, 10) : '📧 Not mailed', m.invite_mailed_at ? '#22c55e' : '#ef4444') + (admin ? '<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 8px" onclick="teamResend(\'' + m.id + '\')">💬 Resend link</button><button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 8px" onclick="teamResendMail(\'' + m.id + '\')">📧 Resend email</button>' : '') : '') +
+          (host && T.pins && T.pins[m.user_id] && T.pins[m.user_id].no_pin ? chip(T.pins[m.user_id].devices > 1 ? '🔓 No PIN on ' + T.pins[m.user_id].no_pin + ' of ' + T.pins[m.user_id].devices + ' devices' : '🔓 No PIN', '#ef4444') : '') +
           (m.user_id === uid && T.myQuiet ? chip('🌙 Your quiet hours ' + hr12(T.myQuiet.f) + ' to ' + hr12(T.myQuiet.t), '#6366f1') : '') +
           (m.status === 'active' && m.user_id !== uid && m.muted_until && Date.parse(m.muted_until) > Date.now() ? chip('🔕 Muted until ' + new Date(m.muted_until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), '#f59e0b') : '') +
           (m.status === 'active' && m.user_id !== uid && T.pushIds && !T.pushIds[m.user_id] ? chip('🔕 No alerts', '#ef4444') + (m.phone ? '<a aria-label="Nudge on WhatsApp" href="https://wa.me/' + esc(waNum(m.phone)) + '?text=' + encodeURIComponent('Hi ' + nm(m) + ', please open Zyps Task Pro → Team Bubble and tap “Turn on notifications” so you get my tasks instantly.') + '" target="_blank" rel="noopener" style="font-size:15px;text-decoration:none">💬</a>' : '') : '') +
@@ -12715,11 +12800,12 @@ function acceptDPDPConsent() {
     return _localDate(d);
   }
   window._repeatNext = next;
+  window._repeatLabel = function (r) { return ({ daily: 'every day', weekdays: 'every weekday', weekly: 'every week', monthly: 'every month' })[r] || ''; };
   // when a repeating task is finished, create the next one (once)
   window._spawnRepeats = function () {
     var add = [];
     tasks.forEach(function (t) {
-      if (!t.repeat || t.status !== 'Done' || t._spawned) return;
+      if (!t.repeat || t.status !== 'Done' || t._spawned || (t.teamTaskId && window.teamRepeat && teamRepeat(t.teamTaskId))) return; // the server makes the next team task
       var base = t.date || todayStr(), nd = next(base, t.repeat);
       while (nd && nd < todayStr()) nd = next(nd, t.repeat);
       if (!nd) return;
@@ -13089,6 +13175,12 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   function items(sp) {
     var meId = null; try { meId = window.teamMe ? teamMe() : null; } catch (e) {}
     var out = [], have = {}, now = new Date(), today = todayStr(), hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    // future dates of a repeating team task (monthly keeps its day: 31 Jan, 28 Feb, 31 Mar)
+    var ahead = function (rp, from, o) {
+      if (!sp || !rp || !rp.live) return;
+      var step = function (k) { if (rp.r !== 'monthly' || !rp.day) return _repeatNext(k, rp.r); var d = D(k), y = d.getFullYear(), m = d.getMonth() + 1; return K(new Date(y, m, Math.min(rp.day, new Date(y, m + 1, 0).getDate()), 12)); };
+      for (var nd = step(from), g = 0; nd && nd <= sp[1] && g < 2000; nd = step(nd), g++) if (nd >= today && nd >= sp[0]) out.push(Object.assign({ ghost: true, gr: rp.r, gd: from, date: nd, done: false, late: false, team: true, rep: true }, o));
+    };
     var late = function (d, t, dn) { return !dn && (d < today || (d === today && !!t && t < hm)); };
     tasks.forEach(function (t) {
       if (t.teamTaskId) have[t.teamTaskId] = 1;
@@ -13096,11 +13188,12 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
       var dn = t.status === 'Done', tm = !!t.teamTaskId;
       if ((C.src === 'team' && !tm)) return;
       var title = t.contact || t.agenda || 'Task';
-      if (t.date) out.push({ p: t, title: title, date: t.date, time: t.time || '', done: dn, late: late(t.date, t.time, dn), team: tm, uid: tm ? meId : null, rep: !!t.repeat });
-      if (sp && t.date && t.repeat && !dn && window._repeatNext) { for (var nd = _repeatNext(t.date, t.repeat), g = 0; nd && nd <= sp[1] && g < 2000; nd = _repeatNext(nd, t.repeat), g++) if (nd >= today && nd >= sp[0]) out.push({ p: t, ghost: true, title: title, date: nd, time: t.time || '', done: false, late: false, team: false, rep: true }); }
+      if (t.date) out.push({ p: t, title: title, date: t.date, time: t.time || '', done: dn, late: late(t.date, t.time, dn), team: tm, uid: tm ? meId : null, rep: !!t.repeat || !!(tm && window.teamRepeat && teamRepeat(t.teamTaskId)) });
+      if (tm && !dn && t.date) ahead(teamRepeat(t.teamTaskId), t.date, { p: t, title: title, time: t.time || '', uid: meId });
+      else if (sp && t.date && t.repeat && !dn && window._repeatNext) { for (var nd = _repeatNext(t.date, t.repeat), g = 0; nd && nd <= sp[1] && g < 2000; nd = _repeatNext(nd, t.repeat), g++) if (nd >= today && nd >= sp[0]) out.push({ p: t, ghost: true, gr: t.repeat, gd: t.date, title: title, date: nd, time: t.time || '', done: false, late: false, team: false, rep: true }); }
       if (!t.isPersonal && !dn && t.followup && t.followup !== t.date) out.push({ p: t, title: 'Follow up: ' + title, date: t.followup, time: '', done: false, late: late(t.followup, '', false), team: tm, uid: tm ? meId : null, fu: true });
     });
-    if (C.src !== 'mine' && window.teamCal) teamCal().forEach(function (t) { if (!have[t.id]) out.push({ t: t, uid: t.uid, title: t.title, date: t.date, time: t.time, done: t.done, late: late(t.date, t.time, t.done), team: true }); });
+    if (C.src !== 'mine' && window.teamCal) teamCal().forEach(function (t) { if (have[t.id]) return; if (!t.done) ahead(teamRepeat(t.id), t.date, { t: t, title: t.title, time: t.time, uid: t.uid }); out.push({ rep: !t.done && !!teamRepeat(t.id), t: t, uid: t.uid, title: t.title, date: t.date, time: t.time, done: t.done, late: late(t.date, t.time, t.done), team: true }); });
     if (C.who) out = out.filter(function (x) { return x.uid === C.who; });
     return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.done !== b.done ? (a.done ? 1 : -1) : !a.ghost !== !b.ghost ? (a.ghost ? 1 : -1) : (a.time || '99') < (b.time || '99') ? -1 : (a.time || '99') > (b.time || '99') ? 1 : 0; });
   }
@@ -13120,7 +13213,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   function dg(x) { return ' data-i="' + L.indexOf(x) + '"' + (mouse() ? ' draggable="true"' : ''); }
   function chipH(x) { return '<span class="cal-chip ' + cls(x) + (x.team ? ' p' : '') + (mouse() && !why(x) ? ' mv' : '') + '"' + pst(x) + dg(x) + ' title="' + esc((x.team && PP[x.uid] ? 'For ' + PP[x.uid].name + ': ' : '') + x.title) + '">' + ini(x) + (x.time ? '<b>' + t12(x.time) + '</b> ' : '') + (x.rep ? '↻ ' : '') + esc(x.title) + '</span>'; }
   var RN = { daily: 'every day', weekdays: 'every weekday', weekly: 'every week', monthly: 'every month' };
-  function ghostH(x) { return '<div class="cal-gh">↻ <span><b>' + esc(x.title) + '</b>' + (x.time ? ', ' + t12(x.time) : '') + '<br><small>Repeats ' + (RN[x.p.repeat] || '') + '. Current one: ' + esc(D(x.p.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })) + '</small></span><button type="button" class="btn btn-secondary btn-sm" onclick="calGo(\'' + esc(x.p.date) + '\')">Open</button></div>'; }
+  function ghostH(x) { return '<div class="cal-gh">↻ <span><b>' + esc(x.title) + '</b>' + (x.time ? ', ' + t12(x.time) : '') + '<br><small>Repeats ' + (RN[x.gr] || '') + (x.t ? ' for ' + esc(x.t.who) : '') + '. Current one: ' + esc(D(x.gd).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })) + '</small></span><button type="button" class="btn btn-secondary btn-sm" onclick="calGo(\'' + esc(x.gd) + '\')">Open</button></div>'; }
   function cardW(x) { return x.ghost ? ghostH(x) : '<div class="cal-w' + (x.team ? ' p' : '') + (mouse() && !why(x) ? ' mv' : '') + '"' + pst(x) + dg(x) + '>' + moveBtn(x, cardH(x)) + '</div>'; }
   // "Move to…" sits right after the first button of the card, for tasks this person may move
   function moveBtn(x, h) {
@@ -13182,7 +13275,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     if (!inTeam()) C.who = null;
     PP = {}; try { if (inTeam() && window.teamPeople) PP = teamPeople(); } catch (e) {}
     if (C.who && !PP[C.who]) C.who = null;
-    var l = L = items(span()), s = JSON.stringify([C, todayStr(), inTeam(), PP, mouse(), l.map(function (x) { return [x.title, x.date, x.time, cls(x), x.uid, why(x), x.t ? [x.t.who, x.t.agenda] : [x.p.agenda, x.p.status, x.p.repeat, x.p.priority]]; })]);
+    var l = L = items(span()), s = JSON.stringify([C, todayStr(), inTeam(), PP, mouse(), l.map(function (x) { return [x.title, x.date, x.time, cls(x), x.uid, x.gr, x.rep, why(x), x.t ? [x.t.who, x.t.agenda] : [x.p.agenda, x.p.status, x.p.repeat, x.p.priority]]; })]);
     if (!force && s === sig) return; sig = s;
     var m = byDay(l), today = todayStr(), h = '';
     var late = l.filter(function (x) { return x.late && x.date < today; });
