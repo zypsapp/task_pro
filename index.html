@@ -1995,6 +1995,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <button class="btn-icon" id="hdr-more" title="More: account, export, sign out" aria-label="More" aria-haspopup="true" aria-expanded="false" onclick="hdrMore()" style="font-size:18px;font-weight:700">&#8943;</button>
         <div id="hdr-more-menu" role="menu" style="display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:60;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:6px;min-width:190px;flex-direction:column;gap:2px">
       <button class="btn-icon hm-item" title="Export to Excel" onclick="exportExcel()" id="export-btn" style="position:relative;width:100%;justify-content:flex-start;gap:8px">📊 <span class="hm-l">Export to Excel</span></button>
+      <button class="btn-icon hm-item" id="own-btn" title="Start your own team" onclick="ownTeam()" style="display:none">🏢 <span class="hm-l">Start your own team</span></button>
       <button class="btn-icon hm-item" id="auth-btn" title="Sign in with Google / Backup & Sync" onclick="showModal('auth-modal')">👤 <span class="hm-l">Account and sync</span></button>
       <button class="btn-icon hm-item" id="signout-btn" title="Sign out of Google / Switch account" onclick="signOutGoogle()" style="display:none;font-size:13px;width:100%;justify-content:flex-start;gap:8px">⏏️ <span class="hm-l">Sign out</span></button>
         </div>
@@ -2261,6 +2262,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <div class="page" id="page-settings">
       <div style="max-width:640px;margin:0 auto;">
 
+        <div id="own-top" style="display:none"></div>
         <!-- CLOUD ACCOUNT -->
         <div class="settings-section">
           <h3>☁️ Cloud account</h3>
@@ -2379,7 +2381,7 @@ document.addEventListener('DOMContentLoaded', function() {
             </div>
             <div style="font-size:11px;color:var(--muted)" id="mp-days">—</div>
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+          <div class="mp-pay" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
             <button class="btn btn-primary btn-sm" id="mp-upgrade-btn" onclick="billOpen()" style="padding:10px">
               ⭐ Upgrade / Renew
             </button>
@@ -4130,7 +4132,7 @@ function pinAsk() {
     if (++n > 90 || !pinNeedsSetup()) return clearInterval(iv);
     var ap = document.getElementById('app'), dp = document.getElementById('dpdp-consent-modal');
     if (!ap || getComputedStyle(ap).display === 'none' || document.hidden || window.__cloudRec || Date.now() - _lastTap < 4000) return; // never in the middle of something
-    if ((dp && getComputedStyle(dp).display !== 'none') || document.querySelector('.modal-overlay.open,#welcome-card,#voice-tut,#join-ov,#heard-bar,#more-sheet,#cal-move,#tm-tedit,#tm-pick,#rpt-sheet')) return;
+    if ((dp && getComputedStyle(dp).display !== 'none') || document.querySelector('.modal-overlay.open,#welcome-card,#voice-tut,#join-ov,#heard-bar,#more-sheet,#own-team,#tm-switch,#tm-reply-sheet,#cal-move,#tm-tedit,#tm-pick,#rpt-sheet')) return;
     var a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
     clearInterval(iv); safeSave('dcp_pin_ask', todayStr()); changePIN();
   }, 2000);
@@ -4301,7 +4303,7 @@ function showPage(p, tabEl) {
   if (p==='analytics') renderAnalytics();
   if (p==='team2' && window.teamOpen) { teamRender(); teamOpen(); }
   if (p==='team') { initTeamPage(); if (typeof _teamState !== 'undefined' && _teamState.teamId) refreshTeamTasks(); _teamBadgeClear(); }
-  if (p==='settings') { pinRowUI(); _loadMyPlan(); _loadReferralUI(); setTimeout(_updateNotifPermUI, 100); }
+  if (p==='settings') { pinRowUI(); if (window.ownUI) ownUI(); _loadMyPlan(); _loadReferralUI(); setTimeout(_updateNotifPermUI, 100); }
 }
 
 // ── STATS ───────────────────────────────────────────────────────────────────
@@ -4445,7 +4447,7 @@ function taskCard(t, showDate) {
       <div class="tcard-actions">
         <button class="btn btn-done btn-sm ${isDone ? 'undo' : ''}" onclick="quickDone(${realIdx})">${isDone ? '↩ Reopen' : '✓ Mark done'}</button>
         ${isDone ? '' : `<button class="btn btn-secondary btn-sm" onclick="snoozeTask(${realIdx})">⏰ Snooze</button>`}
-        ${t.teamTaskId ? (()=>{ const c = window.teamCm ? teamCm(t.teamTaskId) : {n:0,u:0}; return isDone ? `<button class="btn btn-secondary btn-sm" disabled style="opacity:.45" title="Task is done">💬 Reply</button>` : `<button class="btn btn-secondary btn-sm" onclick="teamReply('${esc(t.teamTaskId)}')">💬 Reply${c.n ? ' (' + c.n + ')' : ''}${c.u ? ' 🔴' : ''}</button>`; })() : ''}
+        ${t.teamTaskId ? (()=>{ const c = window.teamCm ? teamCm(t.teamTaskId) : {n:0,u:0}; return isDone ? (c.n ? `<button class="btn btn-secondary btn-sm" onclick="teamReply('${esc(t.teamTaskId)}')">💬 Read replies (${c.n})${c.u ? ' 🔴' : ''}</button>` : '') : `<button class="btn btn-secondary btn-sm" onclick="teamReply('${esc(t.teamTaskId)}')">💬 Reply${c.n ? ' (' + c.n + ')' : ''}${c.u ? ' 🔴' : ''}</button>`; })() : ''}
         <button class="btn btn-secondary btn-sm" onclick="repeatTask(${realIdx})">🔁 ${({daily:'Daily',weekdays:'Weekdays',weekly:'Weekly',monthly:'Monthly'})[t.repeat]||'Repeat'}</button>
         ${actions}
         ${t.teamTaskId && !(window.teamCanEdit && teamCanEdit(t.teamTaskId)) ? '' : `<button class="btn btn-secondary btn-sm" onclick="editTask(${realIdx})">✏️ Edit</button>`}
@@ -4910,7 +4912,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 30Dec-A';
+var WW_BUILD = 'build 30Dec-B';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -8194,7 +8196,7 @@ function quickDone(idx, skipAsk) {
   if (!tasks[idx]) return;
   if (!skipAsk && tasks[idx].teamTaskId && tasks[idx].status !== 'Done' && !confirm('Mark this team task as done? Your host will be told.')) return;
   tasks[idx].status = tasks[idx].status === 'Done' ? 'Pending' : 'Done';
-  if (tasks[idx].status === 'Done') _celebrateDone();
+  if (tasks[idx].status === 'Done') { _celebrateDone(); if (tasks[idx].teamTaskId && window.teamDoneUnread) teamDoneUnread(tasks[idx].teamTaskId); }
   saveTasks(); renderToday(); renderAll(); renderStats();
   updateHeaderDate();
 }
@@ -10341,6 +10343,7 @@ var _voiceLang = localStorage.getItem('zyps_voice_lang') || 'en-IN';
 function hdrMore(force) {
   var m = document.getElementById('hdr-more-menu'), b = document.getElementById('hdr-more'); if (!m) return;
   var open = force === false ? false : m.style.display === 'none';
+  if (open && window.ownUI) try { ownUI(); } catch (e) {}
   m.style.display = open ? 'flex' : 'none'; if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 document.addEventListener('click', function (e) { var w = document.getElementById('hdr-more-wrap'); if (w && !w.contains(e.target)) hdrMore(false); else if (e.target.closest && e.target.closest('.hm-item')) hdrMore(false); });
@@ -11727,7 +11730,7 @@ function acceptDPDPConsent() {
     try {
       await rest('/rest/v1/rpc/set_team_task_status', { method: 'POST', headers: H, body: JSON.stringify({ p_id: id, p_status: done ? 'Done' : 'Pending' }) });
       var loc = tasks.filter(function (x) { return x.teamTaskId === id; })[0]; if (loc) { loc.status = done ? 'Done' : 'Pending'; known[id] = loc.status; safeSave('dcp_tasks', JSON.stringify(tasks)); renderToday(); renderAll(); renderStats(); }
-      if (done) notify(id, 'done'); await load(true);
+      if (done) { notify(id, 'done'); teamDoneUnread(id); } await load(true);
     } catch (e) { note(e.message, 'error'); }
   };
   window.teamDelete = async function (id) {
@@ -11888,13 +11891,13 @@ function acceptDPDPConsent() {
   function unread() { var uid = me(), lr = lastRead(); return T.msgs.filter(function (m) { return m.sender_id !== uid && Date.parse(m.created_at) > lr; }).length; }
   function badge() {
     var t = document.getElementById('team2-tab'); if (!t) return;
-    var n = unread() + Object.keys(T.cu || {}).reduce(function (a, k) { return a + T.cu[k]; }, 0); document.dispatchEvent(new Event('team-state')); var sp = t.querySelector('span'); if (sp) sp.innerHTML = '💬 Team Bubble' + (n ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + (n > 9 ? '9+' : n) + '</b>' : '');
+    var n = unread() + cuSum(); document.dispatchEvent(new Event('team-state')); var sp = t.querySelector('span'); if (sp) sp.innerHTML = '💬 Team Bubble' + (n ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + (n > 9 ? '9+' : n) + '</b>' : '');
   }
   window.teamUi = function () {
     try { localStorage.setItem('dcp_team_host', T.owner && T.owner === me() ? '1' : ''); } catch (e) {}
-    var c = Object.keys(T.cu || {}).reduce(function (a, k) { return a + T.cu[k]; }, 0), inT = !!T.teamId;
+    var c = T.teamId ? cuSum() : 0, inT = !!T.teamId;
     if (!T.ready) { try { inT = localStorage.getItem('dcp_in_team') === '1'; } catch (e) {} }
-    return { inTeam: inT, unread: (T.teamId ? unread() : 0), replies: c, role: T.role, host: !!T.teamId && T.owner === me(), multi: (T.teams || []).length > 1, sec: T.sec || 'tasks' };
+    return { inTeam: inT, unread: (T.teamId ? unread() : 0), replies: c, role: T.role, host: !!T.teamId && T.owner === me(), multi: (T.teams || []).length > 1, sec: T.sec || 'tasks', ready: !!T.ready, name: T.team || '', own: (T.teams || []).filter(function (x) { return x.owner === me(); }).map(function (x) { return { id: x.id, name: x.name }; }) };
   };
   window.teamFocusInvite = function () { var e = document.getElementById('tm-emails'); if (e) { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(function () { try { e.focus(); } catch (x) {} }, 350); } else note('Only admins can add members', 'info'); };
   window.teamSec = function (sec) { T.sec = sec; if (sec === 'chat') markRead(); render(); document.dispatchEvent(new Event('team-state')); try { window.scrollTo(0, 0); } catch (e) {} };
@@ -12084,14 +12087,37 @@ function acceptDPDPConsent() {
   function seenMap() { try { return JSON.parse(localStorage.getItem('dcp_cm_seen') || '{}') || {}; } catch (e) { return {}; } }
   function cmBase() { var b = Number(localStorage.getItem('dcp_cm_base') || 0); if (!b) { b = Date.now(); try { localStorage.setItem('dcp_cm_base', String(b)); } catch (e) {} } return b; }
   function cmUnreadFrom(rows) {
-    var seen = seenMap(), base = cmBase(), uid = me(), cc = {}, cu = {};
+    var seen = seenMap(), base = cmBase(), uid = me(), cc = {}, cu = {}, cl = {};
     (rows || []).forEach(function (c) {
       cc[c.task_id] = (cc[c.task_id] || 0) + 1;
       var at = Date.parse(c.created_at) || 0;
-      if (c.author_id !== uid && at > Math.max(seen[c.task_id] || 0, base)) cu[c.task_id] = (cu[c.task_id] || 0) + 1;
+      if (c.author_id !== uid && at > Math.max(seen[c.task_id] || 0, base)) { cu[c.task_id] = (cu[c.task_id] || 0) + 1; if (!cl[c.task_id] || at > cl[c.task_id].at) cl[c.task_id] = { at: at, by: c.author_id }; }
     });
-    T.cc = cc; T.cu = cu;
+    T.cc = cc; T.cu = cu; T.cl = cl;
   }
+  // tasks with replies I have not read, only those that can be opened, newest first
+  function cuKeys() { var have = {}; (T.tasks || []).forEach(function (t) { have[t.id] = 1; }); var l = T.cl || {}; return Object.keys(T.cu || {}).filter(function (k) { return T.cu[k] > 0 && have[k]; }).sort(function (a, b) { return ((l[b] || {}).at || 0) - ((l[a] || {}).at || 0); }); }
+  function cuSum() { return cuKeys().reduce(function (a, k) { return a + T.cu[k]; }, 0); }
+  // Chat shows every unread reply on a task, finished tasks included, so its number can always be cleared
+  function repliesHtml() {
+    var ks = cuKeys(); if (!ks.length) return '';
+    return '<div id="tm-unread" style="' + CARD + 'border-color:#f59e0b"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px"><b>New replies on tasks</b><button class="btn btn-secondary btn-sm" onclick="teamReadAll()">Mark all as read</button></div>' +
+      ks.slice(0, 30).map(function (k) {
+        var t = T.tasks.filter(function (x) { return x.id === k; })[0], c = (T.cl || {})[k] || {}, n = T.cu[k];
+        return '<button type="button" class="att" style="border-top:1px solid var(--border);padding:10px 2px;min-height:44px" onclick="teamReply(\'' + k + '\')"><b>' + esc(t.title) + '</b>' + (t.status === 'Done' ? ' <span style="color:var(--success)">✅ Done</span>' : '') + '<br><span style="color:var(--muted);font-size:12px">' + n + (n === 1 ? ' new reply' : ' new replies') + (c.by ? ', last from ' + esc(who(c.by)) : '') + (c.at ? ', ' + new Date(c.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + '</span></button>';
+      }).join('') + '</div>';
+  }
+  window.teamReadAll = function () {
+    var m = seenMap(); Object.keys(T.cu || {}).forEach(function (k) { m[k] = Math.max(Date.now(), ((T.cl || {})[k] || {}).at || 0); });
+    try { localStorage.setItem('dcp_cm_seen', JSON.stringify(m)); } catch (e) {} T.cu = {}; badge(); refreshViews(); note('All replies marked as read', 'success');
+  };
+  // a task was just finished while it still had unread replies: offer to read them now
+  window.teamDoneUnread = function (id) {
+    var n = (T.cu && T.cu[id]) || 0; if (!n) return; var old = document.getElementById('read-bar'); if (old) old.remove();
+    var b = document.createElement('div'); b.id = 'read-bar'; b.setAttribute('role', 'status');
+    b.innerHTML = '<span>Task done. It has ' + n + (n === 1 ? ' reply' : ' replies') + ' you have not read.</span><button type="button" class="btn btn-primary btn-sm">Read</button>';
+    b.querySelector('button').onclick = function () { b.remove(); teamReply(id); }; document.body.appendChild(b); setTimeout(function () { if (b.parentNode) b.remove(); }, 9000);
+  };
   window.teamCm = function (tid) { return { n: (T.cc && T.cc[tid]) || 0, u: (T.cu && T.cu[tid]) || 0 }; };
   async function cmLoad(id) {
     var rows = await rest('/rest/v1/team_task_comments?select=id,author_id,body,created_at&task_id=eq.' + id + '&order=created_at.asc');
@@ -12156,7 +12182,7 @@ function acceptDPDPConsent() {
     var curT = (T.teams || []).filter(function (x) { return x.id === T.teamId; })[0] || {}, isMuted = curT.mutedUntil && Date.parse(curT.mutedUntil) > Date.now();
     var muteRow = '<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px"><div style="font-size:12px;color:var(--muted);margin-bottom:6px">Alerts from ' + esc(T.team || 'this team') + '</div>' + (isMuted ? '<button class="btn btn-primary" style="width:100%" onclick="teamMute(0)">🔔 Muted until ' + new Date(curT.mutedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '. Tap to turn back on</button>' : '<div style="display:flex;gap:6px"><button class="btn btn-secondary" style="flex:1" onclick="teamMute(60)">🔕 Mute 1 hour</button><button class="btn btn-secondary" style="flex:1" onclick="teamMute(480)">🔕 Mute 8 hours</button></div><button class="btn btn-secondary" style="width:100%;margin-top:6px" onclick="teamDrive()">🚗 Driving mode (4 hours)</button><div style="font-size:11px;color:var(--muted);margin:4px 0 0">You still see everything when you open the app. Driving mode also reads new tasks aloud while the app is open.</div>') + '<div style="margin-top:10px"><div style="font-size:12px;color:var(--muted);margin-bottom:6px">Quiet hours, every day (all teams)</div><div style="display:flex;gap:6px;align-items:center"><select id="qh-from" style="'+IN+'padding:8px;font-size:13px">'+(function(){var o='<option value="">Off</option>';for(var h=0;h<24;h++)o+='<option value="'+h+'">'+(h%12||12)+(h<12?' am':' pm')+'</option>';return o})()+'</select><span style="font-size:12px">to</span><select id="qh-to" style="'+IN+'padding:8px;font-size:13px">'+(function(){var o='<option value="">Off</option>';for(var h=0;h<24;h++)o+='<option value="'+h+'">'+(h%12||12)+(h<12?' am':' pm')+'</option>';return o})()+'</select><button class="btn btn-secondary" onclick="teamQuiet()">Save</button></div><div style="font-size:11px;color:var(--muted);margin:4px 0 0">No team alerts during these hours, in the time zone of this phone. Set the first box to Off to clear.</div></div></div>';
     el.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:440px;max-height:80vh;overflow:auto"><b>Your teams</b><p style="font-size:12px;color:var(--muted);margin:4px 0 10px">Tap a team to switch. Each team keeps its own tasks, people and logo.</p>' + rows +
-      '<div style="margin:4px 0 6px;padding:10px;border:1px dashed var(--accent);border-radius:12px"><div style="font-size:12px;color:var(--muted);margin-bottom:6px">➕ Start another team</div><div style="display:flex;gap:6px"><input id="tm-sw-new" maxlength="40" placeholder="Team name, e.g. Pune Sales" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-primary" onclick="teamCreateMore()">Create</button></div></div>' +
+      (!teamUi().own.length ? '<button class="btn btn-primary" style="width:100%;margin:4px 0 6px;justify-content:center" onclick="document.getElementById(\'tm-switch\').remove();ownTeam()">🏢 Start your own team</button>' : '<div style="margin:4px 0 6px;padding:10px;border:1px dashed var(--accent);border-radius:12px"><div style="font-size:12px;color:var(--muted);margin-bottom:6px">➕ Start another team</div><div style="display:flex;gap:6px"><input id="tm-sw-new" maxlength="40" placeholder="Team name, e.g. Pune Sales" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-primary" onclick="teamCreateMore()">Create</button></div></div>') +
       muteRow + (host ? '<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px"><button class="btn btn-secondary" style="width:100%" onclick="teamBackup()">💾 Download team backup</button><div style="font-size:11px;color:var(--muted);margin:4px 0 0">One file with people, tasks, replies, edits and chat. Keep it somewhere safe.</div></div>' : '') +       (host ? '<div style="margin-top:10px;display:flex;gap:6px"><input id="tm-sw-dup" maxlength="40" placeholder="Copy this team as…" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-secondary" onclick="teamDuplicate()">Duplicate</button></div><div style="font-size:11px;color:var(--muted);margin:4px 0 0">Copies the people (as invites), logo and colour. Tasks are not copied.</div><div style="margin-top:10px;display:flex;gap:6px"><input id="tm-sw-ren" maxlength="40" value="' + esc(T.team || '') + '" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-secondary" onclick="teamRename()">Rename</button></div>' : '') +
       '<div style="text-align:right;margin-top:10px"><button class="btn btn-secondary" onclick="document.getElementById(\'tm-switch\').remove()">Close</button></div></div>';
     document.body.appendChild(el);
@@ -12188,11 +12214,6 @@ function acceptDPDPConsent() {
     var el = document.getElementById('tm-switch'); if (el) el.remove();
     T.tasks = []; T.members = []; T.msgs = []; T.cm = {}; T.cu = {}; T.cc = {}; T.ed = {}; T.pushIds = null; T.sheet = null;
     load(); note('Switched team', 'success');
-  };
-  window.teamStartOwn = async function () {
-    var n = (($('tm-own-new') || {}).value || '').trim(); if (n.length < 2) return note('Give your team a name', 'error');
-    try { var id = await rest('/rest/v1/rpc/create_team', { method: 'POST', headers: H, body: JSON.stringify({ p_name: n }) }); if (typeof id === 'string') localStorage.setItem('dcp_team_sel', id); T.sec = 'people'; note('Team created. Start the free trial or choose a Team plan to add people.', 'success'); load(); }
-    catch (e) { note('Could not create team: ' + e.message, 'error'); }
   };
   window.teamCreateMore = async function () {
     var n = (($('tm-sw-new') || {}).value || '').trim(); if (n.length < 2) return note('Give the team a name', 'error');
@@ -12394,7 +12415,7 @@ function acceptDPDPConsent() {
   function threadHtml(t) {
     if (T.exp !== t.id) return '';
     var n = (T.cc && T.cc[t.id]) || 0, u = (T.cu && T.cu[t.id]) || 0;
-    if (t.status === 'Done') return '<button class="btn btn-secondary btn-sm" disabled style="margin-top:8px;opacity:.45" onclick="event.stopPropagation()">💬 Reply (task is done)</button>';
+    if (t.status === 'Done') return n ? '<button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="event.stopPropagation();teamReply(\'' + t.id + '\')">💬 Read replies (' + n + ')' + (u ? ' · ' + u + ' new' : '') + '</button>' : '';
     return '<button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="event.stopPropagation();teamReply(\'' + t.id + '\')">💬 Reply' + (n ? ' (' + n + ')' : '') + (u ? ' · ' + u + ' new' : '') + '</button>';
   }
 
@@ -12459,7 +12480,7 @@ function acceptDPDPConsent() {
           (t.assigned_to === uid ? '<span>from ' + esc(who(t.assigned_by)) + '</span>' : '<span>→ ' + esc(who(t.assigned_to)) + '</span>') +
           (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
           (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + (t.edited_at && !done && t.assigned_by === uid && !t.seen_at ? chip('⏳ update not seen yet', '#f59e0b') : '') + (t.edited_at && !done ? chip('✏️ edited ' + new Date(t.edited_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }), '#64748b') : '') + '</div>' + threadHtml(t) + '</div>' +
-          '<button aria-label="Replies"' + (done && !(t.assigned_by === uid && !t.ack_at) ? ' disabled' : '') + ' onclick="teamReply(\'' + t.id + '\')" style="' + (done && !(t.assigned_by === uid && !t.ack_at) ? 'opacity:.35;' : '') + 'background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;position:relative">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + (T.cu && T.cu[t.id] ? '<span style="position:absolute;top:0;right:-2px;width:9px;height:9px;border-radius:50%;background:#ef4444"></span>' : '') + '</button>' +
+          '<button aria-label="Replies"' + (done && !(t.assigned_by === uid && !t.ack_at) && !(T.cc && T.cc[t.id]) ? ' disabled' : '') + ' onclick="teamReply(\'' + t.id + '\')" style="' + (done && !(t.assigned_by === uid && !t.ack_at) && !(T.cc && T.cc[t.id]) ? 'opacity:.35;' : '') + 'background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;position:relative">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + (T.cu && T.cu[t.id] ? '<span style="position:absolute;top:0;right:-2px;width:9px;height:9px;border-radius:50%;background:#ef4444"></span>' : '') + '</button>' +
           ((!done && t.assigned_to !== uid && (t.assigned_by === uid || admin) && isLate(t)) ? '<button class="btn btn-secondary btn-sm" aria-label="Ping about overdue task" onclick="teamPing(\'' + t.id + '\')" style="font-size:11px;padding:3px 9px">🔔 Ping</button>' : '') +
           (((t.assigned_by === uid || admin) && !done) ? '<button aria-label="Edit task" onclick="teamEditTask(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer">✏️</button>' : '') +
           ((t.assigned_by === uid) ? '<button aria-label="Delete task" onclick="teamDelete(\'' + t.id + '\')" style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer">🗑️</button>' : '') + '</div>';
@@ -12488,19 +12509,19 @@ function acceptDPDPConsent() {
       }
       if (!host) h += '<div style="margin-top:10px"><button class="btn btn-secondary btn-sm" onclick="teamLeave()">Leave team</button></div>';
       h += '</div>';
-      var A = h.slice(seg.a0, seg.a1), N = h.slice(seg.a1, seg.n1), TK = h.slice(seg.n1, seg.t1), M = h.slice(seg.t1, seg.m1), ST = h.slice(seg.m1, seg.s1), PE = h.slice(seg.s1) + (T.owner !== uid ? '<div style="' + CARD + '"><b>🏢 Run your own team?</b><div style="font-size:12px;color:var(--muted);margin:4px 0 8px">Start a team of your own with its own plan and people. You stay a member of this team too, and you can switch between them.</div><div style="display:flex;gap:6px"><input id="tm-own-new" maxlength="40" placeholder="Your team name" aria-label="Your team name" style="' + IN + 'flex:1;min-width:0"><button class="btn btn-primary btn-sm" onclick="teamStartOwn()">Start</button></div></div>' : ''), sec = T.sec || 'tasks';
-      var nUn = unread(), SEG = [['tasks', '📋 Tasks'], ['chat', '💬 Chat' + (nUn ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + nUn + '</b>' : '')], ['people', '👥 People'], ['stats', '📊 Stats']];
+      var A = h.slice(seg.a0, seg.a1), N = h.slice(seg.a1, seg.n1), TK = h.slice(seg.n1, seg.t1), M = h.slice(seg.t1, seg.m1), ST = h.slice(seg.m1, seg.s1), PE = (teamUi().own.length ? '' : '<div style="' + CARD + '"><b>🏢 Start your own team</b><div style="font-size:13px;color:var(--muted);margin:4px 0 10px">Your own people, tasks and plan. You stay a member of ' + esc(T.team || 'this team') + ' too.</div><button class="btn btn-primary" onclick="ownTeam()">See plans and start</button></div>') + h.slice(seg.s1), sec = T.sec || 'tasks';
+      var nUn = unread(), SEG = [['tasks', '📋 Tasks'], ['chat', '💬 Chat' + (nUn + cuSum() ? ' <b style="background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px">' + (nUn + cuSum()) + '</b>' : '')], ['people', '👥 People'], ['stats', '📊 Stats']];
       var bar = '<div class="tm-seg" style="display:flex;gap:6px;margin:0 0 12px;overflow-x:auto">' + SEG.map(function (x) { return '<button onclick="teamSec(\'' + x[0] + '\')" style="flex:1;white-space:nowrap;border:1px solid var(--border);border-radius:10px;padding:8px 6px;font-size:13px;font-weight:600;cursor:pointer;' + (sec === x[0] ? 'background:var(--accent);color:#fff;border-color:var(--accent)' : 'background:var(--surface);color:var(--muted)') + '">' + x[1] + '</button>'; }).join('') + '</div>';
       var asg = T.assignOpen ? A + '<div style="text-align:right;margin:-6px 0 12px"><button class="btn btn-secondary btn-sm" onclick="teamAssignClose()">Cancel</button></div>' : '<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn btn-primary" style="flex:1" onclick="teamAssignOpen()">＋ Assign a task</button>' + (admin ? '<button class="btn btn-secondary" style="flex:0 0 auto" onclick="teamSec(\'people\')">👤＋ Add member</button>' : '') + '</div>';
       var ATT = '';
       if (sec === 'tasks') {
-        var od = _all.filter(function (t) { return t.status !== 'Done' && t.due_date && t.due_date < td; }), rp = Object.keys(T.cu || {}).filter(function (k) { return T.cu[k] > 0; }), items = [];
+        var od = _all.filter(function (t) { return t.status !== 'Done' && t.due_date && t.due_date < td; }), rp = cuKeys(), items = [];
         if (od.length) items.push('<button onclick="teamFilter(\'today\')" class="att">⏰ <b>' + od.length + ' overdue</b> · ' + od.slice(0, 2).map(function (t) { return esc(String(t.title).slice(0, 22)) + ' (' + esc(who(t.assigned_to)) + ')'; }).join(', ') + (od.length > 2 ? '…' : '') + '</button>');
-        if (rp.length) items.push('<button onclick="teamReply(\'' + rp[0] + '\')" class="att">💬 <b>' + rp.length + ' ' + (rp.length === 1 ? 'task has' : 'tasks have') + ' new replies</b></button>');
+        if (rp.length) items.push('<button onclick="' + (rp.length > 1 ? 'teamSec(\'chat\')' : 'teamReply(\'' + rp[0] + '\')') + '" class="att">💬 <b>' + rp.length + ' ' + (rp.length === 1 ? 'task has' : 'tasks have') + ' new replies</b></button>');
         if (nUn) items.push('<button onclick="teamSec(\'chat\')" class="att">📣 <b>' + nUn + ' unread ' + (nUn === 1 ? 'message' : 'messages') + '</b></button>');
         if (items.length) ATT = '<div style="border:1px solid #f59e0b;background:rgba(245,158,11,.08);border-radius:14px;padding:8px 10px;margin-bottom:12px"><div style="font-size:12px;font-weight:700;color:#f59e0b;margin-bottom:4px">Needs attention</div>' + items.join('') + '</div>';
       }
-      h = h.slice(0, seg.a0) + bar + N + (sec === 'tasks' ? ATT + asg + TK : sec === 'chat' ? M : sec === 'stats' ? ST : PE);
+      h = h.slice(0, seg.a0) + bar + N + (sec === 'tasks' ? ATT + asg + TK : sec === 'chat' ? repliesHtml() + M : sec === 'stats' ? ST : PE);
     }
     el.innerHTML = h;
     try { if (document.getElementById('tm-seatinfo')) teamSeatInfo(); } catch (e) {}
@@ -12902,6 +12923,9 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     if (ti().inTeam) return localStorage.getItem('dcp_mode') === 'team' ? 'team' : 'personal';
     return 'solo';
   }
+  // in somebody else's team and without a team of their own
+  function canOwn() { var u = ti(); return !!(u.inTeam && u.ready && u.own && !u.own.length); }
+  window.canOwnTeam = canOwn;
   function curPage() { var a = document.querySelector('.page.active'); return a ? a.id.replace('page-', '') : 'today'; }
   function badgeN() { var u = ti(); return (u.unread || 0) + (u.replies || 0); }
 
@@ -12921,7 +12945,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     var html = BARS[md].map(function (x) {
       var bd = ((x[0] === 't:chat' || x[0] === 'team2') && n) ? '<span class="bdg">' + (n > 9 ? '9+' : n) + '</span>' : '';
       return '<button class="' + (x[3] ? 'plus ' : '') + (x[0] === 'more' ? 'narrow ' : '') + (cur === x[0] ? 'on' : '') + '" onclick="uiGo(\'' + x[0] + '\')" aria-label="' + x[2] + '"><span class="ic">' + x[1] + '</span><span>' + x[2] + '</span>' + bd + '</button>';
-    }).join('') + WIDE[md].map(function (x) {
+    }).join('') + WIDE[md].concat(canOwn() ? [['own', '🏢', 'Start your team']] : []).map(function (x) {
       var on = x[0].indexOf('t:') === 0 ? (pg === 'team2' && 't:' + sec === x[0]) : pg === x[0];
       return '<button class="wide' + (on ? ' on' : '') + '" onclick="uiGo(\'' + x[0] + '\')" aria-label="' + x[2] + '"><span class="ic">' + x[1] + '</span><span>' + x[2] + '</span></button>';
     }).join('');
@@ -12936,6 +12960,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   window.uiGo = function (id) {
     if (id === 'more') return openMore();
     if (id === 'add') return openAddModal();
+    if (id === 'own') return ownTeam();
     if (id === 'assign') { showPage('team2', null); return teamAssignOpen(); }
     if (id.indexOf('t:') === 0) { showPage('team2', null); return teamSec(id.slice(2)); }
     showPage(id, null);
@@ -12949,11 +12974,11 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   function openMore() {
     var md = mode(), old = document.getElementById('more-sheet'); if (old) old.remove();
     var rows;
-    if (md === 'team') rows = [['calendar', '🗓️', 'Calendar'], ['t:people', '👥', 'People and invites'], ['settings', '⚙️', 'Settings'], ['mode:personal', '👤', 'Back to Personal']];
+    if (md === 'team') rows = [['calendar', '🗓️', 'Calendar'], ['t:people', '👥', 'People and invites']].concat(canOwn() ? [['own', '🏢', 'Start your own team']] : [], [['settings', '⚙️', 'Settings'], ['mode:personal', '👤', 'Back to Personal']]);
     else {
       rows = [['calendar', '🗓️', 'Calendar'], ['analytics', '📈', 'Analytics'], ['reminders', '⏰', 'Reminders'], ['ai-draft', '✍️', 'AI Draft'], ['settings', '⚙️', 'Settings']];
       if (md === 'solo') rows.push(['team2', '💬', 'Team Bubble: create or join a team']);
-      if (md === 'personal') rows.push(['mode:team', '👥', 'Switch to Team']);
+      if (md === 'personal') { rows.push(['mode:team', '👥', 'Switch to Team']); if (canOwn()) rows.push(['own', '🏢', 'Start your own team']); }
     }
     rows.push(['lefty', '🖐️', 'Left-handed layout: ' + (document.body.classList.contains('lefty') ? 'On' : 'Off')]);
     var d = document.createElement('div'); d.id = 'more-sheet';
@@ -13049,7 +13074,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     return '<div class="tcard ' + (x.late ? 'late' : '') + (x.done ? ' done' : '') + '"><div class="tcard-time"><b>' + (x.time ? esc(t12(x.time)) : '—') + '</b></div><div class="tcard-body"><div class="tcard-title" style="white-space:normal">' + esc(t.title) + '</div>' +
       '<div class="tcard-sub cal-for">' + ini(x) + esc('For ' + t.who + ', from ' + t.by) + '</div>' + (t.agenda ? '<div class="tcard-agenda">' + esc(t.agenda) + '</div>' : '') +
       '<div class="tcard-actions">' + (t.canTick ? '<button class="btn btn-done btn-sm" onclick="teamToggle(\'' + esc(t.id) + '\',true)">✓ Mark done</button>' : '') +
-      (x.done ? '' : '<button class="btn btn-secondary btn-sm" onclick="teamReply(\'' + esc(t.id) + '\')">💬 Reply</button>') +
+      (x.done && !teamCm(t.id).n ? '' : '<button class="btn btn-secondary btn-sm" onclick="teamReply(\'' + esc(t.id) + '\')">' + (x.done ? '💬 Read replies (' + teamCm(t.id).n + ')' : '💬 Reply') + (teamCm(t.id).u ? ' 🔴' : '') + '</button>') +
       (t.canEdit ? '<button class="btn btn-secondary btn-sm" onclick="teamEditTask(\'' + esc(t.id) + '\')">✏️ Edit</button>' : '') + '</div></div></div>';
   }
   function dayBtn(k, list, month) {
@@ -13488,6 +13513,17 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     try { await rpc('start_trial'); note('Your 14-day free trial has started', 'success'); billRender(); } catch (e) { note('Could not start the trial: ' + nice(e), 'error'); }
   };
 
+  // creates the payment page; returns {free:true} or {link_url}
+  async function checkout(o, btn) {
+    var slow = setTimeout(function () { if (btn && btn.disabled) btn.textContent = 'Still working… do not tap again'; }, 8000);
+    try {
+      var r = await Promise.race([S().api('/functions/v1/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }), new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 40000); })]);
+      var j = await r.json(); if (j.free) return j;
+      if (!r.ok || !j.link_url) { var m = { bad_phone: 'Check the mobile number', too_many_attempts: 'Too many attempts. Try again in an hour.', cashfree_refused: 'The payment page could not be created (' + (j.code || '') + ')' }; throw new Error(m[j.error] || ERR[j.error] || j.error || ('error ' + r.status)); }
+      if (!/^https:\/\/[a-z0-9.-]*cashfree\.com\//i.test(String(j.link_url || ''))) throw new Error('bad_payment_link');
+      return j;
+    } finally { clearTimeout(slow); }
+  }
   window.billPay = async function () {
     var k = document.getElementById('bl-kind').value, p = document.getElementById('bl-period').value, n = Math.min(5000, Math.max(1, parseInt(document.getElementById('bl-seats').value, 10) || 1)), ph = (document.getElementById('bl-phone').value || '').trim();
     var free = BL.q && BL.q.total_paise === 0;
@@ -13495,17 +13531,123 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     if (ph) { try { localStorage.setItem('dcp_bill_phone', ph); } catch (e) {} }
     var btn = document.getElementById('bl-pay'); if (btn) { btn.disabled = true; btn.textContent = 'Please wait…'; }
     try {
-      var slow = setTimeout(function () { if (btn && btn.disabled) { btn.textContent = 'Still working… do not tap again'; } }, 8000);
-      var r = await Promise.race([S().api('/functions/v1/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: k, seats: n, period: p, phone: ph || '9999999999', coupon: BL.code || undefined }) }), new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 40000); })]);
-      clearTimeout(slow);
-      var j = await r.json();
+      var j = await checkout({ kind: k, seats: n, period: p, phone: ph || '9999999999', coupon: BL.code || undefined }, btn);
       if (j.free) { if (btn) { btn.disabled = false; btn.textContent = 'Activated'; } note('✅ Done. Your plan is active.', 'success'); try { await billRender(); } catch (e2) {} return; }
-      if (!r.ok || !j.link_url) { var m = { bad_phone: 'Check the mobile number', too_many_attempts: 'Too many attempts. Try again in an hour.', cashfree_refused: 'The payment page could not be created (' + (j.code || '') + ')' }; throw new Error(m[j.error] || ERR[j.error] || j.error || ('error ' + r.status)); }
-      if (!/^https:\/\/[a-z0-9.-]*cashfree\.com\//i.test(String(j.link_url || ''))) throw new Error('bad_payment_link');
       location.href = j.link_url;
     } catch (e) { if (e.message === 'timeout') { e = new Error('No reply yet. Your plan may already be active. Reopen Settings to check before trying again'); try { billRender(); } catch (e3) {} } note('Payment: ' + e.message, 'error'); if (btn) { btn.disabled = false; btn.textContent = free ? 'Activate for free' : 'Pay securely'; } }
   };
 
+  // ---- start your own team: name, plan and first people in one place ----
+  var OW = null;
+  function owT() { try { return teamUi(); } catch (e) { return { own: [] }; } }
+  function owClose() { var e = document.getElementById('own-team'); if (e) e.remove(); OW = null; }
+  window.ownTeam = async function () {
+    if (!S() || !S().sess || !S().sess()) return note('Sign in with Google first, then start your team.', 'info');
+    owClose(); var o = OW = { b: null, code: '', q: null, busy: false }, el = document.createElement('div'), from = document.activeElement;
+    el.id = 'own-team'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Start your own team');
+    el.innerHTML = '<div class="ow"><h3>Start your own team</h3><p>Loading plans…</p></div>'; document.body.appendChild(el);
+    el.addEventListener('click', function (e) { if (e.target === el && !o.busy) owClose(); });
+    var key = function (e) { if (!document.getElementById('own-team')) return document.removeEventListener('keydown', key); if (e.key === 'Escape' && !o.busy) { owClose(); try { from && from.focus(); } catch (x) {} } }; document.addEventListener('keydown', key);
+    try { o.b = await rpc('my_billing'); } catch (e) { if (OW !== o) return; el.innerHTML = '<div class="ow"><h3>Start your own team</h3><p>Could not load the plans. Check your internet and try again.</p><button class="btn btn-secondary wide" style="margin-top:14px" onclick="ownClose()">Close</button></div>'; return; }
+    if (OW !== o) return;
+    var b = o.b || {}, covers = b.active && b.plan !== 'personal', t = owT(), nm0 = ''; try { nm0 = (JSON.parse(localStorage.getItem('dcp_own_pending') || '{}').name) || ''; } catch (e) {}
+    var ph = ''; try { ph = localStorage.getItem('dcp_bill_phone') || ''; } catch (e) {}
+    var h = '<div class="ow"><h3>Start your own team</h3><p>Your own people, tasks and plan.' + (t.inTeam && t.name ? ' You stay a member of ' + esc2(t.name) + ' and can switch between teams at any time.' : '') + '</p>' +
+      '<label for="ow-name">Team name</label><input id="ow-name" maxlength="40" autocomplete="off" placeholder="For example, Pune Sales" value="' + esc2(nm0) + '">';
+    if (covers) h += '<div class="box free"><p style="margin:0 0 12px">Your current plan already covers this team (' + (b.used_seats || 0) + ' of ' + (b.plan === 'team' && b.seats ? b.seats : 10) + ' seats used).</p><button type="button" class="btn btn-primary wide" id="ow-go" onclick="ownCreate(this)">Create team</button></div>';
+    else {
+      if (b.trial_available) h += '<div class="box free"><b>Try it free for 14 days</b><p style="margin-bottom:12px">Up to 10 people, everything included. No payment now.</p><button type="button" class="btn btn-primary wide" id="ow-trial" onclick="ownTrial(this)">Start free trial</button></div>';
+      h += '<div class="box"><div class="two"><div><label for="ow-n">People, with you</label><input id="ow-n" type="number" inputmode="numeric" min="1" max="5000" value="5" oninput="ownQuote()"></div><div><label for="ow-p">Pay</label><select id="ow-p" onchange="ownPlan()"><option value="monthly">Monthly</option><option value="annual">Yearly (2 months free)</option></select></div></div>' +
+        '<div class="pr" id="ow-price" aria-live="polite">Working out the price…</div>' +
+        '<label for="ow-ph">Your mobile number</label><input id="ow-ph" type="tel" inputmode="numeric" maxlength="14" placeholder="Needed by the payment page" value="' + esc2(ph) + '">' +
+        '<details style="margin:12px 0"><summary style="font-size:13px;color:var(--muted);cursor:pointer;padding:6px 0">I have a coupon</summary><div style="display:flex;gap:8px"><input id="ow-code" maxlength="30" aria-label="Coupon code" autocapitalize="characters" style="text-transform:uppercase"><button type="button" class="btn btn-secondary" onclick="ownCode()">Apply</button></div></details>' +
+        '<button type="button" class="btn ' + (b.trial_available ? 'btn-secondary' : 'btn-primary') + ' wide" id="ow-pay" onclick="ownPay(this)">Pay and start</button><p>UPI, cards or net banking, through Cashfree.</p></div>';
+    }
+    h += '<div class="er" id="ow-er" role="alert"></div><button type="button" class="btn btn-secondary wide" onclick="ownClose()">Not now</button></div>';
+    el.innerHTML = h; if (!covers) ownQuote();
+  };
+  window.ownClose = function () { if (!OW || !OW.busy) owClose(); };
+  function owErr(m) { var e = document.getElementById('ow-er'); if (e) { e.textContent = m || ''; if (m) e.scrollIntoView({ block: 'nearest' }); } }
+  function owName() {
+    var i = document.getElementById('ow-name'), n = ((i || {}).value || '').trim().replace(/\s+/g, ' ');
+    if (n.length < 2) { owErr('Give your team a name first.'); if (i) { i.focus(); i.scrollIntoView({ block: 'center' }); } return null; }
+    owErr(''); return n;
+  }
+  function owN() { return Math.min(5000, Math.max(1, parseInt((document.getElementById('ow-n') || {}).value, 10) || 1)); }
+  window.ownPlan = function () { if (OW && OW.code) { OW.code = ''; var c = document.getElementById('ow-code'); if (c) c.value = ''; owErr('Coupon removed because you changed the plan. Apply it again if it fits.'); } ownQuote(); };
+  window.ownQuote = async function () {
+    var o = OW, el = document.getElementById('ow-price'); if (!o || !el) return; var n = owN(), p = document.getElementById('ow-p').value, k = o.k = n + '|' + p + '|' + o.code;
+    try {
+      var q = await rpc('price_quote', { p_kind: 'team', p_seats: n, p_period: p, p_code: o.code || null }); if (OW !== o || o.k !== k) return; o.q = q;
+      el.innerHTML = (q.discount_paise > 0 ? '<s>' + rs(q.base_paise + Math.round(q.base_paise * 0.18)) + '</s> ' : '') + '<b>' + (q.total_paise === 0 ? 'Free' : rs(q.total_paise)) + '</b> ' + (p === 'annual' ? 'a year' : 'a month') + '<br><small>' + rs(q.net_paise) + ' plus ' + rs(q.gst_paise) + ' GST for ' + q.seats + (q.seats === 1 ? ' person' : ' people') + '</small>' + (q.label ? '<br><small style="color:var(--success)">' + esc2(q.label) + '</small>' : '');
+      var b = document.getElementById('ow-pay'); if (b && !b.disabled) b.textContent = q.total_paise === 0 ? 'Start for free' : 'Pay ' + rs(q.total_paise) + ' and start';
+    } catch (e) { if (OW !== o || o.k !== k) return; o.q = null; if (o.code) { o.code = ''; owErr(nice(e)); return ownQuote(); } el.textContent = 'Could not work out the price: ' + nice(e); }
+  };
+  window.ownCode = async function () {
+    var c = ((document.getElementById('ow-code') || {}).value || '').trim().toUpperCase(); if (!OW) return; owErr('');
+    if (!c) { OW.code = ''; return ownQuote(); }
+    try { await rpc('price_quote', { p_kind: 'team', p_seats: owN(), p_period: document.getElementById('ow-p').value, p_code: c }); OW.code = c; ownQuote(); }
+    catch (e) {
+      if (!/coupon_is_free_days/.test(e.message)) return owErr(nice(e));
+      if (!owName()) return; try { await rpc('redeem_coupon', { p_code: c }); await ownCreate(null); } catch (e2) { owErr(nice(e2)); }
+    }
+  };
+  function owBusy(btn, txt) { if (OW) OW.busy = !!txt; if (!btn) return; if (txt) { btn.dataset.t = btn.textContent; btn.disabled = true; btn.textContent = txt; } else { btn.disabled = false; btn.textContent = btn.dataset.t || btn.textContent; } }
+  // make the team, switch to it and open the place where people are added
+  async function owMake(n) {
+    var id = await rpc('create_team', { p_name: n });
+    try { localStorage.removeItem('dcp_own_pending'); localStorage.setItem('dcp_mode', 'team'); } catch (e) {}
+    if (OW) OW.busy = false; owClose();
+    try { await planCheck(); } catch (e) {} try { await billRender(); } catch (e) {}
+    try { if (typeof id === 'string') teamPick(id); uiMode('team'); teamSec('people'); } catch (e) {}
+    note('“' + n + '” is ready. Add your people here.', 'success');
+  }
+  window.ownCreate = async function (btn) {
+    var n = owName(); if (!n || (OW && OW.busy)) return; owBusy(btn, 'Creating…');
+    try { await owMake(n); } catch (e) { owBusy(btn); owErr('The team could not be created. Please try again. (' + nice(e) + ')'); }
+  };
+  window.ownTrial = async function (btn) {
+    var n = owName(); if (!n || (OW && OW.busy)) return; owBusy(btn, 'Starting…');
+    try { await rpc('start_trial'); } catch (e) { owBusy(btn); return owErr(nice(e)); }
+    try { await owMake(n); } catch (e) { owBusy(btn); if (OW) ownTeam().then(function () { var i = document.getElementById('ow-name'); if (i) i.value = n; owErr('Your trial has started, but the team was not created. Tap Create team to try again.'); }); }
+  };
+  window.ownPay = async function (btn) {
+    var n = owName(); if (!n || !OW || OW.busy) return; if (!OW.q) return owErr('Wait for the price, then try again.');
+    var free = OW.q.total_paise === 0, pi = document.getElementById('ow-ph'), ph = (pi.value || '').trim();
+    if (!free && !/^(\+?91)?[6-9]\d{9}$/.test(ph.replace(/[\s-]/g, ''))) { owErr('Enter a 10-digit mobile number.'); pi.focus(); return; }
+    if (ph) { try { localStorage.setItem('dcp_bill_phone', ph); } catch (e) {} }
+    owBusy(btn, 'Please wait…');
+    // the team is made only after the payment, so an abandoned payment leaves nothing behind
+    try { localStorage.setItem('dcp_own_pending', JSON.stringify({ name: n, uid: S().sess().uid, at: Date.now() })); } catch (e) {}
+    try {
+      var j = await checkout({ kind: 'team', seats: owN(), period: document.getElementById('ow-p').value, phone: ph || '9999999999', coupon: OW.code || undefined }, btn);
+      if (j.free) return await owMake(n);
+      location.href = j.link_url;
+    } catch (e) { owBusy(btn); owErr(e.message === 'timeout' ? 'No reply yet. Your plan may already be active. Close this and open it again to check.' : 'Payment: ' + e.message); }
+  };
+  // back from the payment page, or the bank confirmed later: finish what was started
+  var _owR = false;
+  window.ownResume = async function () {
+    if (_owR) return; var p = null; try { p = JSON.parse(localStorage.getItem('dcp_own_pending') || 'null'); } catch (e) {}
+    if (!p || !p.name || !S() || !S().sess() || p.uid !== S().sess().uid) return;
+    if (Date.now() - p.at > 7 * 864e5) { localStorage.removeItem('dcp_own_pending'); return; }
+    _owR = true;
+    try {
+      var b = await rpc('my_billing'); if (!b || !b.active || b.plan !== 'team') return;
+      if (!localStorage.getItem('dcp_own_pending')) return; // another open tab has just done it
+      localStorage.removeItem('dcp_own_pending'); // taken before the team is made, so it can never be made twice
+      try { await owMake(p.name); } catch (e) { localStorage.setItem('dcp_own_pending', JSON.stringify(p)); note('Your plan is active, but the team was not created yet. Tap Start your own team to finish.', 'error'); }
+    } catch (e) {} finally { _owR = false; }
+  };
+  // show the entry points only to people who are in someone else's team and have none of their own
+  window.ownUI = function () {
+    var can = !!(window.canOwnTeam && canOwnTeam()), t = owT(), hb = document.getElementById('own-btn'), top = document.getElementById('own-top');
+    if (hb) hb.style.display = can ? '' : 'none';
+    var solo = document.body.classList.contains('teamonly'); document.body.classList.toggle('no-own-plan', solo);
+    if (top) { top.style.display = can ? 'block' : 'none'; var h = can ? '<div class="ot"><b>Start your own team</b><p>' + (solo ? 'You use the app as a member of ' + esc2(t.name || 'a team') + ', and your host pays for your seat. ' : '') + 'You can also run a team of your own, with your own people and plan, and stay in ' + esc2(t.name || 'this team') + '.</p><button type="button" class="btn btn-primary" onclick="ownTeam()">See plans and start</button></div>' : ''; if (top.innerHTML !== h && top.dataset.h !== h) { top.innerHTML = h; top.dataset.h = h; } }
+    var up = document.getElementById('team-upgrade-prompt'), ub = up && up.querySelector('button'); if (ub && /billOpen|ownTeam/.test(ub.getAttribute('onclick') || '')) ub.setAttribute('onclick', can ? 'ownTeam()' : 'billOpen()');
+  };
+  document.addEventListener('team-state', function () { try { ownUI(); } catch (e) {} });
   // ---- receipts ----
   window.billReceipts = async function () {
     var box = document.getElementById('bl-rcpts'); if (!box) return;
@@ -13568,7 +13710,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     note('Checking your payment…', 'info');
     for (var i = 0; i < 8; i++) {
       try { var r = await S().api('/functions/v1/payment-status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ link_id: id }) }); var j = await r.json();
-        if (j.status === 'paid') { note('✅ Payment received. Thank you!', 'success'); billRender(); return; }
+        if (j.status === 'paid') { note('✅ Payment received. Thank you!', 'success'); billRender(); ownResume(); return; }
         if (j.status === 'failed') { note('The payment did not go through. You were not charged.', 'error'); billRender(); return; } } catch (e) {}
       await new Promise(function (r) { setTimeout(r, 3000); });
     }
@@ -13580,7 +13722,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     try { history.replaceState(null, '', location.pathname); } catch (e) {}
     setTimeout(function () { try { showPage('settings'); } catch (e) {} setTimeout(function () { var c = document.getElementById('bill-card'); if (c) c.scrollIntoView({ block: 'start' }); }, 400); }, 1200);
   }
-  setTimeout(function () { try { billRender(); afterReturn(); openBillingFromAlert(); } catch (e) {} }, 2500);
+  setTimeout(function () { try { var fromPay = /[?&]paid=/.test(location.search); billRender(); afterReturn(); openBillingFromAlert(); if (!fromPay) ownResume(); } catch (e) {} }, 2500);
   var _blHid = 0; window.addEventListener('pageshow', function (e) { if (e.persisted) { try { billRender(); } catch (x) {} } });
   document.addEventListener('visibilitychange', function () { if (document.hidden) { _blHid = Date.now(); return; } if (document.getElementById('bl-kind') && Date.now() - _blHid < 600000) return; if (!(document.activeElement && /^(INPUT|SELECT)$/.test(document.activeElement.tagName))) { try { billRender(); } catch (e) {} } });
 })();
@@ -13761,6 +13903,21 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   .cal-chip.mv, .cal-w.mv { cursor:grab; } .dragging { opacity:.4; }
   #cal-body.moving .cal-cell.drop { border-color:var(--success); background:rgba(16,185,129,.16); }
   #cal-undo { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(92px + env(safe-area-inset-bottom)); z-index:99991; display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--accent); border-radius:12px; padding:10px 14px; font-size:14px; box-shadow:0 6px 24px rgba(0,0,0,.5); width:max-content; max-width:min(560px,92vw); }
+  #read-bar { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(92px + env(safe-area-inset-bottom)); z-index:99990; display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid #f59e0b; border-radius:12px; padding:10px 14px; font-size:14px; box-shadow:0 6px 24px rgba(0,0,0,.5); width:max-content; max-width:min(560px,92vw); } #read-bar .btn { flex:none; min-height:40px; }
+  @media (min-width:1024px) { #read-bar { bottom:32px; } }
+  /* start your own team */
+  #own-team { position:fixed; inset:0; z-index:100000; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; justify-content:center; padding:12px; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+  #own-team .ow { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:16px; width:100%; max-width:460px; max-height:100%; overflow-y:auto; }
+  #own-team h3 { font-size:18px; margin:0; } #own-team p { font-size:13px; color:var(--muted); line-height:1.5; margin:4px 0 0; }
+  #own-team label { display:block; font-size:13px; font-weight:600; margin:14px 0 6px; }
+  #own-team input, #own-team select { width:100%; box-sizing:border-box; min-height:46px; font:500 16px Sora,sans-serif; padding:9px 12px; border-radius:10px; border:1px solid var(--border); background:var(--surface); color:var(--text); }
+  #own-team .btn { min-height:48px; justify-content:center; font-size:15px; } #own-team .wide { width:100%; }
+  #own-team .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  #own-team .box { border:1px solid var(--border); border-radius:12px; padding:2px 14px 14px; margin-top:14px; } #own-team .box.free { border-color:var(--success); padding-top:14px; }
+  #own-team .er { color:var(--danger); font-size:13px; min-height:18px; margin-top:6px; }
+  #own-team .pr { margin:12px 0; font-size:14px; } #own-team .pr b { font-size:20px; } #own-team .pr s, #own-team .pr small { color:var(--muted); font-size:13px; }
+  #own-top .ot { border:1px solid var(--accent); background:var(--card); border-radius:12px; padding:14px; margin-bottom:20px; } #own-top p { font-size:13px; color:var(--muted); margin:4px 0 10px; line-height:1.5; }
+  body.no-own-plan #my-plan-section .mp-pay { display:none !important; }
   #cal-undo span { min-width:0; word-break:break-word; } #cal-undo .btn { flex:none; min-height:40px; }
   @media (min-width:1024px) { #cal-undo { bottom:32px; } }
   @media (orientation:landscape) and (max-height:500px) { #cal-undo { bottom:12px; } }
@@ -13801,7 +13958,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     .cal-month .cal-more { display:block; font-size:11px; color:var(--muted); line-height:13px; }
     .cal-month .cal-more:empty { display:none; }
     #heard-bar, #heard-bar.hold { left:auto !important; right:20px !important; width:min(480px, calc(100vw - 40px)); }
-    #more-sheet, #tm-pick, #tm-edit { align-items:center !important; padding-bottom:12px !important; }
+    #more-sheet, #tm-pick, #tm-edit, #own-team { align-items:center !important; padding-bottom:12px !important; }
   }
   /* two or more columns of task cards as soon as there is room */
   @media (min-width:760px) {
