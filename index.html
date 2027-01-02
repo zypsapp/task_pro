@@ -4487,6 +4487,8 @@ function _fmtTime(t) {
 }
 function _fmtAmPm(t) { return t.time ? (parseInt(t.time) >= 12 ? 'PM' : 'AM') : ''; }
 
+// who gave a task and who has it: Name ---> Name. attr: extra attributes for the second name
+function ftHtml(by, to, attr) { return '<span class="ft"><b>' + esc(by) + '</b><i aria-hidden="true"></i><span class="ft-s"> to </span><b' + (attr || '') + '>' + esc(to) + '</b></span>'; }
 function taskCard(t, showDate) {
   const realIdx = tasks.indexOf(t);
   const isDone  = t.status === 'Done';
@@ -4494,7 +4496,7 @@ function taskCard(t, showDate) {
   const nowKey  = todayStr() + 'T' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
   const late    = !isDone && t.date && _taskKey(t) < nowKey;
   const title   = t.isPersonal ? t.contact : t.contact;
-  const sub     = t.isPersonal ? 'Personal' : t.teamTaskId && t.teamFrom ? 'From ' + t.teamFrom + (t.org ? ' · ' + t.org : '') : [t.designation, t.org].filter(Boolean).join(' · ');
+  const sub     = t.isPersonal ? 'Personal' : [t.designation, t.org].filter(Boolean).join(' · ');
   const dateTxt = showDate && t.date ? new Date(t.date + 'T12:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short'}) : '';
   const actions = t.isPersonal ? '' : `
       ${t.mobile ? `<a href="tel:${safeTel(t.mobile)}" class="btn btn-secondary btn-sm" onclick="logActivity('call',${realIdx})">📞</a>` : ''}
@@ -4512,7 +4514,7 @@ function taskCard(t, showDate) {
     <div class="tcard-time"><b>${_fmtTime(t)}</b><span>${_fmtAmPm(t)}${dateTxt ? (t.time ? '<br>' : '') + dateTxt : ''}</span></div>
     <div class="tcard-body">
       <div class="tcard-title">${esc(title)}</div>
-      ${sub ? `<div class="tcard-sub">${esc(sub)}</div>` : ''}
+      ${t.teamTaskId && t.teamFrom && t.teamTo ? `<div class="tcard-sub">${ftHtml(t.teamFrom, t.teamTo)}${t.org ? '<span class="ft-t">' + esc(t.org) + '</span>' : ''}</div>` : sub ? `<div class="tcard-sub">${esc(sub)}</div>` : ''}
       ${t.agenda ? `<div class="tcard-agenda">${esc(t.agenda)}</div>` : ''}
       <div class="tcard-meta">
         ${t.isPersonal ? '' : meetBadge(t.meeting)}
@@ -4991,7 +4993,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 02Jan-C';
+var WW_BUILD = 'build 02Jan-D';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -11689,7 +11691,7 @@ function acceptDPDPConsent() {
         if (!T._pushEnsured) { T._pushEnsured = 1; try { window.cloudEnablePush(true); } catch (e) {} }
         T.other = []; if (T.teams.length > 1) { try { T.other = await rest('/rest/v1/team_tasks?select=*&assigned_to=eq.' + me() + '&team_id=neq.' + T.teamId + '&status=neq.Done&order=created_at.desc&limit=100'); } catch (e) { T.other = []; }
           // names of the people who gave tasks in my other teams
-          try { var gv = {}, tv = {}; (T.other || []).forEach(function (t) { if (t.assigned_by) { gv[t.assigned_by] = 1; tv[t.team_id] = 1; } }); if (Object.keys(gv).length) { T.givers = {}; (await rest('/rest/v1/team_members?select=user_id,name,email&team_id=in.(' + Object.keys(tv).join(',') + ')&user_id=in.(' + Object.keys(gv).join(',') + ')') || []).forEach(function (m) { T.givers[m.user_id] = nm(m); }); } } catch (e) {} }
+          try { var gv = {}, tv = {}; gv[me()] = 1; (T.other || []).forEach(function (t) { if (t.assigned_by) { gv[t.assigned_by] = 1; tv[t.team_id] = 1; } }); if (Object.keys(tv).length) { T.givers = {}; (await rest('/rest/v1/team_members?select=user_id,name,email&team_id=in.(' + Object.keys(tv).join(',') + ')&user_id=in.(' + Object.keys(gv).join(',') + ')') || []).forEach(function (m) { T.givers[m.user_id] = nm(m); }); } } catch (e) {} }
         try { var td = todayStr(), uid0 = me(), cnt = T.tasks.filter(function (t) { return t.assigned_to === uid0 && t.status !== 'Done' && t.due_date && t.due_date <= td; }).length + (T.other || []).filter(function (t) { return t.due_date && t.due_date <= td; }).length; localStorage.setItem('dcp_team_cnt', String(cnt)); localStorage.setItem('dcp_team_mute', cur.mutedUntil || ''); window.zypsBrand && zypsBrand(); } catch (e) {}
         mirror(); await tidyMirror(); await teamsLost(mine); markSeen(); badge();
       }
@@ -11707,12 +11709,12 @@ function acceptDPDPConsent() {
     T.tasks.filter(function (t) { return t.assigned_to === uid; }).concat(T.other || []).forEach(function (t) {
       var tm = (T.teams || []).filter(function (x) { return x.id === t.team_id; })[0] || {};
       var loc = tasks.filter(function (x) { return x.teamTaskId === t.id; })[0];
-      var gvr = t.assigned_by === uid ? 'you' : t.team_id === T.teamId ? (T.members.length ? who(t.assigned_by) : '') : (T.givers || {})[t.assigned_by] || '';
-      if (loc && gvr && loc.teamFrom !== gvr) { loc.teamFrom = gvr; changed = true; }
+      var nmOf = function (id) { return t.team_id === T.teamId ? (T.members.length ? who(id) : '') : (T.givers || {})[id] || ''; }, gvr = nmOf(t.assigned_by), own = nmOf(uid);
+      if (loc && gvr && own && (loc.teamFrom !== gvr || loc.teamTo !== own)) { loc.teamFrom = gvr; loc.teamTo = own; changed = true; }
       if (!loc) {
         try { if (T._mirrored && localStorage.getItem('dcp_driving') > String(Date.now())) _speak('New task. ' + t.title); } catch (e) {}
         tasks.push({
-          id: Date.now() + Math.floor(Math.random() * 1000), teamTaskId: t.id, teamBy: t.assigned_by, teamFrom: gvr, date: t.due_date || todayStr(), time: t.due_time || '',
+          id: Date.now() + Math.floor(Math.random() * 1000), teamTaskId: t.id, teamBy: t.assigned_by, teamFrom: gvr, teamTo: own, date: t.due_date || todayStr(), time: t.due_time || '',
           isPersonal: false, contact: t.title, designation: 'Team task', org: tm.name || T.team || '', teamColor: /^#[0-9a-fA-F]{6}$/.test(tm.color || '') ? tm.color : '#64748b', mobile: '', email: '', linkedin: '',
           agenda: t.agenda || '', meeting: 'Other', status: t.status, nextAction: '', followup: '', priority: t.priority === 'High' ? 'High' : 'Normal',
           comments: '', personPhoto: null, cardPhoto: null
@@ -11798,7 +11800,7 @@ function acceptDPDPConsent() {
     var hers = from === me() ? 'you' : from ? who(from) : '', rpt = L.some(function (t) { return t.repeat; }); T.giveFrom = from;
     var late = L.filter(isLate).length, d = new Date(Date.now() + 19800000); if (d.getUTCHours() >= 18) d = new Date(d.getTime() + 864e5); d = d.toISOString().slice(0, 10);
     sheet('tm-give', '<b style="font-size:17px">Give to someone else</b><p style="font-size:13px;color:var(--muted);margin:4px 0 10px">' + (from ? (L.length === 1 ? 'This task is' : 'These tasks are') + ' with ' + esc(hers) + ' now.' + (from === me() ? '' : ' They get a message that ' + (L.length === 1 ? 'it has' : 'tasks have') + ' moved.') : L.length === 1 ? 'The person who had this task has left the team.' : 'The people who had these tasks have left the team.') + ' The new person can read the replies on ' + (L.length === 1 ? 'it' : 'them') + ' too.' + (rpt ? ' Repeating tasks stay with the new person until you move them back.' : '') + '</p>' +
-      '<div style="max-height:34vh;overflow:auto;display:grid;gap:6px">' + L.map(function (t) { return '<label style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);min-height:44px"><input type="checkbox" value="' + esc(t.id) + '" checked onchange="teamGiveN()" style="width:18px;height:18px;flex:none"><span style="min-width:0;font-size:14px;overflow-wrap:anywhere">' + esc(t.title) + '<span style="display:block;font-size:12px;color:' + (isLate(t) ? '#ef4444' : 'var(--muted)') + '">' + (t.due_date ? (isLate(t) ? 'Late, was due ' : 'Due ') + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') : 'No date') + ' · from ' + esc(you(t.assigned_by)) + (t.repeat ? ' · ↻ ' + _repeatLabel(t.repeat) : '') + '</span></span></label>'; }).join('') + '</div>' +
+      '<div style="max-height:34vh;overflow:auto;display:grid;gap:6px">' + L.map(function (t) { return '<label style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);min-height:44px"><input type="checkbox" value="' + esc(t.id) + '" checked onchange="teamGiveN()" style="width:18px;height:18px;flex:none"><span style="min-width:0;font-size:14px;overflow-wrap:anywhere">' + esc(t.title) + '<span style="display:block;font-size:12px;color:' + (isLate(t) ? '#ef4444' : 'var(--muted)') + '">' + (t.due_date ? (isLate(t) ? 'Late, was due ' : 'Due ') + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') : 'No date') + (t.repeat ? ' · ↻ ' + _repeatLabel(t.repeat) : '') + '</span>' + ft(t) + '</span></label>'; }).join('') + '</div>' +
       '<label for="tmg-to" style="display:block;font-size:13px;color:var(--muted);margin:12px 0 4px">Give to</label><select id="tmg-to" onchange="teamGiveN()" style="' + IN + 'min-height:46px"><option value="">Choose a person</option>' + active().filter(function (m) { return m.user_id !== from; }).map(function (m) { return '<option value="' + esc(m.user_id) + '">' + esc(nm(m)) + (m.user_id === me() ? ' (me)' : '') + '</option>'; }).join('') + '</select>' +
       (late ? '<label for="tmg-d" style="display:block;font-size:13px;color:var(--muted);margin:12px 0 4px">New date for late tasks (clear it to keep the old date)</label><input id="tmg-d" type="date" min="' + todayStr() + '" value="' + d + '" style="' + IN + 'min-height:46px">' : '') +
       '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-secondary" style="flex:1;justify-content:center;min-height:46px" onclick="document.getElementById(\'tm-give\').remove()">Cancel</button><button id="tmg-go" class="btn btn-primary" style="flex:1;justify-content:center;min-height:46px" onclick="teamGiveGo()">Give</button></div>');
@@ -12304,15 +12306,15 @@ function acceptDPDPConsent() {
     el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px';
     el.addEventListener('click', function (e) { if (e.target === el) el.remove(); });
     var fmt = function (d) { return d ? new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; };
-    var row = function (t, who, when, extra) { return '<div style="padding:8px 0;border-bottom:1px solid var(--border)"><div style="font-size:13px;font-weight:600;word-break:break-word">' + esc(t) + '</div><div style="font-size:11px;color:var(--muted)">' + who + ' \u00b7 ' + when + (extra || '') + '</div></div>'; };
+    var row = function (t, who, when, extra) { return '<div style="padding:8px 0;border-bottom:1px solid var(--border)"><div style="font-size:13px;font-weight:600;word-break:break-word">' + esc(t) + '</div><div style="font-size:11px;color:var(--muted)">' + who + '<div>' + when + (extra || '') + '</div></div></div>'; };
     var body = '';
     if (tab === 'done') {
       var dn = (T.tasks || []).filter(function (t) { return t.status === 'Done'; }).sort(function (a, b) { return String(b.done_at || '').localeCompare(String(a.done_at || '')); }).slice(0, 300);
-      body = dn.length ? dn.map(function (t) { return row(t.title, esc(who(t.assigned_to)) + ' finished it', fmt(t.done_at) + ' \u00b7 given by ' + esc(you(t.assigned_by)), t.done_by && t.done_by !== t.assigned_to ? ' \u00b7 marked by ' + esc(who(t.done_by)) : ''); }).join('') : '<p style="color:var(--muted);font-size:13px">No completed tasks yet.</p>';
+      body = dn.length ? dn.map(function (t) { return row(t.title, ft(t), 'finished ' + fmt(t.done_at), t.done_by && t.done_by !== t.assigned_to ? ' \u00b7 marked by ' + esc(who(t.done_by)) : ''); }).join('') : '<p style="color:var(--muted);font-size:13px">No completed tasks yet.</p>';
     } else {
       try {
         var r = await rest('/rest/v1/team_task_log?team_id=eq.' + T.teamId + '&select=title,assigned_to,assigned_by,status,deleted_by,deleted_at&order=deleted_at.desc&limit=300', { headers: H });
-        body = (r && r.length) ? r.map(function (t) { return row(t.title, 'From ' + esc(you(t.assigned_by)) + ' to ' + esc(you(t.assigned_to)), fmt(t.deleted_at), ' \u00b7 deleted by ' + (t.deleted_by ? esc(who(t.deleted_by)) : 'the system') + (t.status === 'Done' ? ' \u00b7 was done' : '')); }).join('') : '<p style="color:var(--muted);font-size:13px">No deleted tasks. Deletions are recorded from now on.</p>';
+        body = (r && r.length) ? r.map(function (t) { return row(t.title, ft(t), 'deleted ' + fmt(t.deleted_at), ' by ' + (t.deleted_by ? esc(who(t.deleted_by)) : 'the system') + (t.status === 'Done' ? ' \u00b7 was done' : '')); }).join('') : '<p style="color:var(--muted);font-size:13px">No deleted tasks. Deletions are recorded from now on.</p>';
       } catch (e) { body = '<p style="color:var(--muted);font-size:13px">Deleted-task history is not switched on yet.</p>'; }
     }
     var tb = function (k, l) { return '<button class="btn ' + (tab === k ? 'btn-primary' : 'btn-secondary') + ' btn-sm" onclick="teamHistory(\'' + k + '\')" style="flex:1">' + l + '</button>'; };
@@ -12328,7 +12330,7 @@ function acceptDPDPConsent() {
     var rows = list.map(function (t) { var c = catOf(t);
       return '<div style="padding:10px 0 10px ' + (c === 'overdue' ? '8px;border-left:4px solid #ef4444;background:#ef444414' : '0') + ';border-top:1px solid var(--border)"><div style="font-size:14px;font-weight:600;word-break:break-word">' + (c === 'overdue' ? '🔴 ' : '') + esc(t.title) + '</div>' +
         (t.agenda ? '<div style="font-size:12px;color:var(--muted);margin-top:2px;word-break:break-word">' + esc(t.agenda) + '</div>' : '') +
-        '<div style="font-size:12px;color:var(--muted);margin-top:4px">To <b>' + esc(who(t.assigned_to)) + '</b> · from ' + esc(who(t.assigned_by)) + '<br>Due ' + (t.due_date ? esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') : 'no date') + (t.created_at ? ' · given ' + fm(t.created_at) : '') + '</div>' +
+        '<div style="font-size:12px;color:var(--muted);margin-top:4px">' + ft(t) + '<br>Due ' + (t.due_date ? esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') : 'no date') + (t.created_at ? ' · given ' + fm(t.created_at) : '') + '</div>' +
         '<div style="margin-top:4px;font-size:12px"><span style="color:' + col[c] + ';font-weight:700">' + CATN[c] + '</span>' + (c === 'late' && t.done_at && dueAt(t) ? ' · ⏱ Done late by ' + lateTxt(Date.parse(t.done_at) - dueAt(t)) : '') + (t.done_at ? ' · ✅ ' + (t.done_by ? 'by ' + esc(who(t.done_by)) + ' ' : '') + fm(t.done_at) : '') + '</div></div>'; }).join('');
     o = document.createElement('div'); o.id = 'tm-drill'; o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:14px';
     o.addEventListener('click', function (e) { if (e.target === o) o.remove(); });
@@ -12483,7 +12485,7 @@ function acceptDPDPConsent() {
     if (T.reo === t.id && $('tm-ro-m')) T.reoV = { m: $('tm-ro-m').value, d: $('tm-ro-d').value };
     var keep = ($('tm-r-in') || {}).value || '', list = (T.cm[t.id] || []).concat(((T.ed || {})[t.id] || []).map(function (e) { return { sys: true, changes: e.changes, editor_id: e.editor_id, created_at: e.created_at }; })).sort(function (a, b) { return String(a.created_at).localeCompare(String(b.created_at)); }), chips = t.assigned_to === uid ? CH_TO : CH_BY;
     el.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:440px;max-height:85vh;display:flex;flex-direction:column">' +
-      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="min-width:0"><b style="font-size:15px">' + esc(t.title) + '</b><div style="font-size:12px;color:var(--muted);margin-top:2px">' + esc(who(t.assigned_by)) + ' → ' + esc(who(t.assigned_to)) + ' · ' + esc(t.status === 'Done' ? 'Done' : 'Pending') + '</div></div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="min-width:0"><b style="font-size:15px">' + esc(t.title) + '</b><div style="font-size:12px;color:var(--muted);margin-top:2px">' + ft(t) + ' · ' + esc(t.status === 'Done' ? 'Done' : 'Pending') + '</div></div>' +
       '<button aria-label="Close" onclick="teamReplyClose()" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer">✕</button></div>' +
       '<div id="tm-r-list" style="overflow:auto;flex:1;margin:10px 0;min-height:60px">' + (loading ? '<div style="font-size:12px;color:var(--muted)">Loading…</div>' : (list.length ? list.map(cmBubble).join('') : '<div style="font-size:12px;color:var(--muted)">No replies yet. Send the first one.</div>')) + '</div>' +
       (t.status === 'Done' ? (t.assigned_by === uid && !t.ack_at ? '<div style="font-size:12px;color:var(--muted);margin-bottom:6px">✅ Finished. Acknowledge it once to close the loop.</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">' + ['👍 Well done', '✅ Thanks, noted'].map(function (c) { return '<button class="btn btn-secondary btn-sm" data-c="' + esc(c) + '" onclick="teamAck(this.dataset.c)">' + esc(c) + '</button>'; }).join('') + '</div><div style="display:flex;gap:6px"><input id="tm-r-in" maxlength="1000" placeholder="Write an acknowledgement" style="' + IN + 'padding:10px;font-size:14px"><button class="btn btn-primary" onclick="teamAck(($(\'tm-r-in\')||{}).value)">Acknowledge</button></div>' + reopenHtml(t) : '<div style="font-size:12px;color:var(--muted);text-align:center;padding:8px 0">' + (t.ack_at ? (t.ack_auto ? '🤖 Auto-acknowledged after 48 hours. This task is closed.' : '✓ Acknowledged. This task is closed.') : '✓ Done. Waiting for ' + esc(who(t.assigned_by)) + ' to acknowledge.') + '</div>' + reopenHtml(t)) :
@@ -12629,7 +12631,7 @@ function acceptDPDPConsent() {
     el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px';
     el.addEventListener('click', function (e) { if (e.target === el) el.remove(); });
     el.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:440px"><b>Edit task</b><p style="font-size:12px;color:var(--muted);margin:4px 0 8px">Fix what the voice caught wrong. <span class="tte-who" data-id="' + t.id + '">' + esc(who(t.assigned_to)) + '</span> sees the change.</p>' +
-      (mayGive(t) ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:14px"><span style="min-width:0;overflow-wrap:anywhere">For <b class="tte-who" data-id="' + t.id + '">' + esc(who(t.assigned_to)) + '</b><span style="display:block;font-size:12px;color:var(--muted)">Given by ' + esc(you(t.assigned_by)) + '</span></span><button class="btn btn-secondary btn-sm" style="flex:none;min-height:40px" onclick="teamGive(\'' + t.id + '\')">🔁 Change person</button></div>' : '') +
+      (mayGive(t) ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:14px"><span style="min-width:0;overflow-wrap:anywhere">' + ft(t, ' class="tte-who" data-id="' + t.id + '"') + '</span><button class="btn btn-secondary btn-sm" style="flex:none;min-height:40px" onclick="teamGive(\'' + t.id + '\')">🔁 Change person</button></div>' : '') +
        '<input id="tte-t" maxlength="200" value="' + esc(t.title) + '" style="' + IN + 'padding:10px;font-size:14px;margin-bottom:6px">' +
       '<div style="display:flex;gap:6px;margin-bottom:6px"><input id="tte-d" type="date" value="' + esc(t.due_date || '') + '" style="' + IN + 'padding:10px;font-size:14px"><input id="tte-h" type="time" value="' + esc(t.due_time || '') + '" style="' + IN + 'padding:10px;font-size:14px"></div>' +
       '<input id="tte-a" maxlength="1000" placeholder="Notes (optional)" value="' + esc(t.agenda || '') + '" style="' + IN + 'padding:10px;font-size:14px;margin-bottom:' + (T.role === 'admin' ? 6 : 10) + 'px">' +
@@ -12793,8 +12795,7 @@ function acceptDPDPConsent() {
   function hr12(h) { return (h % 12 || 12) + (h < 12 ? ' am' : ' pm'); }
   function chip(t, c) { return '<span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;background:' + c + '22;color:' + c + '">' + esc(t) + '</span>'; }
   function who(id) { var m = T.members.filter(function (x) { return x.user_id === id; })[0]; return m ? nm(m) : T.members.length ? 'Former member' : 'Someone'; }
-  function you(id) { return id === me() ? 'you' : who(id); }
-  function fromTo(t) { return t.assigned_by === me() && t.assigned_to === me() ? '<span>Your own task</span>' : '<span>From <b>' + esc(you(t.assigned_by)) + '</b> to <b class="tm-to">' + esc(you(t.assigned_to)) + '</b></span>'; }
+  function ft(t, attr) { return ftHtml(who(t.assigned_by), who(t.assigned_to), attr); }
   function render() {
     var el = $('team2-body'); if (!el) return;
     var s = S() && S().sess(), h = '';
@@ -12850,7 +12851,7 @@ function acceptDPDPConsent() {
           (t.agenda ? '<div style="font-size:12px;margin-top:2px">' + esc(t.agenda) + '</div>' : '') +
           (T.exp === t.id ? '<div style="font-size:12px;color:var(--muted);margin-top:6px">' + (t.created_at ? 'Given ' + new Date(t.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + (t.done_at ? '<br>✅ Marked done' + (t.done_by ? ' by <b>' + esc(who(t.done_by)) + '</b>' : '') + ' · ' + new Date(t.done_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + ((function () { var d = dueAt(t); return d && Date.parse(t.done_at) > d ? ' · <span style="color:#f59e0b">⏱ Done late by ' + lateTxt(Date.parse(t.done_at) - d) + '</span>' : ''; })()) : '') + '</div>' + (mayGive(t) && !_lf[t.id] ? '<button class="btn btn-secondary btn-sm" style="margin:8px 8px 0 0;min-height:40px" onclick="event.stopPropagation();teamGive(\'' + t.id + '\')">🔁 Give to someone else</button>' : '') + (canTick ? '<button class="btn ' + (done ? 'btn-secondary' : 'btn-primary') + ' btn-sm" style="margin-top:8px" onclick="event.stopPropagation();teamToggle(\'' + t.id + '\',' + (!done) + ')">' + (done ? '↩ Reopen' : '✓ Mark as done') + '</button>' : '') : '') +
           '<div style="font-size:11px;color:var(--muted);margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
-          fromTo(t) +
+          ft(t, ' class="tm-to"') +
           (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
           (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + (t.repeat && !done ? chip('↻ ' + _repeatLabel(t.repeat), '#64748b') : '') + (t.edited_at && !done && t.assigned_by === uid && !t.seen_at ? chip('⏳ update not seen yet', '#f59e0b') : '') + (t.edited_at && !done ? chip('✏️ edited ' + new Date(t.edited_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }), '#64748b') : '') + '</div>' + threadHtml(t) + '</div>' +
           '<button aria-label="Replies"' + (done && !canReopen(t) && !(T.cc && T.cc[t.id]) ? ' disabled' : '') + ' onclick="teamReply(\'' + t.id + '\')" style="' + (done && !canReopen(t) && !(T.cc && T.cc[t.id]) ? 'opacity:.35;' : '') + 'background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;position:relative">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + (T.cu && T.cu[t.id] ? '<span style="position:absolute;top:0;right:-2px;width:9px;height:9px;border-radius:50%;background:#ef4444"></span>' : '') + '</button>' +
@@ -12946,7 +12947,7 @@ function acceptDPDPConsent() {
     var uid = me(), admin = T.role === 'admin';
     return (T.tasks || []).filter(function (t) { return t.due_date && (admin || t.assigned_to === uid || t.assigned_by === uid); }).map(function (t) {
       var done = t.status === 'Done';
-      return { id: t.id, uid: t.assigned_to, title: t.title, agenda: t.agenda || '', date: t.due_date, time: t.due_time || '', done: done, high: t.priority === 'High', who: t.assigned_to === uid ? 'you' : who(t.assigned_to), by: t.assigned_by === uid ? 'you' : who(t.assigned_by), canTick: !done && (admin || t.assigned_to === uid), canEdit: !done && (admin || t.assigned_by === uid), canRe: canReopen(t) };
+      return { id: t.id, uid: t.assigned_to, title: t.title, agenda: t.agenda || '', date: t.due_date, time: t.due_time || '', done: done, high: t.priority === 'High', who: t.assigned_to === uid ? 'you' : who(t.assigned_to), by: who(t.assigned_by), to: who(t.assigned_to), canTick: !done && (admin || t.assigned_to === uid), canEdit: !done && (admin || t.assigned_by === uid), canRe: canReopen(t) };
     });
   };
   // move a team task to another day (the server checks again that this person may do it)
@@ -13459,7 +13460,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     if (x.p) return taskCard(x.p, false);
     var t = x.t;
     return '<div class="tcard ' + (x.late ? 'late' : '') + (x.done ? ' done' : '') + '"><div class="tcard-time"><b>' + (x.time ? esc(t12(x.time)) : '—') + '</b></div><div class="tcard-body"><div class="tcard-title" style="white-space:normal">' + esc(t.title) + '</div>' +
-      '<div class="tcard-sub cal-for">' + ini(x) + esc('For ' + t.who + ', from ' + t.by) + '</div>' + (t.agenda ? '<div class="tcard-agenda">' + esc(t.agenda) + '</div>' : '') +
+      '<div class="tcard-sub cal-for">' + ini(x) + ftHtml(t.by, t.to) + '</div>' + (t.agenda ? '<div class="tcard-agenda">' + esc(t.agenda) + '</div>' : '') +
       '<div class="tcard-meta">' + statusBadge(x.done ? 'Done' : 'Pending') + (t.high ? '<span style="font-size:10px;background:rgba(239,68,68,.15);color:var(--danger);padding:2px 7px;border-radius:20px;font-weight:700">HIGH</span>' : '') + (x.late ? '<span style="font-size:10px;color:var(--danger);font-weight:700">OVERDUE</span>' : '') + (x.rep && !x.done ? '<span style="font-size:11px;color:var(--muted)">↻ repeats</span>' : '') + '</div>' +
       '<div class="tcard-actions">' + (t.canTick ? '<button class="btn btn-done btn-sm" onclick="teamToggle(\'' + esc(t.id) + '\',true)">✓ Mark done</button>' : '') +
       (x.done && !teamCm(t.id).n && !t.canRe ? '' : '<button class="btn btn-secondary btn-sm" onclick="teamReply(\'' + esc(t.id) + '\')">' + (x.done ? (teamCm(t.id).n ? '💬 Read replies (' + teamCm(t.id).n + ')' : '🔁 Reopen…') : '💬 Reply') + (teamCm(t.id).u ? ' 🔴' : '') + '</button>') +
@@ -14330,6 +14331,11 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   #fx-genie .bd { position:absolute; inset:0; }
 
   .dg-row { display:flex; align-items:center; gap:12px; min-height:48px; padding:4px 0; font-size:14px; cursor:pointer; } .dg-row input { width:20px; height:20px; flex:none; accent-color:var(--accent); } .dg-row span { min-width:0; overflow-wrap:anywhere; } .dg-row small { display:block; font-size:12px; color:var(--muted); }
+  /* who gave a task, a line, who has it */
+  .ft { position:relative; font-size:13px; line-height:1.5; color:var(--text); overflow-wrap:anywhere; } .ft b { font-weight:600; }
+  .ft i { display:inline-block; width:26px; height:2px; margin:0 9px 0 6px; vertical-align:middle; background:var(--accent2); position:relative; border-radius:1px; } .ft i::after { content:''; position:absolute; right:-5px; top:-3px; border-left:6px solid var(--accent2); border-top:4px solid transparent; border-bottom:4px solid transparent; }
+  .ft-s { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; } .ft-t { display:block; font-size:12px; }
+  [data-tt] .ft { flex:1 0 100%; } .tcard-sub:has(.ft) { white-space:normal; }
   /* step numbers in Help stay round */
   .guide-step .step-num { flex:0 0 28px !important; width:28px !important; height:28px !important; min-width:28px; }
   .guide-step .step-num + div { flex:1; min-width:0; }
