@@ -232,6 +232,7 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
     --accent: #3b82f6;
     --accent2: #06b6d4;
     --gold: #f59e0b;
+    --teal: #2dd4bf;
     --text: #e2e8f0;
     --muted: #94a3b8;
     --success: #10b981;
@@ -525,7 +526,7 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
   /* ── Lean mode (default): hide the advanced stuff, keep the essentials ── */
   body.lean #team-logo-banner { display:none !important; }
   #cloud-status, body.lean #export-btn { display:none !important; }
-  #hdr-more-menu .hm-item{display:flex;align-items:center;width:100%;text-align:left;padding:10px 12px;border-radius:8px;height:auto;font-size:15px}
+  #hdr-more-menu .hm-item{display:flex;align-items:center;width:100% !important;max-width:none !important;min-height:44px;white-space:nowrap;text-align:left;padding:10px 12px;border-radius:8px;height:auto;font-size:15px}
   #hdr-more-menu .hm-item:hover{background:var(--bg)}
   #hdr-more-menu .hm-l{font-size:14px;color:var(--text)}
   #hdr-more-wrap:has(#auth-btn.synced) #hdr-more{color:var(--success)}
@@ -733,11 +734,6 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
     border-radius: var(--radius); padding: 20px; margin-top: 16px;
   }
   .ai-panel-header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
-  .ai-badge {
-    background: linear-gradient(135deg, var(--accent), var(--accent2));
-    color: #fff; font-size: 10px; font-weight: 700;
-    padding: 3px 8px; border-radius: 6px; letter-spacing: 0.5px;
-  }
   .ai-output {
     background: var(--card); border: 1px solid var(--border);
     border-radius: 9px; padding: 14px; font-size: 13px;
@@ -821,7 +817,7 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
 
   /* ── QR CARD ── */
   .qr-card-preview {
-    background: linear-gradient(135deg, var(--card), var(--surface));
+    background: var(--card);
     border: 1px solid var(--border); border-radius: 16px;
     padding: 24px; display: flex; align-items: center; gap: 24px; max-width: 480px;
   }
@@ -859,7 +855,7 @@ w.QRCode.CorrectLevel=QRErrorCorrectLevel;
 
   /* ── WAKE WORD SETTINGS ── */
   .wake-word-box {
-    background: linear-gradient(135deg, rgba(59,130,246,0.08), rgba(6,182,212,0.05));
+    background: rgba(59,130,246,0.07);
     border: 1px solid rgba(59,130,246,0.2);
     border-radius: var(--radius); padding: 18px; margin-top: 14px;
   }
@@ -1402,8 +1398,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <div id="ob-welcome-head" style="text-align:center;margin-bottom:20px">
       <p class="ob-animate" style="font-size:13px;color:var(--muted);animation-delay:.3s;line-height:1.7">
         Track people, tasks &amp; follow-ups — for everyone.<br>
-        <span style="color:var(--muted);font-size:12px">Professionals · Business owners · Freelancers · Homemakers · Anyone juggling people &amp; to-dos</span><br>
-        <span style="color:var(--accent);font-weight:600">Voice-first · AI-powered · Offline-ready</span>
+        <span style="color:var(--muted);font-size:12px">Professionals · Business owners · Freelancers · Homemakers · Anyone juggling people &amp; to-dos</span>
       </p>
       <div style="display:flex;justify-content:center;gap:16px;margin-top:12px;font-size:11px;color:var(--muted)" class="ob-animate" style="animation-delay:.5s">
         <span>🎤 Voice assistant</span>
@@ -1415,13 +1410,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
     <div id="ob-step1" class="ob-step active"><div class="ob-card ob-animate" style="animation-delay:.2s">
       <!-- App description for first-time users -->
-      <div style="text-align:center;margin-bottom:20px;padding:16px;background:linear-gradient(135deg,rgba(59,130,246,.08),rgba(139,92,246,.06));border-radius:14px;border:1px solid rgba(59,130,246,.15)">
+      <div style="text-align:center;margin-bottom:20px;padding:16px;background:var(--surface);border-radius:14px;border:1px solid rgba(59,130,246,.15)">
         <div style="font-size:36px;margin-bottom:8px">⚡</div>
         <div style="font-size:18px;font-weight:700;margin-bottom:6px">Welcome to Zyps Task Pro</div>
         <div style="font-size:12px;color:var(--muted);line-height:1.8">
           Track people, tasks &amp; follow-ups — for everyone.<br>
           Professionals · Homemakers · Teams · Freelancers —<br>
-          all in one place. Works offline. No internet needed.
+          all in one place. Your own tasks also work without internet.
         </div>
       </div>
       <div class="ob-title">👤 Your Profile</div>
@@ -1546,7 +1541,7 @@ document.addEventListener('DOMContentLoaded', function() {
       </div>
 
       <!-- C — Own referral code (old, hidden: referrals now live in Settings → Plan & billing) -->
-      <div id="ob-ref-block" style="display:none;background:rgba(139,92,246,.07);border:1px solid rgba(139,92,246,.18);border-radius:12px;padding:14px;margin-bottom:16px">
+      <div id="ob-ref-block" style="display:none;background:rgba(45,212,191,.07);border:1px solid rgba(45,212,191,.18);border-radius:12px;padding:14px;margin-bottom:16px">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
           <div style="font-size:22px">🤝</div>
           <div>
@@ -1555,9 +1550,9 @@ document.addEventListener('DOMContentLoaded', function() {
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px">
-          <div id="ob-ref-code" style="flex:1;background:var(--card);border:1px solid rgba(139,92,246,.3);border-radius:8px;padding:9px;font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:700;color:var(--purple);letter-spacing:2px;text-align:center">—</div>
-          <button onclick="copyReferralCode()" style="padding:9px 12px;background:rgba(139,92,246,.15);color:var(--purple);border:1px solid rgba(139,92,246,.3);border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">📋</button>
-          <button onclick="shareReferralCode()" style="padding:9px 12px;background:rgba(139,92,246,.15);color:var(--purple);border:1px solid rgba(139,92,246,.3);border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">💬</button>
+          <div id="ob-ref-code" style="flex:1;background:var(--card);border:1px solid rgba(45,212,191,.3);border-radius:8px;padding:9px;font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:700;color:var(--teal);letter-spacing:2px;text-align:center">—</div>
+          <button onclick="copyReferralCode()" style="padding:9px 12px;background:rgba(45,212,191,.15);color:var(--teal);border:1px solid rgba(45,212,191,.3);border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">📋</button>
+          <button onclick="shareReferralCode()" style="padding:9px 12px;background:rgba(45,212,191,.15);color:var(--teal);border:1px solid rgba(45,212,191,.3);border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">💬</button>
         </div>
       </div>
 
@@ -1661,13 +1656,11 @@ document.addEventListener('DOMContentLoaded', function() {
           <div style="font-size:9px;color:var(--muted);margin-top:2px" id="sub-monthly">₹10/day · 30 days</div>
         </div>
         <div class="plan-card" id="lpc-quarterly" onclick="setLicPlan('quarterly')" style="position:relative">
-          <div style="position:absolute;top:-8px;left:50%;transform:translateX(-50%);background:var(--success);color:#fff;font-size:9px;font-weight:700;padding:2px 7px;border-radius:20px;white-space:nowrap">SAVE 11%</div>
           <div style="font-size:11px;font-weight:700;margin-bottom:4px;color:var(--text)">Quarterly</div>
           <div style="font-size:20px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--accent)" id="price-quarterly">₹800</div>
           <div style="font-size:9px;color:var(--muted);margin-top:2px" id="sub-quarterly">90 days · ₹267/mo</div>
         </div>
         <div class="plan-card" id="lpc-annual" onclick="setLicPlan('annual')" style="position:relative">
-          <div style="position:absolute;top:-8px;left:50%;transform:translateX(-50%);background:var(--gold);color:#000;font-size:9px;font-weight:700;padding:2px 7px;border-radius:20px;white-space:nowrap">BEST VALUE</div>
           <div style="font-size:11px;font-weight:700;margin-bottom:4px;color:var(--text)">Annual</div>
           <div style="font-size:20px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--accent)" id="price-annual">₹3000</div>
           <div style="font-size:9px;color:var(--muted);margin-top:2px" id="sub-annual">365 days · ₹250/mo</div>
@@ -1707,7 +1700,7 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>
         <div id="coupon-msg" style="font-size:12px;margin-top:8px;min-height:16px"></div>
         <!-- Savings celebration banner — hidden until coupon applied -->
-        <div id="savings-banner" style="display:none;margin-top:10px;background:linear-gradient(135deg,rgba(16,185,129,.15),rgba(59,130,246,.1));border:1px solid rgba(16,185,129,.3);border-radius:10px;padding:12px 14px;text-align:center">
+        <div id="savings-banner" style="display:none;margin-top:10px;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);border-radius:10px;padding:12px 14px;text-align:center">
           <div style="font-size:22px;margin-bottom:4px">🎉</div>
           <div style="font-weight:700;font-size:14px;color:var(--success)" id="savings-headline"></div>
           <div style="font-size:12px;color:var(--muted);margin-top:3px" id="savings-sub"></div>
@@ -1863,8 +1856,8 @@ document.addEventListener('DOMContentLoaded', function() {
   <p id="pin-title" style="display:none;font-size:17px;font-weight:700;text-align:center;margin:0 0 4px"></p>
   <p class="pin-hint" id="pin-hint">Enter your PIN</p>
   <p style="font-size:13px;color:var(--muted);margin-top:4px;text-align:center" id="pin-user-badge"></p>
-  <button onclick="showForgotPIN()" style="margin-top:14px;background:none;border:none;color:var(--accent);font-size:13px;font-weight:600;cursor:pointer;font-family:Sora,sans-serif">Forgot PIN?</button>
-  <button onclick="switchUserFlow()" style="margin-top:8px;background:none;border:none;color:var(--muted);font-size:11px;cursor:pointer;font-family:Sora,sans-serif">🔄 Different device / account</button>
+  <button onclick="showForgotPIN()" style="margin-top:10px;min-height:44px;padding:6px 16px;background:none;border:none;color:#fff;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:4px;cursor:pointer;font-family:Sora,sans-serif">Forgot PIN?</button>
+  <button onclick="switchUserFlow()" style="margin-top:0;min-height:40px;background:none;border:none;color:#d3e2e4;font-size:12px;cursor:pointer;font-family:Sora,sans-serif">🔄 Different device / account</button>
 </div>
 
 <!-- ══ FORGOT PIN OVERLAY ═══════════════════════════════════════════════ -->
@@ -1916,14 +1909,14 @@ document.addEventListener('DOMContentLoaded', function() {
     <!-- Step 2: Enter OTP -->
     <div id="fp-step2" style="display:none">
       <div style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2);border-radius:10px;padding:14px;font-size:12px;color:var(--muted);margin-bottom:20px;line-height:1.8" id="fp-sent-msg"></div>
-      <div style="font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">Enter 6-digit code</div>
-      <input id="fp-otp-input" type="text" inputmode="numeric" maxlength="6" placeholder="• • • • • •"
-        style="width:100%;background:var(--surface);border:2px solid var(--border);border-radius:12px;padding:16px;font-family:'JetBrains Mono',monospace;font-size:24px;letter-spacing:8px;text-align:center;color:var(--text);outline:none;transition:border-color .2s"
-        oninput="this.value=this.value.replace(/\D/g,'').slice(0,6);onFPOTPInput()"
-        onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
-      <div class="ob-err" id="fp-otp-err" style="margin-top:8px"></div>
-      <button class="btn btn-primary" style="margin-top:14px" onclick="verifyFPCode()">✅ Verify Code</button>
-      <button onclick="fpGoBack()" style="width:100%;margin-top:8px;background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;font-family:Sora,sans-serif;padding:6px">← Send again / different method</button>
+      <label for="fp-otp-input" style="display:block;text-align:center;font-size:15px;font-weight:600;margin-bottom:12px">Enter the 6-digit code</label>
+      <div class="otp" id="fp-otp" data-st="idle">
+        <div class="otp-c" aria-hidden="true"></div><div class="otp-c" aria-hidden="true"></div><div class="otp-c" aria-hidden="true"></div><div class="otp-c" aria-hidden="true"></div><div class="otp-c" aria-hidden="true"></div><div class="otp-c" aria-hidden="true"></div>
+        <input id="fp-otp-input" type="text" inputmode="numeric" autocomplete="one-time-code" aria-describedby="fp-otp-msg" oninput="otpType()" onfocus="otpUI()" onblur="otpUI()">
+      </div>
+      <div id="fp-otp-msg" role="status"></div>
+      <div style="text-align:center"><button type="button" class="btn btn-secondary" id="fp-otp-paste" style="min-height:46px;padding:0 22px;justify-content:center" onclick="otpPaste()">📋 Paste code</button></div>
+      <button onclick="fpGoBack()" style="width:100%;margin-top:12px;min-height:44px;background:none;border:none;color:#d3e2e4;font-size:14px;cursor:pointer;font-family:Sora,sans-serif;padding:6px">Send again or use another way</button>
     </div>
 
     <!-- Step 3: Set new PIN -->
@@ -1956,7 +1949,7 @@ document.addEventListener('DOMContentLoaded', function() {
       </details>
     </div>
 
-    <button onclick="closeForgotPIN()" style="width:100%;margin-top:16px;background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;font-family:Sora,sans-serif;padding:8px">✕ Cancel</button>
+    <button onclick="closeForgotPIN()" style="width:100%;margin-top:16px;min-height:44px;background:none;border:none;color:#d3e2e4;font-size:14px;cursor:pointer;font-family:Sora,sans-serif;padding:8px">✕ Cancel</button>
   </div>
 </div>
 
@@ -2044,7 +2037,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <div class="page active" id="page-today">
 
       <!-- PWA Install Banner (hidden after install) -->
-      <div id="pwa-install-banner" style="display:none;background:linear-gradient(135deg,rgba(59,130,246,.13),rgba(139,92,246,.09));border:1px solid rgba(59,130,246,.28);border-radius:14px;padding:13px 16px;margin-bottom:14px;align-items:center;gap:14px;flex-wrap:wrap">
+      <div id="pwa-install-banner" style="display:none;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.28);border-radius:14px;padding:13px 16px;margin-bottom:14px;align-items:center;gap:14px;flex-wrap:wrap">
         <div style="font-size:26px;flex-shrink:0">📲</div>
         <div style="flex:1;min-width:160px">
           <div style="font-weight:700;font-size:13px;margin-bottom:2px">Install Zyps Task Pro on your home screen</div>
@@ -2059,23 +2052,23 @@ document.addEventListener('DOMContentLoaded', function() {
       <div class="stats-row" id="stats-row"></div>
 
       <!-- Referral dashboard banner -->
-      <div id="dashboard-ref-banner" style="display:none;background:linear-gradient(135deg,rgba(139,92,246,.12),rgba(59,130,246,.08));border:1px solid rgba(139,92,246,.25);border-radius:14px;padding:14px 18px;margin-bottom:16px">
+      <div id="dashboard-ref-banner" style="display:none;background:rgba(45,212,191,.08);border:1px solid rgba(45,212,191,.25);border-radius:14px;padding:14px 18px;margin-bottom:16px">
         <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
           <div style="font-size:32px">🎁</div>
           <div style="flex:1;min-width:180px">
             <div style="font-weight:700;font-size:14px;margin-bottom:3px">Refer &amp; Earn — 1 month free for every 2 referrals</div>
             <div style="font-size:12px;color:var(--muted);margin-bottom:8px">
-              Your code: <strong id="db-ref-code" style="font-family:'JetBrains Mono',monospace;color:var(--purple);letter-spacing:1px;font-size:13px">—</strong>
+              Your code: <strong id="db-ref-code" style="font-family:'JetBrains Mono',monospace;color:var(--teal);letter-spacing:1px;font-size:13px">—</strong>
               · <span id="db-ref-progress"></span>
             </div>
             <!-- Progress bar -->
             <div style="height:5px;background:var(--border);border-radius:99px;overflow:hidden;max-width:220px">
-              <div id="db-ref-bar" style="height:100%;background:var(--purple);border-radius:99px;transition:width .5s ease;width:0%"></div>
+              <div id="db-ref-bar" style="height:100%;background:var(--teal);border-radius:99px;transition:width .5s ease;width:0%"></div>
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-shrink:0">
-            <button onclick="copyReferralCode()" style="padding:8px 12px;background:rgba(139,92,246,.15);color:var(--purple);border:1px solid rgba(139,92,246,.3);border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap">📋 Copy Code</button>
-            <button onclick="shareReferralCode()" style="padding:8px 12px;background:var(--purple);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap">💬 Share</button>
+            <button onclick="copyReferralCode()" style="padding:8px 12px;background:rgba(45,212,191,.15);color:var(--teal);border:1px solid rgba(45,212,191,.3);border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap">📋 Copy Code</button>
+            <button onclick="shareReferralCode()" style="padding:8px 12px;background:var(--teal);color:#06231f;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap">💬 Share</button>
             <button onclick="document.getElementById('dashboard-ref-banner').style.display='none';localStorage.setItem('dcp_ref_banner_dismissed','1')" style="padding:8px;background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px;line-height:1">✕</button>
           </div>
         </div>
@@ -2109,7 +2102,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <!-- ── ALL TASKS PAGE ── -->
     <div class="page" id="page-all">
       <div class="search-bar">
-        <input class="search-input" id="search-input" placeholder="🔍  Search by name, org, agenda..." oninput="renderAll()">
+        <span class="sx"><button type="button" class="sx-b" aria-label="Search tasks" aria-expanded="false" onclick="sxOpen(this)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button><input id="search-input" type="search" tabindex="-1" placeholder="Name, company or task" aria-label="Search tasks" oninput="renderAll()"><button type="button" class="sx-x" aria-label="Clear search" tabindex="-1" onclick="sxClose(this)">✕</button></span>
         <select class="filter-select" id="filter-status" onchange="renderAll()">
           <option value="">All Status</option>
           <option value="Pending">Pending</option>
@@ -2216,7 +2209,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
         <div class="ai-panel" id="ai-result-panel" style="display:none">
           <div class="ai-panel-header">
-            <span class="ai-badge">AI GENERATED</span>
             <span style="font-size:13px;font-weight:600" id="ai-result-label">Draft Email</span>
           </div>
           <div class="ai-output" id="ai-output" contenteditable="true"></div>
@@ -2229,7 +2221,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
         <div class="ai-panel" style="margin-top:16px">
           <div class="ai-panel-header">
-            <span class="ai-badge">SETUP</span>
             <span style="font-size:13px;font-weight:600">🔑 Your Anthropic API Key</span>
           </div>
           <!-- Step-by-step setup -->
@@ -2314,7 +2305,7 @@ document.addEventListener('DOMContentLoaded', function() {
               </div>
             </div>
 
-            <div style="background:var(--surface);border-radius:12px;padding:14px;border-left:3px solid var(--purple,#8b5cf6)">
+            <div style="background:var(--surface);border-radius:12px;padding:14px;border-left:3px solid var(--teal)">
               <div style="font-weight:700;font-size:13px;margin-bottom:6px">5️⃣ Voice commands</div>
               <div style="font-size:12px;color:var(--muted);line-height:1.8">
                 Enable the voice assistant below. Say your wake word (default: <strong style="color:var(--text)">"Hey Pro"</strong>) then a command:<br>
@@ -2392,7 +2383,7 @@ document.addEventListener('DOMContentLoaded', function() {
             </button>
           </div>
           <!-- Team upgrade prompt -->
-          <div id="team-upgrade-prompt" style="background:linear-gradient(135deg,rgba(59,130,246,.12),rgba(16,185,129,.08));border:1px solid rgba(59,130,246,.25);border-radius:10px;padding:12px 14px">
+          <div id="team-upgrade-prompt" style="background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.25);border-radius:10px;padding:12px 14px">
             <div style="font-size:13px;font-weight:700;margin-bottom:4px">👥 Upgrade to Team Plan</div>
             <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Assign tasks to colleagues, get completion alerts, shared task board. From <span class="px-from">₹80</span> per person per month, 14-day free trial.</div>
             <button class="btn btn-sm" onclick="billOpen()" style="background:#3b82f6;color:#fff;width:100%;font-size:12px">
@@ -2833,7 +2824,7 @@ document.addEventListener('DOMContentLoaded', function() {
           <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Choose your accent colour</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
             <div class="theme-swatch active" id="sw-blue"   style="background:#3b82f6" onclick="setTheme('blue')"   title="Blue (default)"></div>
-            <div class="theme-swatch"        id="sw-purple" style="background:#8b5cf6" onclick="setTheme('purple')" title="Purple"></div>
+            <div class="theme-swatch"        id="sw-teal"   style="background:#0d9488" onclick="setTheme('teal')"   title="Teal"></div>
             <div class="theme-swatch"        id="sw-green"  style="background:#10b981" onclick="setTheme('green')"  title="Green"></div>
             <div class="theme-swatch"        id="sw-orange" style="background:#f59e0b" onclick="setTheme('orange')" title="Orange"></div>
             <div class="theme-swatch"        id="sw-pink"   style="background:#ec4899" onclick="setTheme('pink')"   title="Pink"></div>
@@ -2846,14 +2837,14 @@ document.addEventListener('DOMContentLoaded', function() {
           <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.7">Share your code · Every <strong style="color:var(--text)">2 who subscribe</strong> = <strong style="color:var(--success)">1 month free</strong> for you</p>
           <div style="background:var(--surface);border-radius:12px;padding:16px;margin-bottom:10px">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-              <div id="settings-ref-code" style="flex:1;background:var(--card);border:1px solid rgba(139,92,246,.3);border-radius:8px;padding:10px;font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:var(--purple);letter-spacing:2px;text-align:center">—</div>
-              <button onclick="copyReferralCode()" style="padding:10px 14px;background:rgba(139,92,246,.15);color:var(--purple);border:1px solid rgba(139,92,246,.3);border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">📋 Copy</button>
+              <div id="settings-ref-code" style="flex:1;background:var(--card);border:1px solid rgba(45,212,191,.3);border-radius:8px;padding:10px;font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:var(--teal);letter-spacing:2px;text-align:center">—</div>
+              <button onclick="copyReferralCode()" style="padding:10px 14px;background:rgba(45,212,191,.15);color:var(--teal);border:1px solid rgba(45,212,191,.3);border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">📋 Copy</button>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px">
               <span>Friends referred</span><span id="settings-ref-count" style="font-weight:700;color:var(--text)">0</span>
             </div>
             <div style="height:6px;background:var(--border);border-radius:99px;overflow:hidden;margin-bottom:4px">
-              <div id="settings-ref-bar" style="height:100%;background:var(--purple);border-radius:99px;transition:width .4s;width:0%"></div>
+              <div id="settings-ref-bar" style="height:100%;background:var(--teal);border-radius:99px;transition:width .4s;width:0%"></div>
             </div>
             <div style="font-size:11px;color:var(--muted)" id="settings-ref-next">Refer 2 friends to earn 1 month free</div>
           </div>
@@ -3584,7 +3575,7 @@ document.addEventListener('DOMContentLoaded', function() {
 <!-- Late Tasks Popup Modal -->
 <div class="modal-overlay" id="late-tasks-modal">
   <div class="modal" style="max-width:520px">
-    <div class="modal-header" style="background:linear-gradient(135deg,#ef4444,#dc2626);border-radius:16px 16px 0 0">
+    <div class="modal-header" style="background:#dc2626;border-radius:16px 16px 0 0">
       <h2 style="color:#fff">⚠️ Tasks Running Late</h2>
       <button class="btn-icon" style="color:#fff" onclick="closeModal('late-tasks-modal')">✕</button>
     </div>
@@ -3654,7 +3645,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <div class="modal-body" style="padding:16px">
       <div id="cp-phase-label" aria-live="polite" style="font-size:16px;font-weight:700;color:var(--text)"></div>
       <div id="cp-sub" style="font-size:13px;color:var(--muted);line-height:1.5;margin:4px 0 14px"></div>
-      <div style="display:flex;gap:14px;justify-content:center;margin-bottom:8px" aria-hidden="true">
+      <div id="cp-dots" class="pin-dots" style="justify-content:center;margin-bottom:8px" aria-hidden="true">
         <div class="pin-dot" id="cp-dot-0"></div><div class="pin-dot" id="cp-dot-1"></div>
         <div class="pin-dot" id="cp-dot-2"></div><div class="pin-dot" id="cp-dot-3"></div>
         <div class="pin-dot" id="cp-dot-4"></div><div class="pin-dot" id="cp-dot-5"></div>
@@ -4001,6 +3992,11 @@ let wakeWord = settings.wakeWord || 'connect';
 let wakeSensitivity = settings.wakeSensitivity || 'medium';
 
 // ── PIN LOGIC ───────────────────────────────────────────────────────────────
+// what the six dots show: checking, ok or wrong
+function pinFx(id, st, ms) {
+  var b = document.getElementById(id); if (!b) return; clearTimeout(b._t); b.removeAttribute('data-st'); if (!st) return;
+  void b.offsetWidth; b.setAttribute('data-st', st); if (ms) b._t = setTimeout(function () { b.removeAttribute('data-st'); }, ms);
+}
 async function pinPress(d) {
   if (Date.now() - _lockAt < 400) return; // the touch that found the app locked
   if (!_pinNew && !pinNeedsSetup() && _pinLocked()) {
@@ -4014,17 +4010,20 @@ async function pinPress(d) {
   }
   if (!_pinNew && pinNeedsSetup()) { _pinNew = { stage: 'set', first: '' }; pinBuffer = ''; try { pinSetupUI(); } catch (e) {} }
   if (pinBuffer.length >= 6) return;
+  pinFx('pin-dots');
   pinBuffer += d;
   document.getElementById('d'+(pinBuffer.length-1)).classList.add('filled');
   if (pinBuffer.length === 6) {
     const entered = pinBuffer;
     pinBuffer = ''; // zero immediately — never leave PIN in memory
+    pinFx('pin-dots', 'checking', 3000);
     setTimeout(async () => {
       if (_pinNew) {
         for (let i = 0; i < 6; i++) document.getElementById('d' + i).classList.remove('filled');
+        pinFx('pin-dots');
         var er = document.getElementById('pin-error');
         if (_pinNew.stage === 'set') { _pinNew = { stage: 'confirm', first: entered }; if (er) er.textContent = ''; pinSetupUI(); return; }
-        if (entered !== _pinNew.first) { _pinNew = { stage: 'set', first: '' }; if (er) er.textContent = 'The two PINs did not match. Start again.'; pinSetupUI(); return; }
+        if (entered !== _pinNew.first) { _pinNew = { stage: 'set', first: '' }; if (er) er.textContent = 'The two PINs did not match. Start again.'; pinSetupUI(); pinFx('pin-dots', 'wrong', 450); return; }
         try { await pinStore(entered); } catch (e) { logError('PIN create', e); _pinNew = { stage: 'set', first: '' }; if (er) er.textContent = 'The PIN could not be saved on this device. Please try again.'; pinSetupUI(); return; }
         _pinNew = null; if (er) er.textContent = ''; pinSetupUI(); toast('PIN saved. Use it every time you open the app.', 'success');
         appUnlock();
@@ -4051,11 +4050,13 @@ async function pinPress(d) {
       }
       if (ok) {
         _pinSuccess();
+        pinFx('pin-dots', 'ok', 600);
         // Hide ALL overlay screens so nothing can block the app
-        appUnlock();
+        setTimeout(appUnlock, 220);
       } else {
         _pinFail();
         for(let i=0;i<6;i++) document.getElementById('d'+i).classList.remove('filled');
+        pinFx('pin-dots', 'wrong', 450);
       }
     }, 120);
   }
@@ -4150,25 +4151,25 @@ async function cpPress(d) {
   if (!_cp || _cp.busy || _cp.buf.length >= 6) return;
   var c = _cp, pe = document.getElementById('pin-error');
   if (c.stage === 'old' && _pinLocked()) return cpUI(pe.textContent);
-  c.buf += d; cpUI(c.buf.length === 1 ? '' : null);
+  pinFx('cp-dots'); c.buf += d; cpUI(c.buf.length === 1 ? '' : null);
   if (c.buf.length < 6) return;
-  c.busy = true; var v = c.buf;
+  c.busy = true; var v = c.buf; pinFx('cp-dots', 'checking', 3000);
   await new Promise(function (r) { setTimeout(r, 120); });
   try {
     if (c.stage === 'old') {
       var h0 = localStorage.getItem('dcp_pin_hash'), ok = h0 ? (await hashPIN(v)) === h0 : v === localStorage.getItem('dcp_pin');
       c.buf = '';
-      if (ok) { _pinSuccess(); pe.textContent = ''; c.stage = 'set'; if (_cp === c) cpUI(''); }
-      else { _pinFail(); var m = pe.textContent; pe.textContent = ''; if (_cp === c) cpUI(m); }
-    } else if (c.stage === 'set') { c.first = v; c.buf = ''; c.stage = 'confirm'; if (_cp === c) cpUI(''); }
-    else if (v !== c.first) { c.first = ''; c.buf = ''; c.stage = 'set'; if (_cp === c) cpUI('The two PINs did not match. Start again.'); }
+      if (ok) { _pinSuccess(); pe.textContent = ''; c.stage = 'set'; if (_cp === c) cpUI(''); pinFx('cp-dots', 'ok', 420); }
+      else { _pinFail(); var m = pe.textContent; pe.textContent = ''; if (_cp === c) cpUI(m); pinFx('cp-dots', 'wrong', 450); }
+    } else if (c.stage === 'set') { c.first = v; c.buf = ''; c.stage = 'confirm'; if (_cp === c) cpUI(''); pinFx('cp-dots'); }
+    else if (v !== c.first) { c.first = ''; c.buf = ''; c.stage = 'set'; if (_cp === c) cpUI('The two PINs did not match. Start again.'); pinFx('cp-dots', 'wrong', 450); }
     else {
       if (_cp !== c) return; // closed meanwhile
-      await pinStore(v); var was = c.isNew; cpClose(); pinRowUI();
+      await pinStore(v); var was = c.isNew; pinFx('cp-dots'); cpClose(); pinRowUI();
       toast(was ? 'PIN saved. Use it every time you open the app.' : 'PIN changed.', 'success');
     }
   } catch (e) { logError('PIN save', e); c.buf = ''; c.first = ''; c.stage = c.stage === 'old' ? 'old' : 'set'; if (_cp === c) cpUI('The PIN could not be saved on this device. Free some storage, or open the app outside private browsing, then try again.'); }
-  finally { c.busy = false; }
+  finally { c.busy = false; var cd = document.getElementById('cp-dots'); if (cd && cd.getAttribute('data-st') === 'checking') pinFx('cp-dots'); }
 }
 function cpClear() { if (!_cp || _cp.busy || !_cp.buf.length) return; _cp.buf = _cp.buf.slice(0, -1); cpUI(null); }
 // save a new PIN and make sure it really was saved
@@ -4398,7 +4399,7 @@ function renderStats() {
     'Follow-Up':   '#06b6d4',
     'Follow-up':   '#06b6d4',
     'In Progress': '#3b82f6',
-    'Interested':  '#8b5cf6',
+    'Interested':  '#2dd4bf',
     'Not Interested': '#ef4444',
     'Personal':    '#10b981',
   };
@@ -4570,7 +4571,7 @@ function renderToday() {
   if (!total) { list.innerHTML = ''; empty.style.display = 'block'; return; }
   empty.style.display = 'none';
   const fmt = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'short' });
-  const block = (cls, title, arr) => arr.length ? `<div class="tsec ${cls}"><div class="tcard-day ${cls === 'prev' ? 'overdue' : ''}">${esc(title)} · ${arr.length}</div>${arr.map(t => taskCard(t, cls === 'prev')).join('')}</div>` : '';
+  const block = (cls, title, arr) => arr.length ? `<div class="tsec ${cls}"><div class="tcard-day ${cls === 'prev' ? 'overdue' : cls === 'done' ? 'done-tab' : ''}">${esc(title)} · ${arr.length}</div>${arr.map(t => taskCard(t, cls === 'prev')).join('')}</div>` : '';
   list.innerHTML =
     (sec.today.length ? block('today', 'Today – pending', sec.today) : (sec.prev.length || sec.tom.length ? '<div class="tcard-day" style="color:var(--muted)">Nothing else pending today 🎉</div>' : '')) +
     block('prev', 'Earlier – still pending', sec.prev) +
@@ -4689,6 +4690,7 @@ function markTaskDone(idx) {
   tasks[idx]._doneAt = new Date().toISOString();
   saveTasks();
   renderToday(); renderAll(); renderStats();
+  _celebrateDone(t.contact || t.agenda);
   toast('✅ Task marked done — logged!', 'success');
 }
 
@@ -4701,7 +4703,7 @@ let _taskType = 'crm'; // 'crm' | 'personal'
 // ── THEME SYSTEM ─────────────────────────────────────────────────────────────
 const THEMES = {
   blue:   { accent:'#3b82f6', accent2:'#06b6d4' },
-  purple: { accent:'#8b5cf6', accent2:'#a78bfa' },
+  teal:   { accent:'#0d9488', accent2:'#2dd4bf' },
   green:  { accent:'#10b981', accent2:'#34d399' },
   orange: { accent:'#f59e0b', accent2:'#fb923c' },
   pink:   { accent:'#ec4899', accent2:'#f472b6' },
@@ -4723,7 +4725,7 @@ function setTheme(name) {
 }
 
 function loadTheme() {
-  const saved = localStorage.getItem('dcp_theme') || 'blue';
+  let saved = localStorage.getItem('dcp_theme') || 'blue'; if (!THEMES[saved]) saved = 'teal'; // the purple theme is now teal
   const t = THEMES[saved];
   if (t) {
     document.documentElement.style.setProperty('--accent',  t.accent);
@@ -4908,7 +4910,7 @@ async function saveTask() {
     closeModal('task-modal');
     renderToday(); renderAll(); renderStats();
     toast(editIdx >= 0 ? '✅ Task updated!' : '✅ Personal task added!', 'success');
-    if (stat === 'Done') _celebrateDone();
+    if (stat === 'Done') _celebrateDone(title);
     if (editIdx < 0) _maybeAskNotifPermission(); // only on new task, not edit
     editIdx = -1;
     return;
@@ -4959,7 +4961,7 @@ async function saveTask() {
   saveTasks();
   closeModal('task-modal');
   renderToday(); renderAll(); renderStats(); loadAIDropdown();
-  if (t.status === 'Done') _celebrateDone();
+  if (t.status === 'Done') _celebrateDone(t.contact || t.agenda);
   toast(editIdx >= 0 ? 'Task updated!' : 'Task added!','success');
   if (editIdx < 0) _maybeAskNotifPermission(); // only on new task, not edit
   editIdx = -1;
@@ -4987,7 +4989,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 30Dec-I';
+var WW_BUILD = 'build 02Jan-A';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -6188,10 +6190,8 @@ function loadSampleData() {
   fireConfetti();
   toast('✅ 5 sample tasks loaded! Explore away.', 'success');
 }
-function _celebrateDone() {
-  if (typeof confetti !== 'function') return;
-  confetti({ particleCount: 60, spread: 55, origin: { y: 0.6 },
-    colors: ['#10b981','#34d399','#6ee7b7'] });
+function _celebrateDone(title, at) { // golden edge, and the task flies to Done
+  try { if (window.fx) fx.done(title, at); } catch (e) {}
 }
 function _showVoiceResult(msg) {
   toast('🎤 ' + msg, 'success');
@@ -8271,8 +8271,9 @@ function toggleCard(ev, el) {
 function quickDone(idx, skipAsk) {
   if (!tasks[idx]) return;
   if (!skipAsk && tasks[idx].teamTaskId && tasks[idx].status !== 'Done' && !confirm('Mark this team task as done? Your host will be told.')) return;
+  const _at = skipAsk || !window.fx ? null : fx.card(document.querySelector('.page.active .tcard[data-idx="' + idx + '"]')) || fx.at(); // where the card is now, before the list changes
   tasks[idx].status = tasks[idx].status === 'Done' ? 'Pending' : 'Done';
-  if (tasks[idx].status === 'Done') { _celebrateDone(); if (tasks[idx].teamTaskId && window.teamDoneUnread) teamDoneUnread(tasks[idx].teamTaskId); }
+  if (tasks[idx].status === 'Done') { _celebrateDone(tasks[idx].contact || tasks[idx].agenda, _at); if (tasks[idx].teamTaskId && window.teamDoneUnread) teamDoneUnread(tasks[idx].teamTaskId); }
   saveTasks(); renderToday(); renderAll(); renderStats();
   updateHeaderDate();
 }
@@ -8296,6 +8297,21 @@ function meetBadge(m) {
 
 function showToast(msg) { toast(msg, 'info'); } // alias for PWA code
 function note(m, t) { try { toast(m, t || 'info'); } catch (e) {} }
+// Search starts as a magnifying glass and stretches into the field when tapped. It folds back when it is empty.
+function sxHtml(attrs, label) {
+  return '<span class="sx"><button type="button" class="sx-b" aria-label="' + label + '" aria-expanded="false" onclick="sxOpen(this)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button><input type="search" tabindex="-1" aria-label="' + label + '" ' + attrs + '><button type="button" class="sx-x" aria-label="Clear search" tabindex="-1" onclick="sxClose(this)">✕</button></span>';
+}
+function sxSet(w, on) {
+  w.classList.toggle('on', on); w.querySelector('.sx-b').setAttribute('aria-expanded', on ? 'true' : 'false');
+  [w.querySelector('input'), w.querySelector('.sx-x')].forEach(function (e) { e.tabIndex = on ? 0 : -1; });
+}
+function sxOpen(b) { var w = b.closest('.sx'), i = w.querySelector('input'); sxSet(w, true); i.focus({ preventScroll: true }); }
+function sxClose(b) { var w = b.closest('.sx'), i = w.querySelector('input'); if (i.value) { i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); } i.blur(); sxSet(w, false); }
+document.addEventListener('focusout', function (e) {
+  var w = e.target.closest && e.target.closest('.sx'); if (!w || !w.classList.contains('on')) return;
+  setTimeout(function () { if (w.isConnected && !w.contains(document.activeElement) && !w.querySelector('input').value) sxSet(w, false); }, 120);
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && e.target.closest && e.target.closest('.sx.on')) sxClose(e.target); });
 function toast(msg, type='info') {
   if (window._locked && type !== 'error') { // nothing about tasks or people shows over the PIN screen
     if (/^(⏰|🔔)/u.test(String(msg))) msg = 'You have a reminder. Enter your PIN to see it.';
@@ -9107,7 +9123,7 @@ function obPinPress(d) {
           goObStep(3);
         } else {
           const errEl = document.getElementById('ob2-err');
-          if (errEl) errEl.textContent = "PINs do not match. Try again.";
+          if (errEl) errEl.textContent = "PINs do not match. Try again."; pinFx('ob-pin-dots', 'wrong', 450);
           _obPinBuf = ''; _obPinFirst = ''; _obPinStage = 'set';
           for(let i=0;i<6;i++) document.getElementById('od'+i)?.classList.remove('filled');
           const lbl = document.getElementById('ob-pin-label');
@@ -9631,7 +9647,7 @@ function fpShowStep(n) {
 function fpGoBack() {
   _fpOTP = null; _fpOTPPlain = null;
   fpShowStep(1);
-  document.getElementById('fp-otp-err').textContent = '';
+  otpReset();
 }
 
 function selectFPMethod(method) {
@@ -9721,19 +9737,50 @@ async function sendFPCode() {
       '<span style="color:var(--muted);font-size:11px">Code expires in 10 minutes</span>';
   }
 
-  fpShowStep(2);
+  otpReset(); fpShowStep(2);
   setTimeout(() => document.getElementById('fp-otp-input')?.focus(), 300);
 }
 
-function onFPOTPInput() {
-  const val = document.getElementById('fp-otp-input').value;
-  if (val.length === 6) verifyFPCode();
+// ── the six boxes. One real field lies over them, so the phone's own paste and auto-fill work too ──
+// states: idle, typing, checking, ok, wrong, locked, expired
+let _otpBusy = false, _otpT = 0;
+const OTP_IDLE = 'Type the code or tap Paste code. It checks by itself.';
+function otpUI(st, msg) {
+  const box = document.getElementById('fp-otp'), inp = document.getElementById('fp-otp-input'), m = document.getElementById('fp-otp-msg'); if (!box) return;
+  if (st) box.dataset.st = st; st = box.dataset.st;
+  const v = inp.value, here = document.activeElement === inp && (st === 'idle' || st === 'typing');
+  box.querySelectorAll('.otp-c').forEach((c, i) => {
+    const d = v[i] || ''; if ((c.firstChild ? c.firstChild.textContent : '') !== d) { c.textContent = ''; if (d) { const s = document.createElement('span'); s.textContent = d; c.appendChild(s); } }
+    c.classList.toggle('on', !!d); c.classList.toggle('cur', here && i === v.length);
+  });
+  inp.readOnly = st === 'checking' || st === 'ok' || st === 'locked' || st === 'expired';
+  document.getElementById('fp-otp-paste').disabled = inp.readOnly;
+  if (msg != null) { m.dataset.st = st; if (m.textContent !== msg) m.textContent = msg; }
 }
+function otpReset() { clearTimeout(_otpT); _otpBusy = false; document.getElementById('fp-otp-input').value = ''; otpUI('idle', OTP_IDLE); }
+function otpCode(t) { t = String(t || ''); const m = /(?:^|\D)(\d{6})(?!\d)/.exec(t); return m ? m[1] : t.replace(/\D/g, ''); } // a whole copied message works as well
+function otpType() {
+  const i = document.getElementById('fp-otp-input'); if (_otpBusy) return; clearTimeout(_otpT);
+  i.value = i.value.replace(/\D/g, '').slice(0, 6);
+  otpUI(i.value ? 'typing' : 'idle', OTP_IDLE);
+  if (i.value.length === 6) verifyFPCode();
+}
+function otpFill(t) { // pasted digits drop into the boxes one after another
+  const c = otpCode(t), i = document.getElementById('fp-otp-input'); if (_otpBusy || i.readOnly) return;
+  if (c.length !== 6) { otpUI(i.value ? 'typing' : 'idle', 'What you copied has no 6-digit code in it. Copy the code again, then tap Paste code.'); return; }
+  clearTimeout(_otpT); let n = 0; _otpBusy = true;
+  (function step() { i.value = c.slice(0, ++n); otpUI('typing', OTP_IDLE); if (n < 6) _otpT = setTimeout(step, 55); else _otpT = setTimeout(() => { _otpBusy = false; verifyFPCode(); }, 160); })();
+}
+async function otpPaste() {
+  try { otpFill(await navigator.clipboard.readText()); }
+  catch (e) { otpUI(null, 'This phone did not let the app read the copied code. Press and hold on the boxes, then choose Paste.'); document.getElementById('fp-otp-input').focus(); }
+}
+document.getElementById('fp-otp-input').addEventListener('paste', e => { const t = e.clipboardData && e.clipboardData.getData('text'); if (t) { e.preventDefault(); otpFill(t); } });
 
 async function verifyFPCode() {
   if (_fpGoogleOnly()) return showForgotPIN();
-  const errEl = document.getElementById('fp-otp-err');
-  const val   = (document.getElementById('fp-otp-input').value || '').trim();
+  if (_otpBusy) return;
+  const inp = document.getElementById('fp-otp-input'), val = (inp.value || '').trim();
   // Brute force protection — 5 attempts, 15-min lock
   // Lock stored in localStorage (survives new tabs); counter in sessionStorage
   const _lock = parseInt(localStorage.getItem('_otp_lock') || '0');
@@ -9745,34 +9792,34 @@ async function verifyFPCode() {
     _att = 0;
   }
   if (Date.now() < _lock) {
-    const m = Math.ceil((_lock - Date.now()) / 60000);
-    errEl.textContent = `Too many attempts. Try again in ${m} minute${m>1?'s':''}.`; return;
+    const m = Math.ceil((_lock - Date.now()) / 60000); inp.value = '';
+    return otpUI('locked', `Too many wrong codes. Try again in ${m} minute${m>1?'s':''}.`);
   }
-  if (val.length !== 6) { errEl.textContent = 'Enter the full 6-digit code.'; return; }
-  if (Date.now() > (_fpOTPExpiry || 0)) {
-    errEl.textContent = '⏰ Code expired. Go back and send a new one.'; return;
-  }
+  if (val.length !== 6) return;
+  if (Date.now() > (_fpOTPExpiry || 0)) { inp.value = ''; return otpUI('expired', 'This code is older than 10 minutes. Tap “Send again” for a new one.'); }
 
+  _otpBusy = true; otpUI('checking', 'Checking the code…');
+  const wait = ms => new Promise(r => setTimeout(r, ms));
   // Hash what the user entered and compare
-  const _verSalt2 = sessionStorage.getItem('_otp_session_salt') || '';
-  const buf  = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(val + _verSalt2));
-  const hash = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+  const _verSalt2 = sessionStorage.getItem('_otp_session_salt') || '', want = _fpOTP;
+  let hash = '';
+  try { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(val + _verSalt2)); hash = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join(''); } catch (e) { logError('otp', e); }
+  await wait(420); // long enough to see that it is checking
+  if (want !== _fpOTP) { _otpBusy = false; return; } // the person went back meanwhile
 
-  if (hash !== _fpOTP) {
+  if (!want || hash !== want) {
     const newAtt = _att + 1;
     sessionStorage.setItem('_otp_att', newAtt);
-    if (newAtt >= 5) { localStorage.setItem('_otp_lock', Date.now() + 15*60000); errEl.textContent = '🔒 Too many attempts. Locked for 15 minutes.'; }
-    else { errEl.textContent = `❌ Wrong code. ${5-newAtt} attempt${5-newAtt!==1?'s':''} left.`; }
-    document.getElementById('fp-otp-input').style.borderColor = 'var(--danger)';
-    setTimeout(() => {
-      if (document.getElementById('fp-otp-input'))
-        document.getElementById('fp-otp-input').style.borderColor = 'var(--border)';
-    }, 1500);
+    if (newAtt >= 5) { localStorage.setItem('_otp_lock', Date.now() + 15*60000); _otpBusy = false; inp.value = ''; return otpUI('locked', 'Too many wrong codes. Try again in 15 minutes.'); }
+    otpUI('wrong', `That code is not right. ${5-newAtt} ${5-newAtt!==1?'tries':'try'} left.`);
+    _otpT = setTimeout(() => { inp.value = ''; _otpBusy = false; otpUI('idle'); inp.focus(); }, 850);
     return;
   }
+  otpUI('ok', 'The code is right.'); inp.blur();
+  await wait(800); _otpBusy = false; if (want !== _fpOTP) return;
 
   // OTP verified — move to new PIN step
-  errEl.textContent = '';
+  inp.value = '';
   _fpOTP = null; _fpOTPPlain = null; // clear both
   sessionStorage.removeItem('_otp_att'); localStorage.removeItem('_otp_lock');
   _fpNewPinBuf = ''; _fpNewPinStep = 0; _fpNewPinFirst = '';
@@ -9807,7 +9854,7 @@ function fpPinPress(d) {
       } else {
         // Confirm step — compare
         if (_fpNewPinBuf !== _fpNewPinFirst) {
-          document.getElementById('fp-pin-err').textContent = '❌ PINs don\'t match. Try again.';
+          document.getElementById('fp-pin-err').textContent = 'The two PINs did not match. Try again.'; pinFx('fp-new-pin-dots', 'wrong', 450);
           _fpNewPinBuf = ''; _fpNewPinStep = 0; _fpNewPinFirst = '';
           for (let i = 0; i < 6; i++) {
             const dot = document.getElementById('fpd' + i);
@@ -10430,6 +10477,7 @@ function hdrMore(force) {
   var m = document.getElementById('hdr-more-menu'), b = document.getElementById('hdr-more'); if (!m) return;
   var open = force === false ? false : m.style.display === 'none';
   if (open && window.ownUI) try { ownUI(); } catch (e) {}
+  if (!open && m.style.display !== 'none' && window.fx) fx.suck(m, b);
   m.style.display = open ? 'flex' : 'none'; if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 document.addEventListener('click', function (e) { var w = document.getElementById('hdr-more-wrap'); if (w && !w.contains(e.target)) hdrMore(false); else if (e.target.closest && e.target.closest('.hm-item')) hdrMore(false); });
@@ -11769,6 +11817,7 @@ function acceptDPDPConsent() {
       var el = $('tm-give'); if (el) el.remove();
       note(got.length ? got.length + (got.length === 1 ? ' task' : ' tasks') + ' given to ' + (to === me() ? 'you' : m ? nm(m) : 'them') : 'Nothing moved. These were already passed on or finished.', got.length ? 'success' : 'info');
       document.querySelectorAll('.tte-who').forEach(function (x) { if (got.indexOf(x.getAttribute('data-id')) >= 0) x.textContent = m ? nm(m) : who(to); });
+      if (window.fx) got.slice(0, 6).forEach(function (id, i) { fx.assigned(id, names[i]); });
       await load(true); render();
     } catch (e) { b.disabled = false; note(/not_in_team/.test(e.message) ? 'That person is no longer in the team.' : 'Could not pass on: ' + e.message, 'error'); }
   };
@@ -11944,10 +11993,11 @@ function acceptDPDPConsent() {
     finally { if (go) go.disabled = false; }
   };
   window.teamToggle = async function (id, done) {
+    var at = window.fx && fx.at(), tt = (T.tasks || []).filter(function (x) { return x.id === id; })[0];
     try {
       await rest('/rest/v1/rpc/set_team_task_status', { method: 'POST', headers: H, body: JSON.stringify({ p_id: id, p_status: done ? 'Done' : 'Pending' }) });
       var loc = tasks.filter(function (x) { return x.teamTaskId === id; })[0]; if (loc) { loc.status = done ? 'Done' : 'Pending'; known[id] = loc.status; safeSave('dcp_tasks', JSON.stringify(tasks)); renderToday(); renderAll(); renderStats(); }
-      if (done) { notify(id, 'done'); teamDoneUnread(id); } await load(true);
+      if (done) { if (window.fx) fx.done(tt && tt.title, at); notify(id, 'done'); teamDoneUnread(id); } await load(true);
     } catch (e) { note(e.message, 'error'); }
   };
   window.teamDelete = async function (id) {
@@ -11991,10 +12041,10 @@ function acceptDPDPConsent() {
     var old = document.getElementById('tm-pick'); if (old) old.remove();
     var d = document.createElement('div'); d.id = 'tm-pick';
     d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:12px';
-    d.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:420px"><b>Who should get this task?</b>' +
-      (list.length > 6 ? '<input id="tm-pick-q" type="search" placeholder="Search…" aria-label="Search people" style="width:100%;margin-top:8px;padding:10px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text)">' : '') + '<div style="max-height:50dvh;overflow:auto">' + list.map(function (m, i) { return '<button data-i="' + i + '" data-q="' + esc((nm(m) + ' ' + (m.email || '')).toLowerCase()) + '" class="btn btn-secondary" style="width:100%;margin-top:8px;text-align:left">' + esc(nm(m)) + ' · ' + esc(m.email) + '</button>'; }).join('') + '</div>' +
+    d.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:420px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>Who should get this task?</b>' +
+      (list.length > 6 ? sxHtml('id="tm-pick-q" placeholder="Name or email"', 'Search people') : '') + '</div>' + '<div style="max-height:50dvh;overflow:auto">' + list.map(function (m, i) { return '<button data-i="' + i + '" data-q="' + esc((nm(m) + ' ' + (m.email || '')).toLowerCase()) + '" class="btn btn-secondary" style="width:100%;margin-top:8px;text-align:left">' + esc(nm(m)) + ' · ' + esc(m.email) + '</button>'; }).join('') + '</div>' +
       '<button data-i="-1" class="btn btn-secondary" style="width:100%;margin-top:8px">Cancel</button></div>';
-    d.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var i = +b.getAttribute('data-i'); d.remove(); if (i >= 0) cb(list[i]); });
+    d.addEventListener('click', function (e) { var b = e.target.closest('button[data-i]'); if (!b) return; var i = +b.getAttribute('data-i'); d.remove(); if (i >= 0) cb(list[i]); });
     var pq = d.querySelector('#tm-pick-q'); if (pq) pq.addEventListener('input', function () { var q = pq.value.toLowerCase().trim(); d.querySelectorAll('button[data-q]').forEach(function (b) { b.style.display = !q || b.getAttribute('data-q').indexOf(q) >= 0 ? '' : 'none'; }); });
     document.body.appendChild(d);
   }
@@ -12310,9 +12360,8 @@ function acceptDPDPConsent() {
   }
   function msgHtml(admin, uid) {
     var others = active().filter(function (m) { return m.user_id !== uid; }); T.msel = T.msel || {};
-    var pick = '<div id="tm-mpick"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><span id="tm-mpick-n" style="font-size:13px;color:var(--muted)">' + mselText(admin, others) + '</span><span style="display:flex;gap:6px"><button type="button" class="btn btn-secondary btn-sm" onclick="teamMsgWho(1)">Everyone</button><button type="button" class="btn btn-secondary btn-sm" onclick="teamMsgWho(0)">None</button></span></div>' +
+    var pick = '<div id="tm-mpick"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><span id="tm-mpick-n" style="font-size:13px;color:var(--muted)">' + mselText(admin, others) + '</span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">' + (others.length > 6 ? sxHtml('placeholder="Name or email" oninput="teamMsgFind(this.value)"', 'Search people') : '') + '<button type="button" class="btn btn-secondary btn-sm" onclick="teamMsgWho(1)">Everyone</button><button type="button" class="btn btn-secondary btn-sm" onclick="teamMsgWho(0)">None</button></span></div>' +
       grpBar() +
-      (others.length > 6 ? '<input type="search" oninput="teamMsgFind(this.value)" placeholder="Search name or email…" aria-label="Search people" style="' + IN + 'margin-bottom:6px">' : '') +
       '<div id="tm-mpick-list" style="max-height:176px;overflow:auto;display:grid;gap:6px">' + others.map(function (m) { return '<label data-q="' + esc((nm(m) + ' ' + (m.email || '')).toLowerCase()) + '" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);min-height:40px"><input type="checkbox" value="' + m.user_id + '"' + (T.msel[m.user_id] ? ' checked' : '') + ' onchange="teamMsgWho()" style="width:18px;height:18px;flex:none"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(nm(m)) + '</span></label>'; }).join('') + '</div></div>';
     var h = '<b>💬 Messages</b><div style="display:grid;gap:8px;margin:10px 0">' + pick +
       '<div id="tm-reply-bar">' + replyBar() + '</div>' +
@@ -12442,8 +12491,9 @@ function acceptDPDPConsent() {
     var old = document.getElementById('tm-undo'); if (old) old.remove();
     var el = document.createElement('div'); el.id = 'tm-undo';
     el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:90px;z-index:99999;background:#111827;color:#fff;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.4)';
-    el.innerHTML = '<div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">✓ Sent to ' + esc(who(t.assigned_to)) + ': ' + esc(t.title) + '</div><button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'tm-undo\').remove();teamEditTask(\'' + t.id + '\')">✏️ Edit</button>';
+    el.innerHTML = '<div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">✓ Sent to <b class="tm-to">' + esc(who(t.assigned_to)) + '</b>: ' + esc(t.title) + '</div><button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'tm-undo\').remove();teamEditTask(\'' + t.id + '\')">✏️ Edit</button>';
     document.body.appendChild(el); setTimeout(function () { if (el.parentNode) el.remove(); }, 9000);
+    if (window.fx) fx.assigned(t.id, t.title);
   }
   function adminCap(n) { return n <= 10 ? 2 : n <= 50 ? 4 : 10; }
   function adminInfo() {
@@ -12508,7 +12558,7 @@ function acceptDPDPConsent() {
     try { await rest('/rest/v1/rpc/rename_team', { method: 'POST', headers: H, body: JSON.stringify({ p_team: T.teamId, p_name: n }) }); var el = document.getElementById('tm-switch'); if (el) el.remove(); note('Team renamed', 'success'); load(); }
     catch (e) { note('Could not rename: ' + e.message, 'error'); }
   };
-  var BR = null, PAL = ['#2563eb', '#16a34a', '#dc2626', '#9333ea', '#ea580c', '#0d9488', '#db2777', '#334155'];
+  var BR = null, PAL = ['#2563eb', '#16a34a', '#dc2626', '#0284c7', '#ea580c', '#0d9488', '#db2777', '#334155'];
   function brPreview() {
     var pv = $('br-prev'); if (!pv || !BR) return;
     pv.innerHTML = '<div style="width:44px;height:44px;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0"><img src="' + (BR.logo || (document.querySelector('.logo-small img') || {}).src || '') + '" alt="" style="max-width:100%;max-height:100%;object-fit:contain"></div><div style="min-width:0">' + (BR.show ? '<b style="display:block;font-size:14px">' + esc(T.team || '') + '</b>' : '') + '<span style="font-size:11px;color:var(--muted)">Powered by <span style="color:' + (BR.color || 'var(--accent)') + '">ZypsApp</span></span></div><span style="margin-left:auto;background:' + (BR.color || 'var(--accent)') + ';color:#fff;border-radius:8px;padding:6px 10px;font-size:12px">Button</span>';
@@ -12627,7 +12677,7 @@ function acceptDPDPConsent() {
       if (dn) { var k = wk(dn), b = a.w[k] = a.w[k] || { f: 0, o: 0 }; b.f++; if (on) b.o++; }
     });
     var ppl = Object.keys(P).map(function (k) { return P[k]; }).sort(function (a, b) { return b.fin - a.fin; });
-    var COL = ['#2563eb', '#16a34a', '#d97706', '#9333ea', '#dc2626', '#0891b2', '#65a30d', '#db2777'];
+    var COL = ['#2563eb', '#16a34a', '#d97706', '#0d9488', '#dc2626', '#0891b2', '#65a30d', '#db2777'];
     var W = 340, H = 170, L = 30, B = 24, T0 = 8, step = (W - L - 22) / (weeks.length - 1);
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;max-width:560px;background:#fff"><g font-size="9" fill="#555">';
     [0, 50, 100].forEach(function (v) { var y = T0 + (H - B - T0) * (1 - v / 100); svg += '<line x1="' + L + '" x2="' + (W - 8) + '" y1="' + y + '" y2="' + y + '" stroke="#ddd"/><text x="2" y="' + (y + 3) + '">' + v + '%</text>'; });
@@ -12758,8 +12808,8 @@ function acceptDPDPConsent() {
       {
         var act = T.members.filter(function (m) { return m.status === 'active'; });
         h += '<div style="' + CARD + '"><b>Assign a task</b><div style="display:grid;gap:8px;margin-top:10px">' +
-          '<div id="tm-who"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><span id="tm-who-n" style="font-size:13px;color:var(--muted)">Choose people</span><span style="display:flex;gap:6px"><button type="button" class="btn btn-secondary btn-sm" onclick="teamWho(1)">Everyone</button><button type="button" class="btn btn-secondary btn-sm" onclick="teamWho(0)">None</button></span></div>' +
-          (act.length > 6 ? '<input id="tm-q" type="search" oninput="teamWhoFind(this.value)" placeholder="Search name or email…" aria-label="Search people" style="' + IN + 'margin-bottom:6px">' : '') + '<div id="tm-who-list" style="max-height:208px;overflow:auto;display:grid;gap:6px">' + act.map(function (m) { return '<label data-q="' + esc((nm(m) + ' ' + (m.email || '')).toLowerCase()) + '" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);min-height:40px"><input type="checkbox" value="' + m.user_id + '"' + ((T.sel || {})[m.user_id] ? ' checked' : '') + ' onchange="teamWho()" style="width:18px;height:18px;flex:none"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(nm(m)) + (m.user_id === uid ? ' (me)' : '') + '</span></label>'; }).join('') + '</div></div>' +
+          '<div id="tm-who"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><span id="tm-who-n" style="font-size:13px;color:var(--muted)">Choose people</span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">' + (act.length > 6 ? sxHtml('id="tm-q" placeholder="Name or email" oninput="teamWhoFind(this.value)"', 'Search people') : '') + '<button type="button" class="btn btn-secondary btn-sm" onclick="teamWho(1)">Everyone</button><button type="button" class="btn btn-secondary btn-sm" onclick="teamWho(0)">None</button></span></div>' +
+          '<div id="tm-who-list" style="max-height:208px;overflow:auto;display:grid;gap:6px">' + act.map(function (m) { return '<label data-q="' + esc((nm(m) + ' ' + (m.email || '')).toLowerCase()) + '" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);min-height:40px"><input type="checkbox" value="' + m.user_id + '"' + ((T.sel || {})[m.user_id] ? ' checked' : '') + ' onchange="teamWho()" style="width:18px;height:18px;flex:none"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(nm(m)) + (m.user_id === uid ? ' (me)' : '') + '</span></label>'; }).join('') + '</div></div>' +
           '<input id="tm-title" style="' + IN + '" maxlength="200" placeholder="What needs to be done?">' +
           '<textarea id="tm-agenda" rows="2" style="' + IN + '" maxlength="1000" placeholder="Details (optional)"></textarea>' +
           '<div style="display:flex;gap:8px"><input id="tm-date" type="date" style="' + IN + '"><input id="tm-time" type="time" style="' + IN + '"></div>' +
@@ -12782,17 +12832,17 @@ function acceptDPDPConsent() {
       var _lf = {}, _ln = leftOpen(); _ln.forEach(function (t) { _lf[t.id] = 1; });
       if (_ln.length) h += '<div id="tm-left" style="' + CARD + 'border-color:#f59e0b;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span style="font-size:14px;flex:1 1 180px">' + (_ln.length === 1 ? '1 open task belongs to someone who has left the team.' : _ln.length + ' open tasks belong to people who have left the team.') + '</span><button class="btn btn-primary btn-sm" style="min-height:40px" onclick="teamGive()">Give to someone else</button></div>';
       h += '<div style="' + CARD + '"><b>' + (admin ? 'Team tasks' : 'Your tasks and tasks you assigned') + '</b>' +
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px">' + [['open', 'Open'], ['today', 'Today & overdue'], ['done', '✅ Done'], ['all', 'Everything']].map(function (f) { return '<button onclick="teamFilter(\'' + f[0] + '\')" style="border:1px solid var(--border);border-radius:99px;padding:5px 11px;font-size:12px;cursor:pointer;' + (tf === f[0] ? 'background:var(--accent);color:#fff;border-color:var(--accent)' : 'background:none;color:var(--muted)') + '">' + f[1] + '</button>'; }).join('') + '</div>';
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px">' + [['open', 'Open'], ['today', 'Today & overdue'], ['done', '✅ Done'], ['all', 'Everything']].map(function (f) { return '<button' + (f[0] === 'done' ? ' class="done-tab"' : '') + ' onclick="teamFilter(\'' + f[0] + '\')" style="border:1px solid var(--border);border-radius:99px;padding:5px 11px;font-size:12px;cursor:pointer;' + (tf === f[0] ? 'background:var(--accent);color:#fff;border-color:var(--accent)' : 'background:none;color:var(--muted)') + '">' + f[1] + '</button>'; }).join('') + '</div>';
       if (!lst.length) h += '<p style="color:var(--muted);font-size:13px;margin:8px 0 0">' + (tf === 'today' ? 'Nothing due today. Tap ＋ to assign a task, or say “Assign … to <name>”.' : 'Nothing here.') + '</p>';
       lst.forEach(function (t) {
         var done = t.status === 'Done', canTick = t.assigned_to === uid || admin, _g = gOf(t)[1];
         if (_g !== _lg) { _lg = _g; h += '<div style="font-size:12px;font-weight:700;color:var(--muted);margin:14px 0 2px">' + _g + '</div>'; }
-        h += '<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border)">' +
+        h += '<div data-tt="' + t.id + '" style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border)">' +
           '<div style="flex:1;min-width:0;cursor:pointer" onclick="teamExpand(\'' + t.id + '\')"><div style="font-weight:600;font-size:14px;' + (T.exp === t.id ? '' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;') + (done ? 'text-decoration:line-through;opacity:.6' : '') + '">' + esc(t.title) + '</div>' +
           (t.agenda ? '<div style="font-size:12px;margin-top:2px">' + esc(t.agenda) + '</div>' : '') +
           (T.exp === t.id ? '<div style="font-size:12px;color:var(--muted);margin-top:6px">Assigned by <b>' + esc(who(t.assigned_by)) + '</b> to <b>' + esc(who(t.assigned_to)) + '</b>' + (t.created_at ? ' · ' + new Date(t.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + (t.done_at ? '<br>✅ Marked done' + (t.done_by ? ' by <b>' + esc(who(t.done_by)) + '</b>' : '') + ' · ' + new Date(t.done_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + ((function () { var d = dueAt(t); return d && Date.parse(t.done_at) > d ? ' · <span style="color:#f59e0b">⏱ Done late by ' + lateTxt(Date.parse(t.done_at) - d) + '</span>' : ''; })()) : '') + '</div>' + (mayGive(t) && !_lf[t.id] ? '<button class="btn btn-secondary btn-sm" style="margin:8px 8px 0 0;min-height:40px" onclick="event.stopPropagation();teamGive(\'' + t.id + '\')">🔁 Give to someone else</button>' : '') + (canTick ? '<button class="btn ' + (done ? 'btn-secondary' : 'btn-primary') + ' btn-sm" style="margin-top:8px" onclick="event.stopPropagation();teamToggle(\'' + t.id + '\',' + (!done) + ')">' + (done ? '↩ Reopen' : '✓ Mark as done') + '</button>' : '') : '') +
           '<div style="font-size:11px;color:var(--muted);margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
-          (t.assigned_to === uid ? '<span>from ' + esc(who(t.assigned_by)) + '</span>' : '<span>→ ' + esc(who(t.assigned_to)) + '</span>') +
+          (t.assigned_to === uid ? '<span>from ' + esc(who(t.assigned_by)) + '</span>' : '<span>→ <span class="tm-to">' + esc(who(t.assigned_to)) + '</span></span>') +
           (t.due_date ? '<span>📅 ' + esc(t.due_date) + (t.due_time ? ' ' + esc(t.due_time) : '') + '</span>' : '') +
           (t.priority === 'High' ? chip('HIGH', '#ef4444') : '') + (t.assigned_by === uid && t.seen_at && !done ? chip('👁 Seen', '#64748b') : '') + chip(done ? 'Done' : 'Pending', done ? '#22c55e' : '#f59e0b') + (t.repeat && !done ? chip('↻ ' + _repeatLabel(t.repeat), '#64748b') : '') + (t.edited_at && !done && t.assigned_by === uid && !t.seen_at ? chip('⏳ update not seen yet', '#f59e0b') : '') + (t.edited_at && !done ? chip('✏️ edited ' + new Date(t.edited_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }), '#64748b') : '') + '</div>' + threadHtml(t) + '</div>' +
           '<button aria-label="Replies"' + (done && !canReopen(t) && !(T.cc && T.cc[t.id]) ? ' disabled' : '') + ' onclick="teamReply(\'' + t.id + '\')" style="' + (done && !canReopen(t) && !(T.cc && T.cc[t.id]) ? 'opacity:.35;' : '') + 'background:none;border:none;color:var(--muted);font-size:15px;cursor:pointer;position:relative">💬' + (T.cc && T.cc[t.id] ? '<sup style="font-size:9px">' + T.cc[t.id] + '</sup>' : '') + (T.cu && T.cu[t.id] ? '<span style="position:absolute;top:0;right:-2px;width:9px;height:9px;border-radius:50%;background:#ef4444"></span>' : '') + '</button>' +
@@ -12811,9 +12861,9 @@ function acceptDPDPConsent() {
       T.members.forEach(function (m) {
         h += '<div style="display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--border)"><div style="flex:none;width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + esc((nm(m)[0] || '?').toUpperCase()) + '</div>' +
           '<div style="flex:1 1 calc(100% - 48px);min-width:0"><div style="font-size:14px;font-weight:600;word-break:break-word">' + esc(nm(m)) + (m.user_id === uid ? ' (you)' : '') + '</div><div style="font-size:11px;color:var(--muted);word-break:break-all">' + esc([m.title, m.email].filter(Boolean).join(' · ')) + '</div>' + (m.phone ? '<a href="tel:' + esc(String(m.phone).replace(/[^0-9+]/g, '')) + '" style="font-size:11px;color:var(--accent)">📞 ' + esc(m.phone) + '</a>' : '') + '</div>' +
-          (m.user_id === T.owner ? chip('Host', '#a855f7') : (m.role === 'admin' ? chip('Admin', '#3b82f6') : '')) + (admin && T.opened && m.status === 'active' && m.user_id !== T.owner ? chip(seenTxt(T.opened[m.user_id]), T.opened[m.user_id] && Date.now() - Date.parse(T.opened[m.user_id]) < 3 * 864e5 ? '#22c55e' : '#ef4444') : '') + (m.status === 'invited' ? chip('Invited', '#f59e0b') + chip(m.invite_mailed_at ? '📧 Mailed ' + String(m.invite_mailed_at).slice(0, 10) : '📧 Not mailed', m.invite_mailed_at ? '#22c55e' : '#ef4444') + (admin ? '<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 8px" onclick="teamResend(\'' + m.id + '\')">💬 Resend link</button><button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 8px" onclick="teamResendMail(\'' + m.id + '\')">📧 Resend email</button>' : '') : '') +
+          (m.user_id === T.owner ? chip('Host', '#2dd4bf') : (m.role === 'admin' ? chip('Admin', '#3b82f6') : '')) + (admin && T.opened && m.status === 'active' && m.user_id !== T.owner ? chip(seenTxt(T.opened[m.user_id]), T.opened[m.user_id] && Date.now() - Date.parse(T.opened[m.user_id]) < 3 * 864e5 ? '#22c55e' : '#ef4444') : '') + (m.status === 'invited' ? chip('Invited', '#f59e0b') + chip(m.invite_mailed_at ? '📧 Mailed ' + String(m.invite_mailed_at).slice(0, 10) : '📧 Not mailed', m.invite_mailed_at ? '#22c55e' : '#ef4444') + (admin ? '<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 8px" onclick="teamResend(\'' + m.id + '\')">💬 Resend link</button><button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 8px" onclick="teamResendMail(\'' + m.id + '\')">📧 Resend email</button>' : '') : '') +
           (host && T.pins && T.pins[m.user_id] && T.pins[m.user_id].no_pin ? chip(T.pins[m.user_id].devices > 1 ? '🔓 No PIN on ' + T.pins[m.user_id].no_pin + ' of ' + T.pins[m.user_id].devices + ' devices' : '🔓 No PIN', '#ef4444') : '') +
-          (m.user_id === uid && T.myQuiet ? chip('🌙 Your quiet hours ' + hr12(T.myQuiet.f) + ' to ' + hr12(T.myQuiet.t), '#6366f1') : '') +
+          (m.user_id === uid && T.myQuiet ? chip('🌙 Your quiet hours ' + hr12(T.myQuiet.f) + ' to ' + hr12(T.myQuiet.t), '#38bdf8') : '') +
           (m.status === 'active' && m.user_id !== uid && m.muted_until && Date.parse(m.muted_until) > Date.now() ? chip('🔕 Muted until ' + new Date(m.muted_until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), '#f59e0b') : '') +
           (m.status === 'active' && m.user_id !== uid && T.pushIds && !T.pushIds[m.user_id] ? chip('🔕 No alerts', '#ef4444') + (m.phone ? '<a aria-label="Nudge on WhatsApp" href="https://wa.me/' + esc(waNum(m.phone)) + '?text=' + encodeURIComponent('Hi ' + nm(m) + ', please open Zyps Task Pro → Team Bubble and tap “Turn on notifications” so you get my tasks instantly.') + '" target="_blank" rel="noopener" style="font-size:15px;text-decoration:none">💬</a>' : '') : '') +
           (m.status === 'active' && openOf(m.user_id).length && active().length > 1 ? '<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:4px 8px" aria-label="Give open tasks of ' + esc(nm(m)) + ' to someone else" onclick="teamGive(\'\',\'' + m.user_id + '\')">🔁 Give tasks (' + openOf(m.user_id).length + ')</button>' : '') +
@@ -12866,7 +12916,7 @@ function acceptDPDPConsent() {
   };
   window.teamRender = render;
   // one steady colour per person, the same on every device (red is kept for overdue, blue for your own tasks)
-  var PCOL = ['#22c55e', '#f59e0b', '#a855f7', '#ec4899', '#06b6d4', '#a3e635', '#f97316', '#2dd4bf', '#d6a06c', '#e879f9', '#94a3b8'];
+  var PCOL = ['#22c55e', '#f59e0b', '#7dd3fc', '#ec4899', '#06b6d4', '#a3e635', '#f97316', '#2dd4bf', '#d6a06c', '#fda4af', '#94a3b8'];
   function pMap() {
     var used = {}, out = {};
     (T.members || []).forEach(function (m) {
@@ -14196,18 +14246,262 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   setTimeout(function () { claimPendingReferral(); }, 7000);
 })();
 </script>
+<style id="fx-css">
+  /* golden light round the edges of the screen, one second */
+  #edge-glow { position:fixed; inset:0; z-index:2147483000; pointer-events:none; opacity:0;
+    box-shadow:inset 0 0 0 3px rgba(255,214,110,.95), inset 0 0 26px 7px rgba(255,190,60,.75), inset 0 0 90px 22px rgba(255,170,30,.38); }
+  #edge-glow.on { animation:edge-glow 1s ease-in-out; }
+  @keyframes edge-glow { 0% { opacity:0 } 22% { opacity:1 } 55% { opacity:1 } 100% { opacity:0 } }
+  /* the little card that carries a task through the air */
+  .fx-pill { position:fixed; left:0; top:0; z-index:2147482000; pointer-events:none; max-width:220px; padding:9px 14px; border-radius:12px; background:#fff6dc; color:#3a2a05;
+    border:1px solid #f0c04a; box-shadow:0 10px 26px rgba(0,0,0,.45); font:600 13px/1.25 'Sora',sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; will-change:transform,opacity; }
+  .fx-pill.done { background:#d9fbe8; color:#053a20; border-color:#34c27b; }
+  .fx-land { animation:fx-land .75s ease-out; border-radius:6px; }
+  @keyframes fx-land { 0% { background:rgba(255,205,90,.95); color:#2b1f00; box-shadow:0 0 0 4px rgba(255,205,90,.95) } 100% { background:rgba(255,205,90,0); box-shadow:0 0 0 12px rgba(255,205,90,0) } }
+  .fx-bump { animation:fx-bump .3s ease-out; }
+  @keyframes fx-bump { 0% { transform:scale(1) } 40% { transform:scale(1.16) } 100% { transform:scale(1) } }
+  #fx-genie { position:fixed; inset:0; z-index:2147481000; pointer-events:none; overflow:hidden; }
+  #fx-genie .st { position:absolute; left:0; top:0; overflow:hidden; transform-origin:0 0; will-change:transform; }
+  #fx-genie .st > * { position:absolute !important; left:0 !important; right:auto !important; bottom:auto !important; margin:0 !important; max-width:none !important; max-height:none !important; transform:none !important; animation:none !important; transition:none !important; opacity:1 !important; }
+  #fx-genie .bd { position:absolute; inset:0; }
+
+  /* step numbers in Help stay round */
+  .guide-step .step-num { flex:0 0 28px !important; width:28px !important; height:28px !important; min-width:28px; }
+  .guide-step .step-num + div { flex:1; min-width:0; }
+
+  /* search: a magnifying glass that stretches */
+  .sx { display:inline-flex; align-items:center; flex:0 0 auto; width:44px; height:44px; border:1px solid var(--border); border-radius:22px; background:var(--card); overflow:hidden; transition:width .34s cubic-bezier(.22,.9,.24,1), border-color .2s; }
+  .sx.on { width:min(100%,420px); border-color:var(--accent); }
+  .sx-b, .sx-x { flex:none; width:42px; height:42px; display:flex; align-items:center; justify-content:center; border:0; background:none; color:var(--text); cursor:pointer; padding:0; font-size:14px; }
+  .sx input { flex:1; min-width:0; width:0; height:100%; border:0; outline:0; background:none; color:var(--text); font:400 16px 'Sora',sans-serif; opacity:0; transition:opacity .2s .08s; }
+  .sx input::-webkit-search-cancel-button { display:none; }
+  .sx-x { opacity:0; pointer-events:none; color:var(--muted); transition:opacity .2s; }
+  .sx.on input { opacity:1; } .sx.on .sx-x { opacity:1; pointer-events:auto; }
+  .sx-b:focus-visible, .sx-x:focus-visible { outline:2px solid var(--accent); outline-offset:-3px; border-radius:20px; }
+  .search-bar .sx { height:44px; }
+
+  /* PIN and code screens: slow mother-of-pearl sheen on deep sea green */
+  #pin-screen, #forgot-pin-overlay { background:#0b2a30 !important; }
+  #pin-screen::before, #pin-screen::after, #forgot-pin-overlay::before, #forgot-pin-overlay::after { content:''; position:fixed; inset:-30vmax; z-index:-1; pointer-events:none; will-change:transform,opacity; }
+  #pin-screen::before, #forgot-pin-overlay::before { background:
+      linear-gradient(158deg, #0a4a5e 0%, #0c6f74 16%, #128068 30%, #0e6c86 44%, #0b5876 58%, #0b7279 72%, #157f63 86%, #0a5570 100%);
+    animation:sheen-a 24s ease-in-out infinite alternate; }
+  #pin-screen::after, #forgot-pin-overlay::after { background:
+      linear-gradient(112deg, rgba(0,0,0,0) 22%, rgba(150,255,226,.34) 28%, rgba(255,232,160,.30) 32.5%, rgba(255,206,130,.24) 36.5%, rgba(120,214,255,.30) 41%, rgba(0,0,0,0) 47%, rgba(120,240,214,.20) 55%, rgba(255,222,150,.20) 59%, rgba(255,206,130,.16) 62%, rgba(110,205,255,.22) 66%, rgba(0,0,0,0) 73%),
+      linear-gradient(68deg, rgba(0,0,0,0) 34%, rgba(140,255,215,.16) 42%, rgba(255,226,160,.13) 47%, rgba(110,205,255,.17) 53%, rgba(0,0,0,0) 62%);
+    animation:sheen-b 15s ease-in-out infinite alternate; }
+  @keyframes sheen-a { from { transform:translate3d(-6vmax,-10vmax,0) rotate(-8deg) } to { transform:translate3d(6vmax,10vmax,0) rotate(10deg) } }
+  @keyframes sheen-b { from { transform:translate3d(-9vmax,-3vmax,0); opacity:.65 } to { transform:translate3d(9vmax,4vmax,0); opacity:1 } }
+  #pin-screen .pin-key, #fp-step3 .pin-key { background:rgba(4,16,22,.58); border-color:rgba(255,255,255,.2); }
+  #pin-screen .pin-key:active, #fp-step3 .pin-key:active, #cp-keys .pin-key:active, #ob-step2 .pin-key:active { transform:scale(.93); background:rgba(255,255,255,.2); }
+  #pin-screen .pin-hint, #forgot-pin-overlay p, #forgot-pin-overlay summary, #pin-user-badge { color:#d3e2e4 !important; }
+  @media (hover:none) { #pin-screen .pin-key:hover:not(:active), #fp-step3 .pin-key:hover:not(:active) { background:rgba(4,16,22,.58); border-color:rgba(255,255,255,.2); } }
+
+  @media (max-height:620px) { #pin-screen { padding:6px 0; gap:6px; } #pin-screen .pin-logo { margin-bottom:0; } #pin-screen .pin-logo .logo-icon { width:44px; height:44px; } #pin-screen > button { margin-top:0 !important; min-height:36px !important; } }
+
+  /* PIN dots show what is happening */
+  .pin-dot { border-color:rgba(200,222,228,.5); transition:background .15s, border-color .15s; }
+  .pin-dot.filled { animation:dot-in .22s cubic-bezier(.3,1.7,.5,1); background:#fff; border-color:#fff; }
+  @keyframes dot-in { 0% { transform:scale(.4) } 60% { transform:scale(1.35) } 100% { transform:scale(1) } }
+  .pin-dots[data-st=checking] .pin-dot { background:#fff; border-color:#fff; animation:cell-wave .5s ease-in-out infinite alternate; }
+  .pin-dots[data-st=ok] .pin-dot { background:#2fd58a !important; border-color:#2fd58a !important; animation:dot-in .22s ease-out backwards; }
+  .pin-dots[data-st=wrong] { animation:shake .42s linear; }
+  .pin-dots[data-st=wrong] .pin-dot { background:#ff6b62; border-color:#ff6b62; animation:none; }
+  .pin-dot:nth-child(2) { animation-delay:.03s } .pin-dot:nth-child(3) { animation-delay:.06s } .pin-dot:nth-child(4) { animation-delay:.09s } .pin-dot:nth-child(5) { animation-delay:.12s } .pin-dot:nth-child(6) { animation-delay:.15s }
+  .pin-dot.filled { animation-delay:0s }
+  @keyframes cell-wave { from { transform:translateY(2px) } to { transform:translateY(-4px) } }
+  @keyframes shake { 0%,100% { transform:translateX(0) } 15% { transform:translateX(-9px) } 35% { transform:translateX(8px) } 55% { transform:translateX(-6px) } 75% { transform:translateX(4px) } }
+
+  /* six boxes for the code */
+  .otp { position:relative; display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; max-width:372px; margin:0 auto; }
+  .otp-c { aspect-ratio:5/6; max-height:66px; width:100%; display:flex; align-items:center; justify-content:center; border-radius:12px; border:2px solid rgba(255,255,255,.24); background:rgba(4,16,22,.58); color:#fff; font:700 26px 'Sora',sans-serif; font-variant-numeric:tabular-nums; transition:border-color .16s, background .16s, color .16s; }
+  .otp-c.on { border-color:#8fe6d8; background:rgba(4,16,22,.8); } .otp-c.on span { animation:digit-in .24s cubic-bezier(.3,1.6,.5,1); }
+  .otp-c.cur { border-color:#ffd479; } .otp-c.cur::after { content:''; width:2px; height:26px; background:#ffd479; animation:caret 1s steps(2) infinite; }
+  @keyframes digit-in { 0% { transform:translateY(16px) scale(.5); opacity:0 } 100% { transform:none; opacity:1 } }
+  @keyframes caret { 50% { opacity:0 } }
+  .otp[data-st=checking] .otp-c { border-color:#ffd479; animation:cell-wave .42s ease-in-out infinite alternate; }
+  .otp[data-st=ok] .otp-c { border-color:#2fd58a; background:#0e7a4b; animation:cell-ok .34s ease-out backwards; }
+  .otp[data-st=wrong] { animation:shake .42s linear; } .otp[data-st=wrong] .otp-c { border-color:#ff7a72; background:rgba(150,25,25,.6); }
+  .otp[data-st=locked] .otp-c, .otp[data-st=expired] .otp-c { border-style:dashed; opacity:.5; }
+  .otp-c:nth-child(2) { animation-delay:.06s } .otp-c:nth-child(3) { animation-delay:.12s } .otp-c:nth-child(4) { animation-delay:.18s } .otp-c:nth-child(5) { animation-delay:.24s } .otp-c:nth-child(6) { animation-delay:.3s }
+  @keyframes cell-ok { 0% { transform:scale(.86) } 60% { transform:scale(1.1) } 100% { transform:scale(1) } }
+  #fp-otp-input { position:absolute; inset:0; width:100%; height:100%; opacity:0; border:0; padding:0; font-size:24px; cursor:text; }
+  #fp-otp-msg { min-height:42px; margin:12px auto 12px; text-align:center; font-size:14px; line-height:1.5; color:#d3e2e4; }
+  #fp-otp-paste:disabled { opacity:.45; } #fp-sent-msg, #fp-sent-msg span, #forgot-pin-overlay details, #pin-screen .pin-foot { color:#d3e2e4 !important; }
+  #pin-screen #pin-error, #forgot-pin-overlay [id$=-err] { color:#ffc2bd !important; font-weight:600; }
+  #fp-otp-msg[data-st=wrong], #fp-otp-msg[data-st=locked], #fp-otp-msg[data-st=expired] { color:#ffb1ab; font-weight:600; } #fp-otp-msg[data-st=ok] { color:#7ff0bb; font-weight:600; }
+
+  @media (prefers-reduced-motion:reduce) {
+    #pin-screen::before, #pin-screen::after, #forgot-pin-overlay::before, #forgot-pin-overlay::after, .pin-dots, .pin-dot, .otp, .otp-c, .otp-c span, .otp-c.cur::after, .fx-bump { animation:none !important; }
+    .sx, .sx input { transition:none; }
+  }
+</style>
+<script>
+// ═══ EFFECTS: golden edge, arc flight, genie ═══ They only decorate: nothing here saves, sends or changes a task.
+(function () {
+  var RM = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  var last = { el: null, r: null, t: 0, card: null }, gt = 0, flights = 0, openers = new WeakMap();
+  function quietly() { return RM.matches || document.hidden || window._locked; }
+  function rect(el) { var r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }
+  function mid(r) { return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; }
+  function seen(el) { // on the screen now, not under the header or the bottom bar
+    if (!el || !el.isConnected) return false; var r = el.getBoundingClientRect(), nav = document.getElementById('bnav'), nr = nav && nav.offsetHeight ? nav.getBoundingClientRect() : null;
+    var low = nr && nr.width > innerWidth * .6 ? nr.top : innerHeight; if (nav && nav.contains(el)) low = innerHeight;
+    return r.width > 0 && r.height > 0 && r.bottom > 4 && r.top < low - 4 && r.right > 4 && r.left < innerWidth - 4;
+  }
+  function glow() {
+    if (document.hidden || window._locked) return;
+    var g = document.getElementById('edge-glow'); if (!g) { g = document.createElement('div'); g.id = 'edge-glow'; g.setAttribute('aria-hidden', 'true'); document.body.appendChild(g); }
+    g.classList.remove('on'); void g.offsetWidth; g.classList.add('on'); clearTimeout(gt); gt = setTimeout(function () { g.remove(); }, 1050);
+  }
+  // a small card flies from a to b along an arc
+  function fly(a, b, txt, done, then) {
+    if (quietly() || flights > 8 || !document.body.animate) { if (then) then(); return; }
+    var p = document.createElement('div'); p.className = 'fx-pill' + (done ? ' done' : ''); p.setAttribute('aria-hidden', 'true'); p.textContent = (done ? '✓ ' : '') + String(txt || 'Task').slice(0, 60); document.body.appendChild(p); flights++;
+    var w = p.offsetWidth, h = p.offsetHeight, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, bow = Math.max(80, Math.min(230, d * .42));
+    var nx = -dy / d, ny = dx / d; if (ny > .15 || (Math.abs(ny) <= .15 && (a.x + b.x) / 2 + nx * bow > innerWidth - 30)) { nx = -nx; ny = -ny; } // bend upwards; for a straight up or down path, to the side with room
+    var c = { x: Math.max(-10, Math.min(innerWidth + 10, (a.x + b.x) / 2 + nx * bow * 1.35)), y: (a.y + b.y) / 2 + ny * bow * 1.35 }, K = [], N = 22;
+    for (var i = 0; i <= N; i++) {
+      var u = i / N, t = u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2, q = 1 - t;
+      var x = q * q * a.x + 2 * q * t * c.x + t * t * b.x, y = q * q * a.y + 2 * q * t * c.y + t * t * b.y;
+      var s = u < .18 ? .6 + u / .18 * .4 : 1 - Math.max(0, t - .45) * 1.05;
+      K.push({ transform: 'translate3d(' + (x - w / 2).toFixed(1) + 'px,' + (y - h / 2).toFixed(1) + 'px,0) scale(' + Math.max(.38, s).toFixed(3) + ') rotate(' + (Math.sin(t * Math.PI) * (dx < 0 ? -7 : 7)).toFixed(1) + 'deg)', opacity: u < .06 ? .2 : u > .94 ? .55 : 1 });
+    }
+    var end = function () { if (!p.parentNode) return; p.remove(); flights--; if (then) then(); };
+    var an = p.animate(K, { duration: Math.max(620, Math.min(950, 480 + d * .6)), easing: 'linear', fill: 'both' }); an.onfinish = end; an.oncancel = end; setTimeout(end, 1300);
+  }
+  function land(el, cls) { if (!el || !el.isConnected || RM.matches) return; cls = cls || 'fx-land'; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(function () { el.classList.remove(cls); }, 800); }
+  function from() { // where the person's finger was; for a spoken task, the mic
+    var m = document.getElementById('mic-fab');
+    if (last.r && Date.now() - last.t < 9000 && !(last.el && last.el.closest && last.el.closest('#heard-bar,.wake-toast'))) { var p = mid(last.r); return { x: Math.max(30, Math.min(innerWidth - 30, p.x)), y: Math.max(30, Math.min(innerHeight - 30, p.y)) }; }
+    return m && m.offsetWidth ? mid(rect(m)) : { x: innerWidth / 2, y: innerHeight - 80 };
+  }
+  var batch = 0, bt = 0;
+  // a team task was saved on the server: glow, then fly to the person's name
+  function assigned(id, title) {
+    if (!batch) glow(); var k = batch++; clearTimeout(bt); bt = setTimeout(function () { batch = 0; }, 700);
+    if (quietly() || k > 5) return; var a = from(), t0 = Date.now();
+    (function look() {
+      var row = document.querySelector('[data-tt="' + id + '"]'), name = row && row.offsetParent ? row.querySelector('.tm-to') || row : null, pg = document.getElementById('page-team2');
+      if (!name && pg && pg.offsetParent && Date.now() - t0 < 2400) return void setTimeout(look, 70); // the list is still refreshing
+      if (name && !seen(name)) { if (k) return; name.scrollIntoView({ block: 'center' }); }
+      if (!name) { name = document.querySelector('#tm-undo .tm-to'); if (!name || k) return; }
+      setTimeout(function () { var r = rect(name); fly(a, mid(r), title, false, function () { var n = name.isConnected ? name : document.querySelector('[data-tt="' + id + '"] .tm-to'); land(n); }); }, 60 + k * 120);
+    })();
+  }
+  // a task was finished: glow, then fly to the Done tab when it is on the screen, otherwise out of the screen
+  function card(el) { var c = el && el.closest && el.closest('.tcard,[data-tt]'); if (!c || !seen(c)) return null; var r = rect(c); return { x: r.x + Math.min(r.w / 2, 190), y: Math.max(70, Math.min(innerHeight - 90, r.y + Math.min(r.h / 2, 60))) }; }
+  function done(title, at) {
+    glow(); if (quietly()) return; var a = at || from();
+    setTimeout(function () {
+      var tab = [].filter.call(document.querySelectorAll('.done-tab'), seen)[0];
+      if (tab) return fly(a, mid(rect(tab)), title, true, function () { land(tab, 'fx-bump'); });
+      fly(a, { x: innerWidth + 90, y: -50 }, title, true);
+    }, 40);
+  }
+
+  // ── genie: a window that is cancelled or closed is sucked into the button that opened it ──
+  var SHUT = /^(✕|×|✖|cancel|close|later|not now|maybe later|no thanks|keep the team|skip|dismiss|got it|ok|↩ undo|← back|back)\b|^[✕×✖]/i, FLOAT = '.wake-toast,#heard-bar,#tm-undo,#voice-confirm-card';
+  function shown(el) { return !!el && el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'; }
+  function windowOf(el) {
+    var o = el.closest && el.closest('.modal-overlay.open,' + FLOAT); if (o) return o;
+    for (o = el; o && o.parentNode !== document.body; o = o.parentNode); if (!o || o.nodeType !== 1 || /^(pin-screen|bnav|join-ov|license-screen|onboarding-screen|app|toast-container|fx-genie)$/.test(o.id)) return null;
+    var cs = getComputedStyle(o); if (cs.position !== 'fixed') return null; var r = o.getBoundingClientRect(); return r.width > innerWidth * .9 && r.height > innerHeight * .9 ? o : null;
+  }
+  function panelOf(o) {
+    if (o.matches(FLOAT)) return o; var p = o.querySelector('.modal') || o.firstElementChild; if (!p) return o;
+    var bg = getComputedStyle(p).backgroundColor; return /rgba\(0, 0, 0, 0\)|transparent/.test(bg) ? o : p;
+  }
+  function home(o) { // the button it came from, or the place where its button normally is
+    var q = openers.get(o), el = q && q.el, same;
+    if (el && shown(el) && seen(el)) return rect(el);
+    if (el && el.id && shown(same = document.getElementById(el.id)) && seen(same)) return rect(same);
+    if (q && q.click) { same = [].filter.call(document.querySelectorAll('[onclick]'), function (x) { return x.getAttribute('onclick') === q.click && shown(x) && seen(x); })[0]; if (same) return rect(same); }
+    if (q && q.r && q.r.w) return q.r;
+    var m = document.getElementById('mic-fab'); if (o.matches(FLOAT) && shown(m)) return rect(m);
+    same = [].filter.call(document.querySelectorAll('button[onclick*="settings"],#bnav button.narrow'), function (x) { return shown(x) && seen(x); })[0];
+    return same ? rect(same) : { x: innerWidth / 2 - 20, y: innerHeight - 50, w: 40, h: 40 };
+  }
+  // The copies must not carry ids (the app looks windows up by id), so the style rules written for those ids are repeated for a class.
+  var RL = null, RN = -1;
+  function idRules() {
+    if (RL && RN === document.styleSheets.length) return RL; RL = []; RN = document.styleSheets.length;
+    [].forEach.call(document.styleSheets, function (sh) { var R; try { R = sh.cssRules; } catch (e) { return; } (function walk(rules, med) { [].forEach.call(rules, function (r) {
+      if (r.media && r.cssRules) walk(r.cssRules, med.concat(r.media.mediaText));
+      else if (r.selectorText && r.selectorText.indexOf('#') >= 0) RL.push([r.selectorText, r.style.cssText, med]);
+    }); })(R, []); });
+    return RL;
+  }
+  function ruleCopy(ids, outer) { // outer: the window around the panel; only rules for things inside it count
+    var css = ''; idRules().forEach(function (q) {
+      if (!q[2].every(function (m) { return matchMedia(m).matches; })) return; var hit = false;
+      var sel = q[0].replace(/#([\w-]+)/g, function (a, id) { if (!ids[id]) return a; hit = true; return ':is(#fx-none,.g-' + id + ')'; });
+      if (!hit || (outer && new RegExp('#' + outer + '[^\\s>+~,]*\\s*(,|$)').test(q[0]))) return; css += sel + '{' + q[1] + '}';
+    }); return css;
+  }
+  function snap(o, whole) { // copies of the window in slices, made before it closes
+    var p = whole ? o : panelOf(o), r = p.getBoundingClientRect(), n = p.getElementsByTagName('*').length; if (!r.width || n > 900 || p.querySelector('iframe')) return null;
+    var top = Math.max(0, r.top), bot = Math.min(innerHeight, r.bottom), H = bot - top, off = top - r.top; if (H < 30) return null;
+    var N = Math.max(5, Math.min(14, Math.floor(2600 / (n + 1)))), host = document.createElement('div'), S = []; host.id = 'fx-genie'; host.setAttribute('aria-hidden', 'true'); host.inert = true;
+    var f = [].map.call(p.querySelectorAll('input,select,textarea'), function (x) { return x.type === 'checkbox' || x.type === 'radio' ? x.checked : x.value; }), sc = [p].concat([].slice.call(p.querySelectorAll('*'))).map(function (x, i) { return x.scrollTop ? [i, x.scrollTop] : 0; }).filter(Boolean);
+    var base = p.cloneNode(true), cs = getComputedStyle(p); var ids = {}, off1 = function (x) { ids[x.id] = 1; x.classList.add('g-' + x.id); x.removeAttribute('id'); }; base.querySelectorAll('[id]').forEach(off1); if (p.id) off1(base); if (o !== p && o.id) ids[o.id] = 1;
+    [].forEach.call(base.querySelectorAll('input,select,textarea'), function (x, i) { if (typeof f[i] === 'boolean') x.checked = f[i]; else try { x.value = f[i]; } catch (e) {} x.removeAttribute('name'); });
+    base.style.width = r.width + 'px'; base.style.height = r.height + 'px'; base.style.boxSizing = 'border-box'; base.style.background = p === o ? cs.background : cs.backgroundColor; if (p.id) { base.style.display = cs.display; base.style.padding = cs.padding; base.style.borderRadius = cs.borderRadius; base.style.border = cs.border; base.style.gap = cs.gap; base.style.alignItems = cs.alignItems; base.style.fontSize = cs.fontSize; }
+    var back = document.createElement('div'), st; st = document.createElement('style'); st.textContent = ruleCopy(ids, o !== p ? o.id : ''); host.appendChild(st); back.className = 'bd'; back.style.background = p === o ? 'none' : getComputedStyle(o).backgroundColor; host.appendChild(back);
+    for (var i = 0; i < N; i++) { var s = document.createElement('div'), c = i === N - 1 ? base : base.cloneNode(true); s.className = 'st' + (o !== p && o.id ? ' g-' + o.id : ''); if (i < N - 1) [].forEach.call(c.querySelectorAll('input,select,textarea'), function (x, k) { if (typeof f[k] === 'boolean') x.checked = f[k]; else try { x.value = f[k]; } catch (e) {} });
+      s.style.width = r.width + 'px'; s.style.height = (H / N + .6) + 'px'; c.style.setProperty('top', -(off + i * H / N) + 'px', 'important'); s.appendChild(c); host.appendChild(s); S.push(s); }
+    return { host: host, S: S, back: back, r: { x: r.left, y: top, w: r.width, h: H }, sc: sc, to: home(o) };
+  }
+  // maps a slice (W wide, h high) onto a trapezium
+  function quad(W, h, l0, w0, y0, l1, w1, y1) { var k = w0 / w1, a = w0 / W, b = (l1 * k - l0) / h, e = (y1 * k - y0) / h, g = (k - 1) / h; return 'matrix3d(' + [a, 0, 0, 0, b, e, 0, g, 0, 0, 1, 0, l0, y0, 0, 1].map(function (v) { return +v.toFixed(6); }).join() + ')'; }
+  function suck(g) {
+    document.body.appendChild(g.host); g.S.forEach(function (s) { if (!g.sc.length) return; var all = [s.firstChild].concat([].slice.call(s.firstChild.querySelectorAll('*'))); g.sc.forEach(function (q) { if (all[q[0]]) all[q[0]].scrollTop = q[1]; }); });
+    var r = g.r, b = mid(g.to), down = b.y >= r.y + r.h / 2, far = down ? r.y : r.y + r.h, near = down ? r.y + r.h : r.y, sg = down ? 1 : -1, N = g.S.length, hs = r.h / N, tw = Math.max(10, Math.min(g.to.w * .6, 60)), T = 470, t0 = 0;
+    var ease = function (t) { return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t); };
+    (function frame(now) {
+      if (!g.host.isConnected) return; t0 = t0 || now || performance.now(); var p = Math.min(1, ((now || t0) - t0) / T), a = ease(p / .5), q = Math.pow(ease((p - .16) / .84), 1.35);
+      var end = down ? Math.max(near, b.y) : Math.min(near, b.y), lim = end + (b.y - end) * ease(p / .6), span = Math.max(40, Math.abs(b.y - far)), run = Math.abs(b.y - far);
+      function at(y) { var v = Math.max(0, Math.min(1, sg * (y - far) / span)), c = (v * v * (3 - 2 * v)) * a, l = r.x + (b.x - tw / 2 - r.x) * c, w = r.w + (tw - r.w) * c; return [l, Math.max(2, w)]; }
+      function put(y) { y += sg * q * run; return down ? Math.min(y, lim) : Math.max(y, lim); }
+      for (var i = 0; i < N; i++) {
+        var y0 = put(r.y + i * hs), y1 = put(r.y + (i + 1) * hs); if (y1 - y0 < .4) { g.S[i].style.visibility = 'hidden'; continue; }
+        var A = at(y0), B = at(y1); g.S[i].style.transform = quad(r.w, hs, A[0], A[1], y0, B[0], B[1], y1);
+      }
+      g.back.style.opacity = 1 - ease(p / .7); if (p > .8) g.host.style.opacity = 1 - ease((p - .8) / .2);
+      if (p < 1) requestAnimationFrame(frame); else { g.host.remove(); var x = document.elementFromPoint(Math.max(1, Math.min(innerWidth - 2, b.x)), Math.max(1, Math.min(innerHeight - 2, b.y))); x = x && x.closest('button,a,select'); if (x) land(x, 'fx-bump'); }
+    })(performance.now());
+    setTimeout(function () { g.host.remove(); }, 1200);
+  }
+  window.addEventListener('pointerdown', function (e) { var c = e.target.closest && e.target.closest('.tcard,[data-tt]'); last.card = c ? card(c) : null; }, true);
+  window.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest) return; var b = t.closest('button,a,summary,[onclick],label') || t;
+    try {
+      var o = windowOf(t), out = o && (t === o || (b.closest('button,a') && SHUT.test((b.textContent || '').trim()) || /^(close|cancel|dismiss)/i.test(b.getAttribute('aria-label') || '')));
+      last = { el: b, r: rect(b), t: Date.now(), card: card(b) || last.card, click: b.getAttribute && b.getAttribute('onclick'), from: o };
+      if (!out || quietly()) return; var g = snap(o); if (!g) return;
+      setTimeout(function () { if (!o.isConnected || (o.classList.contains('modal-overlay') && !o.classList.contains('open')) || getComputedStyle(o).display === 'none') { o.style.transition = 'none'; setTimeout(function () { o.style.transition = ''; }, 520); suck(g); } }, 0); // the window itself must not fade behind its copy
+    } catch (x) { if (window.logError) try { logError('fx', x); } catch (y) {} }
+  }, true);
+  // remember which button opened which window
+  function opened(o) { if (o.nodeType !== 1 || Date.now() - last.t > 4000 || !last.el || o.contains(last.el)) return; var l = last, up = l.from && !shown(l.el) && openers.get(l.from); openers.set(o, up || { el: l.el, r: l.r, click: l.click }); }
+  new MutationObserver(function (L) { L.forEach(function (m) { [].forEach.call(m.addedNodes, opened); }); }).observe(document.body, { childList: true });
+  var wo = new MutationObserver(function (L) { L.forEach(function (m) { if (m.target.classList.contains('open') && !/\bopen\b/.test(m.oldValue || '')) opened(m.target); }); });
+  document.querySelectorAll('.modal-overlay').forEach(function (m) { wo.observe(m, { attributes: true, attributeFilter: ['class'], attributeOldValue: true }); });
+  window.fx = { glow: glow, fly: fly, assigned: assigned, done: done, at: function () { return last.card; }, card: card, home: function (o, el) { openers.set(o, { el: el, r: rect(el) }); }, suck: function (o, el) { if (quietly() || !shown(o)) return; openers.set(o, { el: el, r: rect(el) }); var g = snap(o, true); if (g) suck(g); } };
+})();
+</script>
 <style id="wide-css">
   /* ── "Heard" bar with Undo ── */
-  #heard-bar.hold { position:fixed; left:10px; right:10px; bottom:calc(92px + env(safe-area-inset-bottom)); z-index:99990; background:var(--card); border:1px solid var(--accent); border-radius:14px; padding:12px 14px; box-shadow:0 6px 24px rgba(0,0,0,.5); font-size:14px; line-height:1.45; }
-  #heard-bar .hb-l { font-size:12px; color:var(--muted); }
-  #heard-bar .hb-t { font-weight:600; word-break:break-word; max-height:8.7em; overflow:auto; }
-  #heard-bar .hb-s { font-size:13px; color:var(--muted); margin-top:6px; word-break:break-word; max-height:5.8em; overflow:auto; }
-  #heard-bar .hb-s b { color:var(--text); }
-  #heard-bar .hb-p { height:4px; border-radius:2px; background:var(--border); margin:10px 0; overflow:hidden; }
-  #heard-bar .hb-p i { display:block; height:100%; background:var(--accent); transform-origin:left; animation:hbp 6s linear forwards; }
+  :is(#heard-bar,.g-heard-bar).hold { position:fixed; left:10px; right:10px; bottom:calc(92px + env(safe-area-inset-bottom)); z-index:99990; background:var(--card); border:1px solid var(--accent); border-radius:14px; padding:12px 14px; box-shadow:0 6px 24px rgba(0,0,0,.5); font-size:14px; line-height:1.45; }
+  :is(#heard-bar,.g-heard-bar) .hb-l { font-size:12px; color:var(--muted); }
+  :is(#heard-bar,.g-heard-bar) .hb-t { font-weight:600; word-break:break-word; max-height:8.7em; overflow:auto; }
+  :is(#heard-bar,.g-heard-bar) .hb-s { font-size:13px; color:var(--muted); margin-top:6px; word-break:break-word; max-height:5.8em; overflow:auto; }
+  :is(#heard-bar,.g-heard-bar) .hb-s b { color:var(--text); }
+  :is(#heard-bar,.g-heard-bar) .hb-p { height:4px; border-radius:2px; background:var(--border); margin:10px 0; overflow:hidden; }
+  :is(#heard-bar,.g-heard-bar) .hb-p i { display:block; height:100%; background:var(--accent); transform-origin:left; animation:hbp 6s linear forwards; }
   @keyframes hbp { to { transform:scaleX(0); } }
-  #heard-bar .hb-b { display:flex; gap:8px; }
-  #heard-bar .hb-b .btn { flex:1; justify-content:center; min-height:44px; }
+  :is(#heard-bar,.g-heard-bar) .hb-b { display:flex; gap:8px; }
+  :is(#heard-bar,.g-heard-bar) .hb-b .btn { flex:1; justify-content:center; min-height:44px; }
 
   /* ── PIN window ── */
   #cp-keys { --k:max(46px, min(74px, calc((100dvh - 330px) / 4))); } #cp-keys .pin-key { min-height:44px; min-width:44px; font-size:22px; justify-self:center; } #cp-keys .pin-key.del { font-size:13px; }
@@ -14308,7 +14602,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     .cal-month .cal-dots { display:none; }
     .cal-month .cal-more { display:block; font-size:11px; color:var(--muted); line-height:13px; }
     .cal-month .cal-more:empty { display:none; }
-    #heard-bar, #heard-bar.hold { left:auto !important; right:20px !important; width:min(480px, calc(100vw - 40px)); }
+    #heard-bar, :is(#heard-bar,.g-heard-bar).hold { left:auto !important; right:20px !important; width:min(480px, calc(100vw - 40px)); }
     #more-sheet, #tm-pick, #tm-edit, #own-team { align-items:center !important; padding-bottom:12px !important; }
   }
   /* two or more columns of task cards as soon as there is room */
@@ -14342,7 +14636,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     #mic-fab { bottom:28px !important; right:28px !important; } body.lefty #mic-fab { left:calc(var(--rail) + 28px) !important; }
     #vl-chip { bottom:46px !important; right:100px !important; }
     .toast-container { bottom:104px !important; }
-    #heard-bar, #heard-bar.hold { bottom:104px !important; }
+    #heard-bar, :is(#heard-bar,.g-heard-bar).hold { bottom:104px !important; }
     #page-team2 > div { max-width:1000px !important; padding-bottom:40px !important; }
     #page-settings, #page-reminders, #page-ai-draft { max-width:1000px; margin:0 auto; }
     .tcard-list { padding-bottom:40px; }
@@ -14373,7 +14667,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     #bnav button.plus .ic { width:36px !important; height:36px !important; margin-top:0 !important; font-size:22px !important; }
     #mic-fab { bottom:14px !important; width:52px !important; height:52px !important; } body.lefty #mic-fab { left:78px !important; }
     #vl-chip { bottom:26px !important; } .toast-container { bottom:14px !important; right:90px !important; }
-    #heard-bar, #heard-bar.hold { bottom:12px !important; }
+    #heard-bar, :is(#heard-bar,.g-heard-bar).hold { bottom:12px !important; }
   }
-  @media (prefers-reduced-motion:reduce) { #heard-bar .hb-p i { animation-timing-function:steps(6); } }
+  @media (prefers-reduced-motion:reduce) { :is(#heard-bar,.g-heard-bar) .hb-p i { animation-timing-function:steps(6); } }
 </style>
