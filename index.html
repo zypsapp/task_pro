@@ -2634,17 +2634,6 @@ document.addEventListener('DOMContentLoaded', function() {
             <strong>🎁 Refer &amp; earn</strong>
             <div id="ref-body" style="font-size:12px;color:var(--muted);margin-top:6px">Loading…</div>
           </div>
-          <div id="digest-card" style="margin-top:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px">
-            <div style="font-weight:600;font-size:13px">☀️ Morning summary</div>
-            <div style="font-size:11px;color:var(--muted);margin:2px 0 10px">One short notification with your day: tasks due, overdue, and how yesterday went. Choose when you want it.</div>
-            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-              <label style="font-size:12px;display:flex;align-items:center;gap:6px"><input type="checkbox" id="dg-on" checked> On</label>
-              <input type="time" id="dg-time" value="08:30" step="900" min="05:00" max="12:00" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:14px">
-              <button class="btn btn-primary btn-sm" onclick="saveDigest()">Save</button>
-              <span id="dg-msg" style="font-size:11px;color:var(--muted)"></span>
-            </div>
-          </div>
-
           <div style="margin-top:16px">
             <p style="font-size:12px;color:var(--muted);margin-bottom:10px"><strong>Voice Commands You Can Use:</strong></p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -2756,6 +2745,19 @@ document.addEventListener('DOMContentLoaded', function() {
 
         <div class="settings-section">
           <h3>🔔 Notifications &amp; Alarms</h3>
+          <div id="digest-card" style="margin-top:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px">
+            <div style="font-weight:600;font-size:13px">☀️ Morning summary</div>
+            <div style="font-size:12px;color:var(--muted);margin:2px 0 8px">Your tasks for today, what is overdue, and how yesterday went. Choose how you want it and when.</div>
+            <label class="dg-row"><input type="checkbox" id="dg-on" checked><span>🔔 Notification<small>A short count of your tasks</small></span></label>
+            <label class="dg-row"><input type="checkbox" id="dg-mail" onchange="digestMailUI()"><span>📧 Email<small id="dg-mail-to">The full list, to the address you sign in with</small></span></label>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px">
+              <label for="dg-time" style="font-size:13px">Time</label>
+              <input type="time" id="dg-time" value="08:30" step="900" min="05:00" max="12:00" style="padding:7px 10px;min-height:42px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:15px">
+              <button class="btn btn-primary" style="min-height:42px" onclick="saveDigest()">Save</button>
+              <button class="btn btn-secondary" style="min-height:42px;display:none" id="dg-now" onclick="digestNow()">Email me now</button>
+            </div>
+            <div id="dg-msg" role="status" style="font-size:12px;color:var(--muted);margin-top:8px"></div>
+          </div>
           <div class="setting-row">
             <div class="setting-label">
               <strong>Browser Notifications</strong>
@@ -3691,7 +3693,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <div class="guide-step"><div class="step-num">1</div><div><strong>Add a task</strong> Tap the + button, type what you need to do, pick a date and time, then save. Add a contact name and phone to call or WhatsApp them from the task.</div></div>
         <div class="guide-step"><div class="step-num">2</div><div><strong>Speak a task</strong> Tap the mic and say it, in English or Hindi. For example: "Remind me to call Sharma tomorrow at 11". The app reads back what it saved.</div></div>
         <div class="guide-step"><div class="step-num">3</div><div><strong>Mark it done</strong> Tick the task when finished. Open tasks stay on Today until you do. Follow-ups can repeat daily, weekly or monthly.</div></div>
-        <div class="guide-step"><div class="step-num">4</div><div><strong>Get reminders</strong> Allow notifications when asked. In Settings you can set a morning summary and how early reminders arrive.</div></div>
+        <div class="guide-step"><div class="step-num">4</div><div><strong>Get reminders</strong> Allow notifications when asked. In Settings you can set how early reminders arrive, and a morning summary by notification, email or both.</div></div>
         <div class="guide-step"><div class="step-num">5</div><div><strong>Keep it safe</strong> Your PIN locks the app. Sign in with Google (Settings) to back up and use the app on another phone.</div></div>
         <div class="help-note">💡 Tip: open the app from the icon on your Home screen. Add it with your browser menu, Add to Home screen.</div>
       </div></div>
@@ -4199,7 +4201,7 @@ var _lastTap = 0; ['pointerdown', 'keydown'].forEach(function (n) { document.add
 function quietMoment() { // never in the middle of something
   var ap = document.getElementById('app'), dp = document.getElementById('dpdp-consent-modal');
   if (!ap || window._locked || getComputedStyle(ap).display === 'none' || document.hidden || window.__cloudRec || Date.now() - _lastTap < 4000) return false;
-  if ((dp && getComputedStyle(dp).display !== 'none') || document.querySelector('.modal-overlay.open,.wake-toast,#cl-send,#notice-card,#welcome-card,#voice-tut,#join-ov,#heard-bar,#more-sheet,#own-team,#tm-switch,#tm-reply-sheet,#cal-move,#tm-give,#tm-kill,#tm-gone,#tm-tedit,#tm-pick,#rpt-sheet')) return false;
+  if ((dp && getComputedStyle(dp).display !== 'none') || document.querySelector('.modal-overlay.open,.wake-toast,#cl-send,#notice-card,#welcome-card,#voice-tut,#join-ov,#heard-bar,#more-sheet,#own-team,#tm-switch,#tm-reply-sheet,#cal-move,#cal-sheet,#tm-give,#tm-kill,#tm-gone,#tm-tedit,#tm-pick,#rpt-sheet')) return false;
   var c = document.elementFromPoint(innerWidth / 2, innerHeight / 2); if (c && c !== document.body && c !== document.documentElement && !c.closest('#app')) return false; // some other window is up
   var a = document.activeElement; return !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
@@ -4989,7 +4991,7 @@ function _cancelWakeRestart() {
 }
 
 // ── Voice debug log (global, shown as floating panel) ──
-var WW_BUILD = 'build 02Jan-B';
+var WW_BUILD = 'build 02Jan-C';
 var _wwLines = [];
 function _wwLog(msg) {
   try {
@@ -8271,7 +8273,7 @@ function toggleCard(ev, el) {
 function quickDone(idx, skipAsk) {
   if (!tasks[idx]) return;
   if (!skipAsk && tasks[idx].teamTaskId && tasks[idx].status !== 'Done' && !confirm('Mark this team task as done? Your host will be told.')) return;
-  const _at = skipAsk || !window.fx ? null : fx.card(document.querySelector('.page.active .tcard[data-idx="' + idx + '"]')) || fx.at(); // where the card is now, before the list changes
+  const _at = skipAsk || !window.fx ? null : fx.card(document.querySelector('#cal-sheet .tcard[data-idx="' + idx + '"]') || document.querySelector('.page.active .tcard[data-idx="' + idx + '"]')) || fx.at(); // where the card is now, before the list changes
   tasks[idx].status = tasks[idx].status === 'Done' ? 'Pending' : 'Done';
   if (tasks[idx].status === 'Done') { _celebrateDone(tasks[idx].contact || tasks[idx].agenda, _at); if (tasks[idx].teamTaskId && window.teamDoneUnread) teamDoneUnread(tasks[idx].teamTaskId); }
   saveTasks(); renderToday(); renderAll(); renderStats();
@@ -13458,6 +13460,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     var t = x.t;
     return '<div class="tcard ' + (x.late ? 'late' : '') + (x.done ? ' done' : '') + '"><div class="tcard-time"><b>' + (x.time ? esc(t12(x.time)) : '—') + '</b></div><div class="tcard-body"><div class="tcard-title" style="white-space:normal">' + esc(t.title) + '</div>' +
       '<div class="tcard-sub cal-for">' + ini(x) + esc('For ' + t.who + ', from ' + t.by) + '</div>' + (t.agenda ? '<div class="tcard-agenda">' + esc(t.agenda) + '</div>' : '') +
+      '<div class="tcard-meta">' + statusBadge(x.done ? 'Done' : 'Pending') + (t.high ? '<span style="font-size:10px;background:rgba(239,68,68,.15);color:var(--danger);padding:2px 7px;border-radius:20px;font-weight:700">HIGH</span>' : '') + (x.late ? '<span style="font-size:10px;color:var(--danger);font-weight:700">OVERDUE</span>' : '') + (x.rep && !x.done ? '<span style="font-size:11px;color:var(--muted)">↻ repeats</span>' : '') + '</div>' +
       '<div class="tcard-actions">' + (t.canTick ? '<button class="btn btn-done btn-sm" onclick="teamToggle(\'' + esc(t.id) + '\',true)">✓ Mark done</button>' : '') +
       (x.done && !teamCm(t.id).n && !t.canRe ? '' : '<button class="btn btn-secondary btn-sm" onclick="teamReply(\'' + esc(t.id) + '\')">' + (x.done ? (teamCm(t.id).n ? '💬 Read replies (' + teamCm(t.id).n + ')' : '🔁 Reopen…') : '💬 Reply') + (teamCm(t.id).u ? ' 🔴' : '') + '</button>') +
       (t.canEdit ? '<button class="btn btn-secondary btn-sm" onclick="teamEditTask(\'' + esc(t.id) + '\')">✏️ Edit</button>' : '') + '</div></div></div>';
@@ -13465,16 +13468,58 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   function dayBtn(k, list, month) {
     var d = D(k), real = list.filter(function (x) { return !x.ghost; }).length, open = list.filter(function (x) { return !x.done; }).length;
     var lab = d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + (real ? real + (real === 1 ? ' task' : ' tasks') : 'no tasks') + (list.length > real ? ', ' + (list.length - real) + ' repeating' : '');
-    return '<div role="button" tabindex="0" class="cal-cell' + (k === todayStr() ? ' today' : '') + (k === C.sel ? ' sel' : '') + (month != null && d.getMonth() !== month ? ' out' : '') + ([0].indexOf(d.getDay()) >= 0 ? ' sun' : '') + '" data-k="' + k + '" aria-label="' + esc(lab) + '" aria-pressed="' + (k === C.sel) + '" onclick="calSel(\'' + k + '\')">' +
+    return '<div role="button" tabindex="0" class="cal-cell' + (k === todayStr() ? ' today' : '') + (k === C.sel ? ' sel' : '') + (month != null && d.getMonth() !== month ? ' out' : '') + ([0].indexOf(d.getDay()) >= 0 ? ' sun' : '') + '" data-k="' + k + '" aria-label="' + esc(lab) + '" aria-pressed="' + (k === C.sel) + '" onclick="calOpen(\'' + k + '\',event)">' +
       '<span class="cal-n">' + (month == null ? '<i>' + DN[d.getDay()] + '</i>' : '') + d.getDate() + '</span>' +
       '<span class="cal-chips">' + list.map(chipH).join('') + '</span><span class="cal-more"></span>' +
       '<span class="cal-dots">' + list.slice(0, 3).map(function (x) { return '<i class="' + cls(x) + '"' + pst(x) + '></i>'; }).join('') + (open > 3 ? '<em>+' + (open - 3) + '</em>' : '') + '</span></div>';
   }
   function dayPanel(m) {
-    var l = m[C.sel] || [], gh = l.filter(function (x) { return x.ghost; }).length, n = l.filter(function (x) { return !x.done && !x.ghost; }).length, dn = l.length - gh - n;
-    return '<section class="cal-day" aria-live="polite"><div class="cal-dh"><div><b>' + esc(D(C.sel).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })) + '</b><span>' + (l.length ? [n ? n + ' open' : '', dn ? dn + ' done' : '', gh ? gh + ' repeating' : ''].filter(Boolean).join(', ') : 'Nothing planned') + '</span></div><button type="button" class="btn btn-primary btn-sm" onclick="calAdd()">＋ Add</button></div>' +
+    var l = m[C.sel] || [];
+    return '<section class="cal-day" aria-live="polite"><div class="cal-dh"><div><b>' + esc(D(C.sel).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })) + '</b><span>' + counts(l) + '</span></div><button type="button" class="btn btn-primary btn-sm" onclick="calAdd()">＋ Add</button></div>' +
       '<div class="tcard-list">' + (l.length ? l.map(cardW).join('') : '<p class="cal-none">Tap ＋ Add to plan something for this day.</p>') + '</div></section>';
   }
+  // ── one day's tasks: a sheet on phones and tablets, the panel beside the calendar on wide screens ──
+  // rows are closed until tapped; OP remembers which ones are open while the list is redrawn
+  var OP = {};
+  function ck(x) { return (x.t ? 't' + x.t.id : x.p.teamTaskId ? 't' + x.p.teamTaskId : 'p' + x.p.id) + (x.fu ? 'f' : '') + (x.ghost ? 'g' : x.done ? 'd' : ''); }
+  function dress(root, one) {
+    var W = [].filter.call(root.querySelectorAll('.cal-w'), function (w) { return w.querySelector('.tcard'); });
+    W.forEach(function (w) {
+      var x = L[+w.getAttribute('data-i')], c = w.querySelector('.tcard'); if (!x) return; var k = ck(x), o = OP[k] === undefined ? one && W.length === 1 && !x.done : !!OP[k];
+      w.setAttribute('data-ck', k); var old = c.querySelector('.tcard-chev'); if (old) old.remove();
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'cal-x'; b.innerHTML = '<span aria-hidden="true">▾</span>'; b.setAttribute('aria-label', 'Details and actions of ' + x.title); c.appendChild(b); openCard(c, o);
+    });
+  }
+  function openCard(c, o) { c.classList.toggle('open', o); var b = c.querySelector('.cal-x'); if (b) b.setAttribute('aria-expanded', o ? 'true' : 'false'); }
+  document.addEventListener('click', function (e) {
+    var t = e.target, c = t.closest && t.closest('#cal-body .cal-w > .tcard, #cal-sheet .cal-w > .tcard'); if (!c || t.closest('button:not(.cal-x),a,input,select,textarea')) return;
+    e.stopPropagation(); var k = c.parentNode.getAttribute('data-ck'), o = !c.classList.contains('open'); OP[k] = o ? 1 : 0;
+    document.querySelectorAll('.cal-w[data-ck="' + CSS.escape(k) + '"] > .tcard').forEach(function (n) { openCard(n, o); });
+    if (o) c.scrollIntoView({ block: 'nearest' });
+  }, true);
+  function beside() { var p = document.querySelector('#cal-body .cal-day'), g = document.querySelector('#cal-body .cal-month, #cal-body .cal-week'); return !!p && !!g && p.getBoundingClientRect().left >= g.getBoundingClientRect().right - 2; }
+  function sheetDraw() {
+    var s = document.getElementById('cal-sheet'); if (!s) return; if (C.view === 'list') return s.remove();
+    var m = byDay(L), box = s.querySelector('.cs-l'), top = box.scrollTop, same = s.getAttribute('data-k') === C.sel; s.setAttribute('data-k', C.sel);
+    s.querySelector('#cs-t').textContent = (C.sel === todayStr() ? 'Today, ' : C.sel === plus(todayStr(), 1) ? 'Tomorrow, ' : D(C.sel).toLocaleDateString('en-IN', { weekday: 'long' }) + ', ') + D(C.sel).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' });
+    s.querySelector('#cs-n').textContent = counts(m[C.sel] || []); box.innerHTML = (m[C.sel] || []).map(cardW).join('') || '<p class="cal-none">No tasks on this day.</p>'; dress(box, true); box.scrollTop = same ? top : 0;
+  }
+  window.calSheetClose = function () { var s = document.getElementById('cal-sheet'); if (!s) return; s.remove(); var b = document.querySelector('#cal-body [data-k="' + C.sel + '"]'); if (b) try { b.focus({ preventScroll: true }); } catch (e) {} };
+  window.calOpen = function (k, ev) { // a tap on a date, or on one task inside it
+    var ch = ev && ev.target && ev.target.closest && ev.target.closest('.cal-chip'), x = ch && L[+ch.getAttribute('data-i')], key = x && !x.ghost ? ck(x) : ''; calSel(k, key);
+    if (beside()) { var w = key && document.querySelector('#cal-body .cal-day .cal-w[data-ck="' + CSS.escape(key) + '"]'); if (w) w.scrollIntoView({ block: 'nearest' }); return; }
+    var s = document.getElementById('cal-sheet'); if (!s) {
+      s = document.createElement('div'); s.id = 'cal-sheet'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-labelledby', 'cs-t');
+      s.innerHTML = '<div class="cs-box"><div class="cs-h"><div><b id="cs-t" tabindex="-1"></b><span id="cs-n"></span></div><button type="button" class="btn-icon" aria-label="Day before" onclick="calSel(calDay(-1))">‹</button><button type="button" class="btn-icon" aria-label="Day after" onclick="calSel(calDay(1))">›</button><button type="button" class="btn-icon" aria-label="Close" onclick="calSheetClose()">✕</button></div>' +
+        '<div class="cs-l tcard-list"></div><button type="button" class="btn btn-primary cs-add" onclick="calAdd()">＋ Add a task on this day</button></div>';
+      s.addEventListener('click', function (e) { if (e.target === s) calSheetClose(); }); document.body.appendChild(s);
+    }
+    sheetDraw(); var q = key && s.querySelector('.cal-w[data-ck="' + CSS.escape(key) + '"]'); if (q) q.scrollIntoView({ block: 'nearest' });
+    try { s.querySelector('#cs-t').focus({ preventScroll: true }); } catch (e) {}
+  };
+  window.calDay = function (n) { return plus(C.sel, n); };
+  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape' || !document.getElementById('cal-sheet') || document.querySelector('#cal-move,#tm-tedit,#tm-give,#tm-reply-sheet,#rpt-sheet,.modal-overlay.open')) return; calSheetClose(); });
+  function counts(l) { var gh = l.filter(function (x) { return x.ghost; }).length, n = l.filter(function (x) { return !x.done && !x.ghost; }).length, dn = l.length - gh - n; return l.length ? [n ? n + ' open' : '', dn ? dn + ' done' : '', gh ? gh + ' repeating' : ''].filter(Boolean).join(', ') + (l.length > gh ? '. Tap a task to open it.' : '') : 'Nothing planned'; }
   function title() {
     var d = D(C.d);
     if (C.view === 'month') return d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
@@ -13502,7 +13547,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   }
   window.calRender = function (force) {
     if (drag) { drag.again = true; return; }
-    var el = document.getElementById('cal-body'), pg = document.getElementById('page-calendar'); if (!el || !pg || !pg.classList.contains('active')) return;
+    var el = document.getElementById('cal-body'), pg = document.getElementById('page-calendar'); if (!el || !pg || !pg.classList.contains('active')) { var os = document.getElementById('cal-sheet'); if (os) os.remove(); return; }
     if (!C.d) C.d = C.sel = todayStr();
     if (!inTeam()) C.src = 'all';
     if (!inTeam()) C.who = null;
@@ -13530,9 +13575,10 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
       up.slice(0, 300).forEach(function (x) { if (x.date !== ld) { ld = x.date; h += '<div class="tcard-day">' + esc((x.date === today ? 'Today, ' : x.date === plus(today, 1) ? 'Tomorrow, ' : '') + D(x.date).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })) + '</div>'; } h += cardW(x); n++; });
       h += '</div>' + (up.length > n ? '<p class="cal-none">Showing the first ' + n + ' tasks.</p>' : '');
     }
-    el.innerHTML = h; fit();
+    el.innerHTML = h; fit(); dress(el, C.view !== 'list'); sheetDraw();
   };
-  window.calSel = function (k) {
+  window.calSel = function (k, key) {
+    if (k !== C.sel) OP = {}; if (key) OP[key] = 1;
     C.sel = k; if (C.view === 'month' && D(k).getMonth() !== D(C.d).getMonth()) C.d = k; if (C.view === 'week') C.d = k; calRender(true);
     var b = document.querySelector('#cal-body [data-k="' + k + '"]'); if (b) try { b.focus({ preventScroll: true }); } catch (e) {}
   };
@@ -13545,7 +13591,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   window.calLate = function () { var l = items().filter(function (x) { return x.late && x.date < todayStr(); }); if (!l.length) return; C.d = C.sel = l[l.length - 1].date; C.view = 'month'; calRender(true); };
   window.calAdd = function () {
     var k = C.sel || todayStr(), cl = document.body.classList;
-    if (cl.contains('m-team') || cl.contains('teamonly') || C.src === 'team') { showPage('team2', null); teamAssignOpen(); var e = document.getElementById('tm-date'); if (e) e.value = k; return; }
+    if (cl.contains('m-team') || cl.contains('teamonly') || C.src === 'team') { var cs = document.getElementById('cal-sheet'); if (cs) cs.remove(); showPage('team2', null); teamAssignOpen(); var e = document.getElementById('tm-date'); if (e) e.value = k; return; }
     openAddModal(); ['f-date', 'f-personal-date'].forEach(function (i) { var x = document.getElementById(i); if (x) x.value = k; });
   };
   var _rt = window.renderToday; window.renderToday = function () { var r = _rt.apply(this, arguments); try { calRender(); } catch (e) {} return r; };
@@ -13554,7 +13600,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   // keyboard: arrow keys move between days
   document.addEventListener('keydown', function (e) {
     var a = document.activeElement; if (!a || !a.classList || !a.classList.contains('cal-cell')) return;
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return calSel(a.getAttribute('data-k')); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return calOpen(a.getAttribute('data-k')); }
     var n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: C.view === 'month' ? -7 : -1, ArrowDown: C.view === 'month' ? 7 : 1 }[e.key]; if (!n) return;
     e.preventDefault(); calSel(plus(a.getAttribute('data-k'), n));
   });
@@ -13709,20 +13755,32 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     if (!el('dg-time')) return;
     if (!signedIn()) { msg('Sign in with Google (Team Bubble) to choose a time. Default is 8:30 am.'); return; }
     try {
-      var r = await __sb.api('/rest/v1/user_prefs?select=digest_on,digest_time&user_id=eq.' + __sb.sess().uid, { method: 'GET' });
+      var r = await __sb.api('/rest/v1/user_prefs?select=digest_on,digest_time,digest_mail&user_id=eq.' + __sb.sess().uid, { method: 'GET' });
       var j = await r.json();
-      if (j && j[0]) { el('dg-on').checked = !!j[0].digest_on; el('dg-time').value = String(j[0].digest_time).slice(0, 5); msg(''); }
-      else { el('dg-on').checked = true; el('dg-time').value = '08:30'; msg('Using the default, 8:30 am.'); }
+      if (j && j[0]) { el('dg-on').checked = !!j[0].digest_on; el('dg-mail').checked = !!j[0].digest_mail; digestMailUI(); el('dg-time').value = String(j[0].digest_time).slice(0, 5); msg(''); }
+      else { el('dg-on').checked = true; el('dg-mail').checked = false; digestMailUI(); el('dg-time').value = '08:30'; msg('Using the default, 8:30 am.'); }
     } catch (e) { msg('Could not load: ' + e.message, true); }
+  };
+  window.digestMailUI = function () { var e = ''; try { e = String(__sb.sess().email || ''); } catch (x) {} if (e) el('dg-mail-to').textContent = 'The full list, to ' + e; el('dg-now').style.display = el('dg-mail').checked ? '' : 'none'; };
+  window.digestNow = async function () { // today's summary straight away, so people can see what it looks like
+    if (!signedIn()) { msg('Sign in with Google first (Team Bubble).', true); return; }
+    var b = el('dg-now'); b.disabled = true; msg('Sending…');
+    try {
+      var r = await __sb.api('/functions/v1/team-digest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mail_me: true }) }), j = await r.json().catch(function () { return {}; });
+      if (r.ok && j.ok) msg('Sent to ' + j.to + '. If you do not see it in a minute, look in Spam.');
+      else msg(j.error === 'daily_limit' ? 'You have already had today’s emails. Try again tomorrow.' : j.error === 'busy_today' ? 'Today’s email limit for the whole app is reached. Try again tomorrow.' : r.status === 401 ? 'Please sign in with Google again.' : 'The email could not be sent. Try again in a few minutes.', true);
+    } catch (e) { msg('The email could not be sent. Check your internet.', true); }
+    b.disabled = false;
   };
   window.saveDigest = async function () {
     if (!signedIn()) { msg('Sign in with Google first (Team Bubble).', true); return; }
-    var t = el('dg-time').value || '08:30', on = el('dg-on').checked;
+    var t = el('dg-time').value || '08:30', on = el('dg-on').checked, ml = el('dg-mail').checked;
     if (t < '05:00' || t > '12:00') { msg('Pick a time between 5:00 am and 12:00 noon.', true); return; }
     try {
-      var r = await __sb.api('/rest/v1/user_prefs', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ user_id: __sb.sess().uid, digest_on: on, digest_time: t }) });
+      var r = await __sb.api('/rest/v1/user_prefs', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ user_id: __sb.sess().uid, digest_on: on, digest_time: t, digest_mail: ml }) });
       if (!r.ok) throw new Error('error ' + r.status);
-      msg(on ? 'Saved. Your summary will arrive around ' + t + '.' : 'Saved. Morning summary is off.'); toast(on ? '☀️ Morning summary set for ' + t : 'Morning summary turned off', 'success');
+      var h = on && ml ? 'notification and email' : ml ? 'email' : 'notification', at = new Date('2000-01-01T' + t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+      msg(on || ml ? 'Saved. Your ' + h + ' will come around ' + at + '.' + (ml ? ' No email comes on a day with nothing due.' : '') : 'Saved. Morning summary is off.'); toast(on || ml ? '☀️ Morning summary by ' + h + ', ' + at : 'Morning summary turned off', 'success');
     } catch (e) { msg('Could not save: ' + e.message, true); }
   };
   var _sp2 = window.showPage;
@@ -14114,7 +14172,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
 
 // ===== Your data: export, erase, consent record (DPDP) =====
 (function () {
-  var NOTICE = window.ZY_NOTICE = '2026-12-30-3';
+  var NOTICE = window.ZY_NOTICE = '2027-01-02', SAME = '2026-12-30-3'; // 2 Jan only adds the morning email, which each person switches on
   function S() { return window.__sb; }
   function signed() { return !!(S() && S().sess && S().sess()); }
   async function rpc(name, args) { var r = await S().api('/rest/v1/rpc/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) }); var j = null; try { j = await r.json(); } catch (e) {} if (!r.ok) throw new Error((j && (j.message || j.error)) || ('error ' + r.status)); return j; }
@@ -14144,9 +14202,9 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   };
   window.recordConsentServer = async function () {
     try {
-      if (!signed() || !localStorage.getItem('zyps_dpdp_consent') || localStorage.getItem('zyps_notice_ok') !== NOTICE) return; // only what the person really agreed to
-      var k = 'zyps_consent_logged_' + NOTICE; if (localStorage.getItem(k)) return;
-      await rpc('record_consent', { p_version: NOTICE }); localStorage.setItem(k, '1');
+      var v = localStorage.getItem('zyps_notice_ok'); if (!signed() || !localStorage.getItem('zyps_dpdp_consent') || (v !== NOTICE && v !== SAME)) return; // only what the person really agreed to
+      var k = 'zyps_consent_logged_' + v; if (localStorage.getItem(k)) return;
+      await rpc('record_consent', { p_version: v }); localStorage.setItem(k, '1');
     } catch (e) {}
   };
   // the notice changed since this person agreed: say what is new, once, at a quiet moment
@@ -14155,7 +14213,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
     if (ok) { safeSave('zyps_notice_ok', NOTICE); recordConsentServer(); note('Thank you. Saved.', 'success'); } else safeSave('zyps_notice_ask', todayStr());
   };
   function noticeAsk() {
-    if (!signed() || !localStorage.getItem('zyps_dpdp_consent') || localStorage.getItem('zyps_notice_ok') === NOTICE || localStorage.getItem('zyps_notice_ask') === todayStr() || !quietMoment()) return;
+    if (!signed() || !localStorage.getItem('zyps_dpdp_consent') || localStorage.getItem('zyps_notice_ok') === NOTICE || localStorage.getItem('zyps_notice_ok') === SAME || localStorage.getItem('zyps_notice_ask') === todayStr() || !quietMoment()) return;
     var d = document.createElement('div'); d.id = 'notice-card'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'notice-t');
     d.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px';
     d.innerHTML = '<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;width:100%;max-width:420px;max-height:88vh;overflow-y:auto">' +
@@ -14271,6 +14329,7 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   #fx-genie .st > * { position:absolute !important; left:0 !important; right:auto !important; bottom:auto !important; margin:0 !important; max-width:none !important; max-height:none !important; transform:none !important; animation:none !important; transition:none !important; opacity:1 !important; }
   #fx-genie .bd { position:absolute; inset:0; }
 
+  .dg-row { display:flex; align-items:center; gap:12px; min-height:48px; padding:4px 0; font-size:14px; cursor:pointer; } .dg-row input { width:20px; height:20px; flex:none; accent-color:var(--accent); } .dg-row span { min-width:0; overflow-wrap:anywhere; } .dg-row small { display:block; font-size:12px; color:var(--muted); }
   /* step numbers in Help stay round */
   .guide-step .step-num { flex:0 0 28px !important; width:28px !important; height:28px !important; min-width:28px; }
   .guide-step .step-num + div { flex:1; min-width:0; }
@@ -14581,6 +14640,19 @@ window.addEventListener('load',function(){document.querySelectorAll('select[aria
   #cal-move .cm-x { width:100%; min-height:48px; margin-top:10px; justify-content:center; }
   .cal-day { margin-top:16px; min-width:0; }
   .cal-day .tcard-title { white-space:normal; }
+  /* calendar tasks stay closed until tapped */
+  .cal-w > .tcard:not(.open) .tcard-actions, .cal-w > .tcard:not(.open) .tcard-agenda, .cal-w > .tcard:not(.open) .tcard-more { display:none; }
+  .cal-w > .tcard { padding-right:46px; } .cal-w > .tcard .tcard-sub { white-space:normal; }
+  .cal-w > .tcard .tcard-actions .btn { min-height:42px; }
+  .cal-x { position:absolute; right:2px; top:4px; width:42px; height:42px; border:none; background:none; color:var(--muted); font-size:16px; cursor:pointer; border-radius:10px; } .cal-x span { display:inline-block; transition:transform .15s; }
+  .tcard.open > .cal-x span { transform:rotate(180deg); }
+  #cal-sheet { position:fixed; inset:0; z-index:9998; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; justify-content:center; padding:12px; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+  #cal-sheet .cs-box { background:var(--card); border:1px solid var(--border); border-radius:16px; width:100%; max-width:560px; max-height:min(86dvh, 100%); display:flex; flex-direction:column; overflow:hidden; }
+  #cal-sheet .cs-h { display:flex; align-items:center; gap:6px; padding:14px 12px 10px 16px; } #cal-sheet .cs-h > div { flex:1; min-width:0; } #cal-sheet .cs-h b { display:block; font-size:17px; line-height:1.3; outline:none; } #cal-sheet .cs-h span { font-size:13px; color:var(--muted); }
+  #cal-sheet .cs-h .btn-icon { width:42px; height:42px; flex:none; font-size:20px; } #cal-sheet .cs-h .btn-icon:last-child { font-size:16px; }
+  #cal-sheet .cs-l { flex:1 1 auto; overflow-y:auto; overscroll-behavior:contain; padding:2px 12px 12px; } #cal-sheet .tcard-title { white-space:normal; } #cal-sheet .cal-w { flex:none; }
+  #cal-sheet .cs-add { flex:none; margin:0 12px 12px; min-height:48px; justify-content:center; }
+  @media (min-width:600px) { #cal-sheet { align-items:center; } }
   .cal-dh { display:flex; justify-content:flex-start; align-items:center; gap:10px; margin-bottom:10px; }
   .cal-dh b { display:block; font-size:15px; } .cal-dh span { font-size:12px; color:var(--muted); }
   .cal-dh .btn { min-height:40px; }
